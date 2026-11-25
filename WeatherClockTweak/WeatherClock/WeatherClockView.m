@@ -25,6 +25,7 @@
 
 @property (nonatomic, strong) UIStackView *forecastStack;
 
+@property (nonatomic, strong) UIStackView *bottomStack;
 @property (nonatomic, strong) UILabel *speedLabel;
 @property (nonatomic, strong) UILabel *uptimeLabel;
 @property (nonatomic, strong) UILabel *powerLabel;
@@ -67,7 +68,7 @@
 }
 
 - (void)layoutArrow {
-    CGFloat cx = 50;      // 三角中心距卡片左缘（对齐状态栏时间红块中心）
+    CGFloat cx = 16;      // 三角中心距卡片左缘（对齐左上状态栏时间下方）
     CGFloat aw = 16;      // 三角底宽
     CGFloat ah = 10;      // 三角高度（向上伸出）
     UIBezierPath *p = [UIBezierPath bezierPath];
@@ -195,13 +196,6 @@
     self.speedLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
     [self.mainStack addArrangedSubview:self.speedLabel];
 
-    // 开机时长（单独一行）
-    self.uptimeLabel = [self makeLabel];
-    self.uptimeLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
-    self.uptimeLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
-    self.uptimeLabel.textAlignment = NSTextAlignmentCenter;
-    [self.mainStack addArrangedSubview:self.uptimeLabel];
-
     // 充电功率（单独一行）
     self.powerLabel = [self makeLabel];
     self.powerLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
@@ -216,12 +210,32 @@
     self.batteryLabel.textAlignment = NSTextAlignmentCenter;
     [self.mainStack addArrangedSubview:self.batteryLabel];
 
-    // 更新时间
+    // 底部行：开机时长靠左、更新时间靠右
+    self.bottomStack = [[UIStackView alloc] init];
+    self.bottomStack.axis = UILayoutConstraintAxisHorizontal;
+    self.bottomStack.alignment = UIStackViewAlignmentCenter;
+    self.bottomStack.distribution = UIStackViewDistributionFill;
+    self.bottomStack.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.mainStack addArrangedSubview:self.bottomStack];
+
+    // 开机时长（左下）
+    self.uptimeLabel = [self makeLabel];
+    self.uptimeLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.uptimeLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
+    self.uptimeLabel.textAlignment = NSTextAlignmentLeft;
+    [self.bottomStack addArrangedSubview:self.uptimeLabel];
+
+    UIView *spacer = [UIView new];
+    spacer.translatesAutoresizingMaskIntoConstraints = NO;
+    [spacer setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+    [self.bottomStack addArrangedSubview:spacer];
+
+    // 更新时间（右下）
     self.updateLabel = [self makeLabel];
     self.updateLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
     self.updateLabel.textColor = [UIColor colorWithWhite:0.55 alpha:1];
-    self.updateLabel.textAlignment = NSTextAlignmentCenter;
-    [self.mainStack addArrangedSubview:self.updateLabel];
+    self.updateLabel.textAlignment = NSTextAlignmentRight;
+    [self.bottomStack addArrangedSubview:self.updateLabel];
 
     [self applyConstraints];
 }
