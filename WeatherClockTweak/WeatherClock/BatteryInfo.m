@@ -1,4 +1,5 @@
 #import "BatteryInfo.h"
+#import <UIKit/UIKit.h>
 #import <IOKit/ps/IOPowerSources.h>
 #import <IOKit/ps/IOPSKeys.h>
 #import <IOKit/IOKitLib.h>
@@ -100,11 +101,18 @@
 /// 当前是否处于充电状态
 - (BOOL)isCharging {
     @try {
+        // 优先用系统 UIDevice 电池状态，比 IOKit 键名可靠
+        UIDevice *dev = [UIDevice currentDevice];
+        dev.batteryMonitoringEnabled = YES;
+        UIDeviceBatteryState state = dev.batteryState;
+        if (state == UIDeviceBatteryStateCharging || state == UIDeviceBatteryStateFull) return YES;
+        if (state == UIDeviceBatteryStateUnplugged) return NO;
+
+        // Unknown 时兜底读 IOKit 字典
         NSDictionary *src = [self currentBatterySource];
         if (!src) return NO;
         NSNumber *charging = src[@"IsCharging"] ?: src[@"ExternalChargeCapable"];
         if (charging) return charging.boolValue;
-        // 没有明确状态键时，按电池端电流大小判断：|电流| > 0.05A 视为在充电
         NSNumber *amperage = src[@"Amperage"] ?: src[@"Current"];
         if (amperage) return fabs(amperage.doubleValue) / 1000.0 > 0.05;
         return NO;

@@ -286,11 +286,13 @@ static void wc_install_crash_guard(void) {
 
 - (void)preferencesChanged {
     if (!_win) return;
-    if (_panel) {
+    if (!_panel) return;
+    // 偏好通知可能在 dispatch 工作线程投递，必须切回主线程再刷新 UI，否则 QuartzCore 在后台线程操作 layer 会 abort
+    dispatch_async(dispatch_get_main_queue(), ^{
         @try {
-            [_panel refreshPreferences];
+            [self->_panel refreshPreferences];
         } @catch (NSException *e) { }
-    }
+    });
 }
 
 @end
