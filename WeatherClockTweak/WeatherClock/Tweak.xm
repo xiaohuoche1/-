@@ -103,10 +103,16 @@
 %ctor {
     @autoreleasepool {
         %init;
-        // 自检标记：dylib 一旦被 SpringBoard 加载即写入，用于区分“未注入”与“注入后 hook 未命中”
-        NSString *marker = @"/var/mobile/Documents/wc_inject_marker.txt";
-        NSString *line = [NSString stringWithFormat:@"loaded at %@\n", [NSDate date]];
-        [line writeToFile:marker atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        // 自检标记：dylib 一旦被 SpringBoard 加载即写入多份，规避单目录沙盒拦截导致误判
+        NSString *line = [NSString stringWithFormat:@"loaded %@\n", [NSDate date]];
+        NSArray *markerPaths = @[
+            @"/var/mobile/Documents/wc_inject_marker.txt",
+            @"/tmp/wc_inject_marker.txt",
+            @"/var/mobile/Library/wc_inject_marker.txt"
+        ];
+        for (NSString *p in markerPaths) {
+            [line writeToFile:p atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        }
         NSLog(@"[WeatherClock] dylib injected into SpringBoard");
     }
 }
