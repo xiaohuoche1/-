@@ -17,7 +17,7 @@
 - (BOOL)canBecomeKeyWindow { return NO; }
 
 - (BOOL)wc_pointInside:(UIView *)view point:(CGPoint)point {
-    if (!view || view.hidden || view.alpha < 0.01 || view.window != self) return NO;
+    if (!view || view.hidden || view.alpha < 0.01 || !view.superview) return NO;
     CGPoint p = [view convertPoint:point fromView:nil];  // nil = 窗口坐标系
     return CGRectContainsPoint(view.bounds, p);
 }
@@ -117,15 +117,29 @@
 - (void)setupOverlay {
     if (_win) return;
 
-    _win = [[WCCatcherWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
-    _win.windowLevel = UIWindowLevelStatusBar + 1;
+    // 优先挂到当前活跃的 UIWindowScene，否则退回 initWithFrame
+    UIWindowScene *scene = nil;
+    for (UIScene *s in [UIApplication sharedApplication].connectedScenes) {
+        if (![s isKindOfClass:[UIWindowScene class]]) continue;
+        if (s.activationState == UISceneActivationStateForegroundActive) { scene = (UIWindowScene *)s; break; }
+        if (!scene) scene = (UIWindowScene *)s;
+    }
+
+    if (scene) {
+        _win = [[WCCatcherWindow alloc] initWithWindowScene:scene];
+        _win.frame = scene.coordinateSpace.bounds;
+    } else {
+        _win = [[WCCatcherWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
+    }
+
+    _win.windowLevel = UIWindowLevelStatusBar + 2;
     _win.backgroundColor = [UIColor clearColor];
     _win.rootViewController = [UIViewController new];
     _win.rootViewController.view.backgroundColor = [UIColor clearColor];
 
-    // 时间区域：左上角时钟 + 日期文字所在范围
+    // 时间区域：左上角时钟 + 日期文字所在范围（临时红底便于确认位置）
     _catcher = [[UIView alloc] initWithFrame:CGRectMake(10, 0, 100, 44)];
-    _catcher.backgroundColor = [UIColor clearColor];
+    _catcher.backgroundColor = [UIColor colorWithRed:1 green:0 blue:0 alpha:0.35];
     _catcher.userInteractionEnabled = YES;
     _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
     _tap.numberOfTapsRequired = 1;
@@ -135,13 +149,20 @@
     _win.tapRegion = _catcher;
     _win.hidden = NO;
 
-    [self diag:[NSString stringWithFormat:@"点击区就绪\n%@", NSStringFromCGRect(_catcher.frame)]];
+    [self diag:[NSString stringWithFormat:@"窗口就绪 scene=%@ lv=%.0f\n区=%@ hidden=%d",
+                scene ? @"有" : @"无", _win.windowLevel,
+                NSStringFromCGRect(_catcher.frame), (int)_win.hidden]];
 }
 
 #pragma mark 点击
 
+static NSInteger gTapCount = 0;
+
 - (void)handleTap:(UITapGestureRecognizer *)g {
-    if (g.state == UIGestureRecognizerStateEnded) [self togglePanel];
+    if (g.state != UIGestureRecognizerStateEnded) return;
+    gTapCount++;
+    [self diag:[NSString stringWithFormat:@"收到第 %ld 次点击", (long)gTapCount]];
+    [self togglePanel];
 }
 
 #pragma mark 卡片
