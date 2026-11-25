@@ -70,47 +70,12 @@
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
-#pragma mark 诊断黄条（正式版移除）
-
-- (void)diag:(NSString *)msg {
-    dispatch_async(dispatch_get_main_queue(), ^{
-        UIApplication *app = [UIApplication sharedApplication];
-        UIWindow *target = nil;
-        for (UIWindow *w in app.windows) {
-            if (w != self->_win && w.isKeyWindow) { target = w; break; }
-        }
-        if (!target) {
-            for (UIWindow *w in app.windows) { if (w != self->_win) { target = w; break; } }
-        }
-        if (!target) return;
-
-        UILabel *label = nil;
-        for (UIView *v in target.subviews) {
-            if (v.tag == 987654) { label = (UILabel *)v; break; }
-        }
-        if (!label) {
-            label = [[UILabel alloc] initWithFrame:CGRectMake(0, 60, target.bounds.size.width, 120)];
-            label.tag = 987654;
-            label.backgroundColor = [UIColor yellowColor];
-            label.textColor = [UIColor blackColor];
-            label.textAlignment = NSTextAlignmentCenter;
-            label.numberOfLines = 0;
-            label.font = [UIFont systemFontOfSize:10 weight:UIFontWeightMedium];
-            [target addSubview:label];
-        }
-        label.text = msg;
-    });
-}
-
 #pragma mark 启动
 
 - (void)startup {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
-        @try { [self setupOverlay]; }
-        @catch (NSException *e) {
-            [self diag:[NSString stringWithFormat:@"启动异常: %@", e.reason ?: @""]];
-        }
+        @try { [self setupOverlay]; } @catch (NSException *e) { }
     });
 }
 
@@ -137,9 +102,9 @@
     _win.rootViewController = [UIViewController new];
     _win.rootViewController.view.backgroundColor = [UIColor clearColor];
 
-    // 时间区域：左上角时钟 + 日期文字所在范围（临时红底便于确认位置）
-    _catcher = [[UIView alloc] initWithFrame:CGRectMake(10, 0, 100, 44)];
-    _catcher.backgroundColor = [UIColor colorWithRed:1 green:0 blue:0 alpha:0.35];
+    // 时间区域：左上角时钟 + 日期文字所在范围（透明，仅用于接收点击）
+    _catcher = [[UIView alloc] initWithFrame:CGRectMake(10, 0, 110, 44)];
+    _catcher.backgroundColor = [UIColor clearColor];
     _catcher.userInteractionEnabled = YES;
     _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
     _tap.numberOfTapsRequired = 1;
@@ -148,20 +113,12 @@
 
     _win.tapRegion = _catcher;
     _win.hidden = NO;
-
-    [self diag:[NSString stringWithFormat:@"窗口就绪 scene=%@ lv=%.0f\n区=%@ hidden=%d",
-                scene ? @"有" : @"无", _win.windowLevel,
-                NSStringFromCGRect(_catcher.frame), (int)_win.hidden]];
 }
 
 #pragma mark 点击
 
-static NSInteger gTapCount = 0;
-
 - (void)handleTap:(UITapGestureRecognizer *)g {
     if (g.state != UIGestureRecognizerStateEnded) return;
-    gTapCount++;
-    [self diag:[NSString stringWithFormat:@"收到第 %ld 次点击", (long)gTapCount]];
     [self togglePanel];
 }
 
@@ -181,8 +138,8 @@ static NSInteger gTapCount = 0;
         [root addSubview:_panel];
         [NSLayoutConstraint activateConstraints:@[
             [_panel.centerXAnchor constraintEqualToAnchor:root.centerXAnchor],
-            [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:60],
-            [_panel.widthAnchor constraintEqualToConstant:320],
+            [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:50],
+            [_panel.widthAnchor constraintEqualToConstant:280],
         ]];
         _win.panelView = _panel;
     }
