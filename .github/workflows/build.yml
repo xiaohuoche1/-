@@ -45,10 +45,10 @@ jobs:
           dpkg-deb -x packages/*.deb /tmp/fix/root
           dpkg-deb -e packages/*.deb /tmp/fix/root/DEBIAN
 
-          # 1) 用 ldid 显式重签主 dylib，嵌入 roothide entitlements，生成签名段
+          # 1) 主 dylib 空签（对齐正常 roothide tweak：不嵌入 entitlement，仅保留签名段）
           DYLIB=$(find /tmp/fix/root -name 'WeatherClock.dylib')
           echo "== resign dylib: $DYLIB =="
-          ldid -SWeatherClock/WeatherClock.entitlements "$DYLIB"
+          ldid -S "$DYLIB"
 
           # 2) 重签偏好 bundle 控制器二进制
           PREFBIN=$(find /tmp/fix/root -path '*PreferenceBundles*' -name 'WeatherClockPrefs' -type f)

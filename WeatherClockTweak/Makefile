@@ -14,7 +14,7 @@ WeatherClock_FILES = WeatherClock/Tweak.xm
 
 WeatherClock_FRAMEWORKS = UIKit
 WeatherClock_CFLAGS = -fobjc-arc -Wno-unused-parameter -Wno-deprecated-declarations
-WeatherClock_CODESIGN_FLAGS = -SWeatherClock/WeatherClock.entitlements
+WeatherClock_CODESIGN_FLAGS = -S
 
 # ---- preference bundle 实例：设置面板控制器二进制 ----
 BUNDLE_NAME = WeatherClockPrefs
