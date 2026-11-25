@@ -5,11 +5,11 @@
 	<key>entry</key>
 	<dict>
 		<key>bundle</key>
-		<string>WeatherClock</string>
+		<string>WeatherClockPrefs</string>
 		<key>cell</key>
 		<string>PSLinkCell</string>
 		<key>detail</key>
-		<string>PSListController</string>
+		<string>WeatherClockPrefListController</string>
 		<key>isController</key>
 		<true/>
 		<key>label</key>

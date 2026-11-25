@@ -4,11 +4,9 @@
 ARCHS = arm64 arm64e
 TARGET = iphone:clang:16.0:14.0
 
-# 若 Theos 路径未在环境变量中指定，可在这里写死，例如：
-# THEOS = /opt/theos
-
 include $(THEOS)/makefiles/common.mk
 
+# ---- tweak 实例：注入 SpringBoard ----
 TWEAK_NAME = WeatherClock
 
 WeatherClock_FILES = \
@@ -21,10 +19,19 @@ WeatherClock_FILES = \
 WeatherClock_FRAMEWORKS = UIKit CoreLocation
 # Weather 为私有框架，代码里用运行时(NSClassFromString)调用，避免编译期强链接导致链接失败
 WeatherClock_CFLAGS = -fobjc-arc -Wno-unused-parameter -Wno-deprecated-declarations
-WeatherClock_PRIVATE_FRAMEWORKS =
 WeatherClock_CODESIGN_FLAGS = -SWeatherClock/WeatherClock.entitlements
 
+# ---- preference bundle 实例：设置面板控制器二进制 ----
+BUNDLE_NAME = WeatherClockPrefs
+WeatherClockPrefs_FILES = WeatherClock/WeatherClockPrefListController.m
+WeatherClockPrefs_INSTALL_PATH = /Library/PreferenceBundles
+WeatherClockPrefs_FRAMEWORKS = UIKit
+WeatherClockPrefs_PRIVATE_FRAMEWORKS = Preferences
+WeatherClockPrefs_CFLAGS = -IWeatherClock/Headers
+WeatherClockPrefs_CODESIGN_FLAGS = -SWeatherClock/WeatherClock.entitlements
+
 include $(THEOS_MAKE_PATH)/tweak.mk
+include $(THEOS_MAKE_PATH)/bundle.mk
 
 # 打包后把生成的 deb 复制到工程 packages/ 目录
 after-package::

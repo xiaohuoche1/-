@@ -37,7 +37,7 @@ jobs:
         working-directory: WeatherClockTweak
         run: make clean package THEOS_PACKAGE_SCHEME=roothide
 
-      - name: 解包重签 dylib 并补齐 bundle 资源
+      - name: 解包重签 dylib 与偏好 bundle 二进制
         working-directory: WeatherClockTweak
         run: |
           set -e
@@ -45,15 +45,19 @@ jobs:
           dpkg-deb -x packages/*.deb /tmp/fix/root
           dpkg-deb -e packages/*.deb /tmp/fix/root/DEBIAN
 
-          # 1) 用 ldid 显式重签 dylib，嵌入 roothide entitlements，生成签名段
+          # 1) 用 ldid 显式重签主 dylib，嵌入 roothide entitlements，生成签名段
           DYLIB=$(find /tmp/fix/root -name 'WeatherClock.dylib')
-          echo "== resign: $DYLIB =="
+          echo "== resign dylib: $DYLIB =="
           ldid -SWeatherClock/WeatherClock.entitlements "$DYLIB"
 
-          # 2) 补齐 PreferenceBundle 的 Info.plist（Theos 自动生成 bundle 时可能漏收）
-          BUNDLE=/tmp/fix/root/Library/PreferenceBundles/WeatherClock.bundle
-          mkdir -p "$BUNDLE"
-          cp layout/Library/PreferenceBundles/WeatherClock.bundle/Info.plist "$BUNDLE/Info.plist"
+          # 2) 重签偏好 bundle 控制器二进制
+          PREFBIN=$(find /tmp/fix/root -path '*PreferenceBundles*' -name 'WeatherClockPrefs' -type f)
+          if [ -n "$PREFBIN" ]; then
+            echo "== resign prefs bin: $PREFBIN =="
+            ldid -SWeatherClock/WeatherClock.entitlements "$PREFBIN"
+          else
+            echo "ERROR: 未找到偏好 bundle 控制器二进制 WeatherClockPrefs"; exit 1
+          fi
 
           # 3) 重新打包 deb，替换原产物
           rm -f packages/*.deb
@@ -71,10 +75,15 @@ jobs:
           ldid -e "$DYLIB"
           # LC_CODE_SIGNATURE = 0x1c；otool 列出加载命令并计数
           SIG=$(otool -l "$DYLIB" | grep -c LC_CODE_SIGNATURE || true)
-          echo "== 签名段数量: $SIG =="
+          echo "== dylib 签名段数量: $SIG =="
           if [ "$SIG" -lt 1 ]; then echo "ERROR: dylib 无签名段，AMFI 将拒绝加载"; exit 1; fi
           echo "== bundle 内容 =="
           find /tmp/check -path '*PreferenceBundles*' -type f | sort
+          PREFBIN=$(find /tmp/check -path '*PreferenceBundles*' -name 'WeatherClockPrefs' -type f)
+          if [ -z "$PREFBIN" ]; then echo "ERROR: bundle 控制器二进制缺失"; exit 1; fi
+          PSIG=$(otool -l "$PREFBIN" | grep -c LC_CODE_SIGNATURE || true)
+          echo "== bundle 二进制签名段数量: $PSIG =="
+          if [ "$PSIG" -lt 1 ]; then echo "ERROR: bundle 二进制无签名段"; exit 1; fi
 
       - name: 上传 deb 产物
         uses: actions/upload-artifact@v4
