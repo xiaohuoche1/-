@@ -100,19 +100,42 @@
 
 %end
 
+static void WCWriteMarker(NSString *content) {
+    NSArray *paths = @[
+        @"/var/mobile/Documents/wc_inject_marker.txt",
+        @"/tmp/wc_inject_marker.txt",
+        @"/var/mobile/Library/wc_inject_marker.txt"
+    ];
+    for (NSString *p in paths) {
+        [content writeToFile:p atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    }
+}
+
 %ctor {
     @autoreleasepool {
-        %init;
-        // 自检标记：dylib 一旦被 SpringBoard 加载即写入多份，规避单目录沙盒拦截导致误判
-        NSString *line = [NSString stringWithFormat:@"loaded %@\n", [NSDate date]];
-        NSArray *markerPaths = @[
-            @"/var/mobile/Documents/wc_inject_marker.txt",
-            @"/tmp/wc_inject_marker.txt",
-            @"/var/mobile/Library/wc_inject_marker.txt"
-        ];
-        for (NSString *p in markerPaths) {
-            [line writeToFile:p atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        // A：ctor 刚进入即落盘。若 respring 后本标记仍不存在，说明 dylib 根本没被注入；
+        // 若存在，则证明 dylib 已加载执行。
+        NSMutableString *probe = [NSMutableString stringWithFormat:@"A enter ctor %@\n", [NSDate date]];
+        for (NSString *cls in @[@"SBStatusBarTimeItemView",
+                                @"SBStatusBarTimeItem",
+                                @"UIStatusBarTimeItemView",
+                                @"SBStatusBar"]) {
+            [probe appendFormat:@"%@=%d ", cls, (NSClassFromString(cls) != nil)];
         }
-        NSLog(@"[WeatherClock] dylib injected into SpringBoard");
+        [probe appendString:@"\n"];
+        WCWriteMarker(probe);
+        NSLog(@"[WeatherClock] ctor entered");
+
+        @try {
+            %init;
+        } @catch (NSException *e) {
+            NSString *b = [NSString stringWithFormat:@"B init exception: %@\n", e.reason ?: @""];
+            WCWriteMarker(b);
+            NSLog(@"[WeatherClock] init exception: %@", e.reason);
+            return;
+        }
+
+        WCWriteMarker([NSString stringWithFormat:@"B init ok %@\n", [NSDate date]]);
+        NSLog(@"[WeatherClock] dylib injected into SpringBoard, init ok");
     }
 }
