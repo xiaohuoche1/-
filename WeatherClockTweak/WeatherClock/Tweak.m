@@ -132,7 +132,7 @@ static NSArray<NSString *> *WCStatusBarClasses(void) {
     ];
 }
 
-static void WCSwizzleStatusBarClass(Class cls) {
+__attribute__((unused)) static void WCSwizzleStatusBarClass(Class cls) {
     SEL sel = @selector(touchesBegan:withEvent:);
     Method m = class_getInstanceMethod(cls, sel);
     if (!m) return;
