@@ -18,7 +18,7 @@
 
 - (BOOL)wc_pointInside:(UIView *)view point:(CGPoint)point {
     if (!view || view.hidden || view.alpha < 0.01 || view.window != self) return NO;
-    CGPoint p = [view convertPoint:point fromWindow:self];
+    CGPoint p = [view convertPoint:point fromView:nil];  // nil = 窗口坐标系
     return CGRectContainsPoint(view.bounds, p);
 }
 
