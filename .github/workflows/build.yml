@@ -69,10 +69,9 @@ jobs:
           echo "== dylib: $DYLIB =="
           echo "== entitlements =="
           ldid -e "$DYLIB"
-          echo "== 签名段数量（应为 2，两个切片各一）=="
-        # LC_CODE_SIGNATURE = 0x1c；用 otool 列出加载命令并计数
-          otool -l "$DYLIB" | grep -c LC_CODE_SIGNATURE
-          SIG=$(otool -l "$DYLIB" | grep -c LC_CODE_SIGNATURE)
+          # LC_CODE_SIGNATURE = 0x1c；otool 列出加载命令并计数
+          SIG=$(otool -l "$DYLIB" | grep -c LC_CODE_SIGNATURE || true)
+          echo "== 签名段数量: $SIG =="
           if [ "$SIG" -lt 1 ]; then echo "ERROR: dylib 无签名段，AMFI 将拒绝加载"; exit 1; fi
           echo "== bundle 内容 =="
           find /tmp/check -path '*PreferenceBundles*' -type f | sort
