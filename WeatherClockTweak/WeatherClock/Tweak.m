@@ -5,7 +5,7 @@
 #import "WeatherManager.h"
 #import "WeatherClockPrefs.h"
 
-#pragma mark - 诊断标签（定位崩溃阶段用）
+#pragma mark - 诊断标签（定位崩溃阶段用，正式版移除）
 
 static void wc_diag(NSString *msg) {
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -120,10 +120,13 @@ static void wc_diag(NSString *msg) {
 
 @end
 
-#pragma mark - 状态栏时间视图 swizzle
+#pragma mark - 状态栏时间视图 hook（method_exchangeImplementations，C 函数包装）
+
+typedef void (*WCTouchImp)(id, SEL, NSSet *, UIEvent *);
+
+static NSMapTable<Class, NSValue *> *wc_origImps;
 
 static NSArray<NSString *> *WCStatusBarClasses(void) {
-    // 探测确认：StatusBarStringView 存在并响应 touchesBegan:withEvent:；其余作为兜底
     return @[
         @"StatusBarStringView",
         @"SBStatusBarTimeItemView",
@@ -132,26 +135,44 @@ static NSArray<NSString *> *WCStatusBarClasses(void) {
     ];
 }
 
-__attribute__((unused)) static void WCSwizzleStatusBarClass(Class cls) {
-    SEL sel = @selector(touchesBegan:withEvent:);
-    Method m = class_getInstanceMethod(cls, sel);
-    if (!m) return;
+static void wc_wrap_touchesBegan(id self, SEL _cmd, NSSet *touches, UIEvent *event) {
+    Class cls = object_getClass(self);
+    NSValue *v = [wc_origImps objectForKey:cls];
+    if (v) {
+        WCTouchImp orig = (WCTouchImp)v.pointerValue;
+        orig(self, _cmd, touches, event);
+    }
+    wc_diag(@"3 触摸触发 hook");
+    [[WeatherClockController shared] togglePanel];
+}
 
-    IMP orig = method_getImplementation(m);
-    IMP repl = imp_implementationWithBlock(^(__kindof UIView *self, NSSet *touches, UIEvent *event) {
-        wc_diag(@"3 触摸触发 swizzle");
-        ((void(*)(id, SEL, NSSet *, UIEvent *))orig)(self, sel, touches, event);
-        [[WeatherClockController shared] togglePanel];
-    });
-    method_setImplementation(m, repl);
+static void WCSwizzleStatusBarClass(Class cls) {
+    SEL sel = @selector(touchesBegan:withEvent:);
+    Method orig = class_getInstanceMethod(cls, sel);
+    if (!orig) return;
+
+    IMP origImp = method_getImplementation(orig);
+    [wc_origImps setObject:[NSValue valueWithPointer:origImp] forKey:cls];
+
+    SEL wrapSel = @selector(wc_wrapTouchesBegan:withEvent:);
+    if (!class_getInstanceMethod(cls, wrapSel)) {
+        class_addMethod(cls, wrapSel, (IMP)wc_wrap_touchesBegan, "v@:@@");
+    }
+    Method wrap = class_getInstanceMethod(cls, wrapSel);
+    method_exchangeImplementations(orig, wrap);
 }
 
 __attribute__((constructor))
 static void wc_tweak_enter(void) {
-    // 二分验证：本轮不 swizzle，仅探测候选类是否存在并显示标签，确认加载骨架本身是否稳定
+    wc_origImps = [NSMapTable mapTableWithKeyOptions:NSPointerFunctionsWeakMemory
+                                        valueOptions:NSPointerFunctionsStrongMemory];
     NSMutableArray *hits = [NSMutableArray array];
     for (NSString *name in WCStatusBarClasses()) {
-        if (NSClassFromString(name)) [hits addObject:name];
+        Class cls = NSClassFromString(name);
+        if (cls) {
+            [hits addObject:name];
+            WCSwizzleStatusBarClass(cls);
+        }
     }
-    wc_diag([NSString stringWithFormat:@"已加载(未swizzle): %@", hits]);
+    wc_diag([NSString stringWithFormat:@"2 hook 完成: %@", hits]);
 }
