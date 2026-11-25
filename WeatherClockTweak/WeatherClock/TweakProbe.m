@@ -1,13 +1,33 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
+#import <objc/runtime.h>
 
-// 隔离探针：不使用 logos(%hook/%init)，不引用任何 substrate 符号。
-// 验证 ELleKit 能否把一个纯系统库 dylib 注入 SpringBoard。
-// 留证渠道：
-//   渠道1：写三处文件标记（原有路径）。
-//   渠道2：主队列在顶层 window 加一个固定文字标签（不依赖文件系统可见性，规避 SB 沙箱文件隔离造成的假阴性）。
+// 类名探测探针：不使用 logos/substrate。
+// 注入后把候选状态栏时间类的存在性、命中的点击响应方法，直接显示到桌面标签上
+// （文件标记会被 SB 沙箱隔离，故探测结果走 UI 标签读取）。
 
 extern int _NSGetExecutablePath(char *buf, uint32_t *bufsize);
+
+static NSArray<NSString *> *WCProbeClasses(void) {
+    return @[
+        @"StatusBarStringView",
+        @"SBStatusBarTimeItemView",
+        @"SBStatusBarTimeItem",
+        @"UIStatusBarTimeItemView",
+        @"SBStatusBar",
+        @"SBStatusBarTimeItemLabel",
+    ];
+}
+
+static BOOL WCIsTapSelector(NSString *selName) {
+    NSArray *keys = @[@"touchesBegan", @"touchesEnded", @"touchesMoved",
+                      @"Tap", @"tap", @"Gesture", @"gesture",
+                      @"longPress", @"LongPress", @"handleTap", @"onTap"];
+    for (NSString *k in keys) {
+        if ([selName containsString:k]) return YES;
+    }
+    return NO;
+}
 
 static void wc_write_marker(NSString *content) {
     NSArray *paths = @[
@@ -20,7 +40,7 @@ static void wc_write_marker(NSString *content) {
     }
 }
 
-static void wc_show_probe_label(NSString *probeText) {
+static void wc_show_probe_label(NSString *probeText, NSArray<NSString *> *labelLines) {
     dispatch_async(dispatch_get_main_queue(), ^{
         UIApplication *app = [UIApplication sharedApplication];
         UIWindow *target = nil;
@@ -30,22 +50,20 @@ static void wc_show_probe_label(NSString *probeText) {
         if (!target) target = app.windows.lastObject;
         if (!target) return;
 
-        // 避免重复添加
         for (UIView *v in target.subviews) {
             if (v.tag == 987654) { return; }
         }
 
-        UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(0, 50, target.bounds.size.width, 44)];
+        UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(0, 60, target.bounds.size.width, 120)];
         label.tag = 987654;
-        label.text = @"WC PROBE 已注入";
-        label.font = [UIFont boldSystemFontOfSize:20];
+        label.text = [labelLines componentsJoinedByString:@"\n"];
+        label.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
         label.textColor = [UIColor blackColor];
         label.backgroundColor = [UIColor yellowColor];
         label.textAlignment = NSTextAlignmentCenter;
         label.numberOfLines = 0;
         [target addSubview:label];
 
-        // 顺带把探测到的类名写到第二个标记，便于后续核对正确 hook 类名
         wc_write_marker(probeText);
     });
 }
@@ -65,20 +83,31 @@ static void wc_probe_enter(void) {
             [probe appendFormat:@"exepath=%s\n", exepath];
         }
 
-        NSMutableArray *existing = [NSMutableArray array];
-        for (NSString *cls in @[@"StatusBarStringView",
-                                @"SBStatusBarTimeItemView",
-                                @"SBStatusBarTimeItem",
-                                @"UIStatusBarTimeItemView",
-                                @"SBStatusBar"]) {
-            BOOL exists = (NSClassFromString(cls) != nil);
-            if (exists) [existing addObject:cls];
-            [probe appendFormat:@"%@=%d ", cls, exists];
+        NSMutableArray *labelLines = [NSMutableArray array];
+        [labelLines addObject:@"WC PROBE 已注入"];
+
+        for (NSString *clsName in WCProbeClasses()) {
+            Class cls = NSClassFromString(clsName);
+            BOOL exists = (cls != nil);
+            [probe appendFormat:@"%s=%d ", clsName.UTF8String, exists];
+
+            if (exists) {
+                NSMutableArray *tapMethods = [NSMutableArray array];
+                unsigned int count = 0;
+                Method *methods = class_copyMethodList(cls, &count);
+                for (unsigned int i = 0; i < count; i++) {
+                    NSString *sel = NSStringFromSelector(method_getName(methods[i]));
+                    if (WCIsTapSelector(sel)) [tapMethods addObject:sel];
+                }
+                free(methods);
+                [probe appendFormat:@"tapMethods=%@\n", tapMethods];
+                [labelLines addObject:[NSString stringWithFormat:@"✓ %@  %@", clsName, tapMethods]];
+            } else {
+                [labelLines addObject:[NSString stringWithFormat:@"✗ %@", clsName]];
+            }
         }
         [probe appendString:@"\n"];
-        [probe appendFormat:@"existing classes: %@\n", existing];
 
-        wc_write_marker(probe);
-        wc_show_probe_label(probe);
+        wc_show_probe_label(probe, labelLines);
     }
 }
