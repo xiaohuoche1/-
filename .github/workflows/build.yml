@@ -37,14 +37,45 @@ jobs:
         working-directory: WeatherClockTweak
         run: make clean package THEOS_PACKAGE_SCHEME=roothide
 
-      - name: 校验 dylib 签名权限
+      - name: 解包重签 dylib 并补齐 bundle 资源
         working-directory: WeatherClockTweak
         run: |
-          mkdir -p /tmp/check
+          set -e
+          rm -rf /tmp/fix && mkdir -p /tmp/fix/root/DEBIAN
+          dpkg-deb -x packages/*.deb /tmp/fix/root
+          dpkg-deb -e packages/*.deb /tmp/fix/root/DEBIAN
+
+          # 1) 用 ldid 显式重签 dylib，嵌入 roothide entitlements，生成签名段
+          DYLIB=$(find /tmp/fix/root -name 'WeatherClock.dylib')
+          echo "== resign: $DYLIB =="
+          ldid -SWeatherClock/WeatherClock.entitlements "$DYLIB"
+
+          # 2) 补齐 PreferenceBundle 的 Info.plist（Theos 自动生成 bundle 时可能漏收）
+          BUNDLE=/tmp/fix/root/Library/PreferenceBundles/WeatherClock.bundle
+          mkdir -p "$BUNDLE"
+          cp layout/Library/PreferenceBundles/WeatherClock.bundle/Info.plist "$BUNDLE/Info.plist"
+
+          # 3) 重新打包 deb，替换原产物
+          rm -f packages/*.deb
+          dpkg-deb -b /tmp/fix/root packages/com.doubao.weatherclock_1.0.0-1+debug_iphoneos-arm64e.deb
+
+      - name: 校验签名段与 entitlements
+        working-directory: WeatherClockTweak
+        run: |
+          set -e
+          rm -rf /tmp/check && mkdir -p /tmp/check
           dpkg-deb -x packages/*.deb /tmp/check
           DYLIB=$(find /tmp/check -name '*.dylib' | head -1)
           echo "== dylib: $DYLIB =="
-          ldid -e "$DYLIB" || true
+          echo "== entitlements =="
+          ldid -e "$DYLIB"
+          echo "== 签名段数量（应为 2，两个切片各一）=="
+        # LC_CODE_SIGNATURE = 0x1c；用 otool 列出加载命令并计数
+          otool -l "$DYLIB" | grep -c LC_CODE_SIGNATURE
+          SIG=$(otool -l "$DYLIB" | grep -c LC_CODE_SIGNATURE)
+          if [ "$SIG" -lt 1 ]; then echo "ERROR: dylib 无签名段，AMFI 将拒绝加载"; exit 1; fi
+          echo "== bundle 内容 =="
+          find /tmp/check -path '*PreferenceBundles*' -type f | sort
 
       - name: 上传 deb 产物
         uses: actions/upload-artifact@v4
