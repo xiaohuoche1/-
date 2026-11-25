@@ -133,8 +133,8 @@
         _win.rootViewController = [UIViewController new];
         _win.rootViewController.view.backgroundColor = [UIColor clearColor];
 
-        // 时间区域：只贴合状态栏时间文字大小。极淡底色保证可命中（真机验证纯透明会丢触摸）
-        _catcher = [[UIView alloc] initWithFrame:CGRectMake(12, 2, 78, 26)];
+        // 时间区域：只贴合状态栏时间文字大小；纵向向下铺高，右边界保持不动
+        _catcher = [[UIView alloc] initWithFrame:CGRectMake(12, 4, 78, 34)];
         _catcher.backgroundColor = [UIColor colorWithWhite:0.5 alpha:0.035];
         _catcher.userInteractionEnabled = YES;
         _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
