@@ -104,9 +104,10 @@
 
     // 日期
     self.dateLabel = [self makeLabel];
-    self.dateLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+    self.dateLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
     self.dateLabel.textColor = [UIColor colorWithWhite:0.45 alpha:1];
     self.dateLabel.textAlignment = NSTextAlignmentCenter;
+    self.dateLabel.numberOfLines = 0;
     [self.mainStack addArrangedSubview:self.dateLabel];
 
     // 时钟

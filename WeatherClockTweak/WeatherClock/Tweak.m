@@ -1,6 +1,55 @@
 #import <UIKit/UIKit.h>
 #import "WeatherClockView.h"
 #import "WeatherClockPrefs.h"
+#import <signal.h>
+#import <execinfo.h>
+#import <fcntl.h>
+#import <unistd.h>
+#import <string.h>
+
+#pragma mark - 崩溃采集（把异常/信号栈写入文件，便于离线定位）
+
+static void wc_crash_write(const char *msg, size_t len) {
+    int fd = open("/var/mobile/Documents/WCCrash.log", O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (fd >= 0) { write(fd, msg, len); close(fd); }
+}
+
+static void wc_dump_backtrace(void) {
+    void *callstack[64];
+    int cnt = backtrace(callstack, 64);
+    char **syms = backtrace_symbols(callstack, cnt);
+    if (!syms) return;
+    for (int i = 0; i < cnt; i++) {
+        wc_crash_write(syms[i], strlen(syms[i]));
+        wc_crash_write("\n", 1);
+    }
+    free(syms);
+}
+
+static void wc_signal_handler(int sig) {
+    char buf[128];
+    int n = snprintf(buf, sizeof(buf), "\n==== signal %d (%s) ====\n", sig, strsignal(sig));
+    wc_crash_write(buf, n);
+    wc_dump_backtrace();
+    signal(sig, SIG_DFL);
+    raise(sig);
+}
+
+static void wc_ns_exception_handler(NSException *e) {
+    char buf[512];
+    int n = snprintf(buf, sizeof(buf), "\n==== NSException ====\nname: %s\nreason: %s\n",
+                     e.name.UTF8String ?: "", e.reason.UTF8String ?: "");
+    wc_crash_write(buf, n);
+    wc_dump_backtrace();
+}
+
+static void wc_install_crash_guard(void) {
+    NSSetUncaughtExceptionHandler(&wc_ns_exception_handler);
+    int sigs[] = {SIGABRT, SIGSEGV, SIGBUS, SIGTRAP, SIGILL, SIGFPE};
+    for (size_t i = 0; i < sizeof(sigs) / sizeof(sigs[0]); i++) {
+        signal(sigs[i], wc_signal_handler);
+    }
+}
 
 #pragma mark - 层叠窗口
 
@@ -192,7 +241,7 @@
                 // 卡片左缘与时间区左缘对齐，挂在时间正下方，窄幅并上移紧贴时间
                 [_panel.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:12],
                 [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:6],
-                [_panel.widthAnchor constraintEqualToConstant:160],
+                [_panel.widthAnchor constraintEqualToConstant:190],
             ]];
             _win.panelView = _panel;
         }
@@ -227,6 +276,7 @@
 
 __attribute__((constructor))
 static void wc_tweak_enter(void) {
+    wc_install_crash_guard();
     dispatch_async(dispatch_get_main_queue(), ^{
         [[WeatherClockController shared] startup];
     });

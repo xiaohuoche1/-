@@ -97,10 +97,27 @@
     return NAN;
 }
 
+/// 当前是否处于充电状态
+- (BOOL)isCharging {
+    @try {
+        NSDictionary *src = [self currentBatterySource];
+        if (!src) return NO;
+        NSNumber *charging = src[@"IsCharging"] ?: src[@"ExternalChargeCapable"];
+        if (charging) return charging.boolValue;
+        // 没有明确状态键时，按电池端电流大小判断：|电流| > 0.05A 视为在充电
+        NSNumber *amperage = src[@"Amperage"] ?: src[@"Current"];
+        if (amperage) return fabs(amperage.doubleValue) / 1000.0 > 0.05;
+        return NO;
+    } @catch (NSException *e) { }
+    return NO;
+}
+
 - (double)chargingPowerW {
     @try {
         NSDictionary *src = [self currentBatterySource];
         if (!src) return NAN;
+        // 未充电时不计算功率，避免自放电噪声显示成小功率
+        if (![self isCharging]) return NAN;
 
         // 优先读取字典里直接给出的功率字段（单位 W）
         NSArray *powerKeys = @[@"Power", @"Wattage", @"ChargingPower", @"PowerW", @"ExternalChargePower"];
