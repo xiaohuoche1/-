@@ -9,6 +9,9 @@
 @interface WCCatcherWindow : UIWindow
 @property (nonatomic, weak) UIView *tapRegion;
 @property (nonatomic, weak) UIView *panelView;
+@property (nonatomic, assign) CGPoint lastPoint;
+@property (nonatomic, assign) BOOL lastInTap;
+@property (nonatomic, assign) NSInteger hitCount;
 @end
 
 @implementation WCCatcherWindow
@@ -26,6 +29,9 @@
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     BOOL inTap = [self wc_pointInside:self.tapRegion point:point];
     BOOL inPanel = [self wc_pointInside:self.panelView point:point];
+    self.lastPoint = point;
+    self.lastInTap = inTap;
+    self.hitCount++;
     if (!inTap && !inPanel) return nil;
     UIView *hit = [super hitTest:point withEvent:event];
     if (hit == self) return nil;
@@ -46,6 +52,7 @@
     UIView *_catcher;
     UITapGestureRecognizer *_tap;
     WeatherClockView *_panel;
+    NSTimer *_probeTimer;
 }
 
 + (instancetype)shared {
@@ -137,9 +144,9 @@
     _win.rootViewController = [UIViewController new];
     _win.rootViewController.view.backgroundColor = [UIColor clearColor];
 
-    // 时间区域：左上角时钟 + 日期文字所在范围（透明，仅用于接收点击）
-    _catcher = [[UIView alloc] initWithFrame:CGRectMake(4, 0, 130, 46)];
-    _catcher.backgroundColor = [UIColor clearColor];
+    // 时间区域：左上角时钟 + 日期文字所在范围（临时红底便于确认位置）
+    _catcher = [[UIView alloc] initWithFrame:CGRectMake(10, 0, 100, 44)];
+    _catcher.backgroundColor = [UIColor colorWithRed:1 green:0 blue:0 alpha:0.35];
     _catcher.userInteractionEnabled = YES;
     _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
     _tap.numberOfTapsRequired = 1;
@@ -152,6 +159,15 @@
     [self diag:[NSString stringWithFormat:@"窗口就绪 scene=%@ lv=%.0f\n区=%@ hidden=%d",
                 scene ? @"有" : @"无", _win.windowLevel,
                 NSStringFromCGRect(_catcher.frame), (int)_win.hidden]];
+
+    __weak typeof(self) weakSelf = self;
+    _probeTimer = [NSTimer scheduledTimerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *t) {
+        __strong typeof(weakSelf) s = weakSelf;
+        if (!s || !s->_win) return;
+        [s diag:[NSString stringWithFormat:@"hitTest次数=%ld\n点=(%.0f,%.0f) inTap=%d 区=%@",
+                 (long)s->_win.hitCount, s->_win.lastPoint.x, s->_win.lastPoint.y,
+                 (int)s->_win.lastInTap, NSStringFromCGRect(s->_catcher.frame)]];
+    }];
 }
 
 #pragma mark 点击
