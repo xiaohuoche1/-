@@ -22,7 +22,7 @@ WeatherClock_FRAMEWORKS = UIKit CoreLocation
 # Weather 为私有框架，代码里用运行时(NSClassFromString)调用，避免编译期强链接导致链接失败
 WeatherClock_CFLAGS = -fobjc-arc -Wno-unused-parameter -Wno-deprecated-declarations
 WeatherClock_PRIVATE_FRAMEWORKS =
-WeatherClock_ENTITLEMENTS = WeatherClock/WeatherClock.entitlements
+WeatherClock_CODESIGN_FLAGS = -SWeatherClock/WeatherClock.entitlements
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 
