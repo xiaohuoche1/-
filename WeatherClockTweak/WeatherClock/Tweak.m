@@ -1,7 +1,48 @@
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
+#import "WeatherClockView.h"
+#import "WeatherManager.h"
+#import "WeatherClockPrefs.h"
 
-static void wc_diag(NSString *msg) {
+/// 面板控制器：管理悬浮卡片窗口、天气加载、偏好刷新、状态栏点击手势挂载
+@interface WeatherClockController : NSObject <UIGestureRecognizerDelegate>
++ (instancetype)shared;
+- (void)installTapOnStatusBar;
+@end
+
+@implementation WeatherClockController {
+    UIWindow *_panelWindow;
+    WeatherClockView *_panel;
+    UIView *_timeContainer;
+    UITapGestureRecognizer *_tap;
+    NSTimer *_reinstallTimer;
+}
+
++ (instancetype)shared {
+    static WeatherClockController *inst;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ inst = [[self alloc] init]; });
+    return inst;
+}
+
+- (instancetype)init {
+    self = [super init];
+    if (self) {
+        [[NSNotificationCenter defaultCenter] addObserver:self
+                                               selector:@selector(preferencesChanged)
+                                                   name:NSUserDefaultsDidChangeNotification
+                                                 object:nil];
+    }
+    return self;
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+#pragma mark - 诊断黄条（验证通过后移除）
+
+- (void)diag:(NSString *)msg {
     dispatch_async(dispatch_get_main_queue(), ^{
         UIApplication *app = [UIApplication sharedApplication];
         UIWindow *target = nil;
@@ -14,43 +55,169 @@ static void wc_diag(NSString *msg) {
             if (v.tag == 987654) { label = (UILabel *)v; break; }
         }
         if (!label) {
-            label = [[UILabel alloc] initWithFrame:CGRectMake(0, 60, target.bounds.size.width, 300)];
+            label = [[UILabel alloc] initWithFrame:CGRectMake(0, 60, target.bounds.size.width, 200)];
             label.tag = 987654;
             label.backgroundColor = [UIColor yellowColor];
             label.textColor = [UIColor blackColor];
             label.textAlignment = NSTextAlignmentCenter;
             label.numberOfLines = 0;
-            label.font = [UIFont systemFontOfSize:9 weight:UIFontWeightMedium];
+            label.font = [UIFont systemFontOfSize:10 weight:UIFontWeightMedium];
             [target addSubview:label];
         }
         label.text = msg;
     });
 }
 
+#pragma mark - 状态栏视图定位
+
+/// 在视图子树里找左上角时间容器：x 靠左、横向较宽、高度较矮的子视图
+- (UIView *)findTimeContainerInView:(UIView *)view {
+    if (!view) return nil;
+    for (UIView *sub in view.subviews) {
+        CGRect f = sub.frame;
+        if (f.origin.x < 40 && f.size.width >= 80 && f.size.width <= 260 &&
+            f.size.height > 0 && f.size.height <= 24) {
+            return sub;
+        }
+    }
+    for (UIView *sub in view.subviews) {
+        UIView *r = [self findTimeContainerInView:sub];
+        if (r) return r;
+    }
+    return nil;
+}
+
+- (UIView *)locateTimeContainer {
+    UIApplication *app = [UIApplication sharedApplication];
+    NSMutableArray *roots = [NSMutableArray array];
+    for (UIWindow *w in app.windows) [roots addObject:w];
+
+    // KVC 兜底：状态栏常不在 app.windows 里
+    for (NSString *k in @[@"statusBar", @"statusBarWindow", @"_statusBar"]) {
+        @try {
+            id v = [app valueForKey:k];
+            if (v) [roots addObject:v];
+        } @catch (NSException *e) { }
+    }
+
+    for (id root in roots) {
+        if ([root isKindOfClass:[UIView class]]) {
+            UIView *r = [self findTimeContainerInView:root];
+            if (r) return r;
+        }
+    }
+    return nil;
+}
+
+#pragma mark - 挂载点击手势（纯追加，不替换任何系统 IMP）
+
+- (void)installTapOnStatusBar {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        @try {
+            UIView *c = [self locateTimeContainer];
+            if (!c) { [self diag:@"未找到时间容器（重试中）"]; return; }
+
+            // 同一容器已挂过则跳过
+            if (self->_timeContainer == c && self->_tap != nil) return;
+
+            if (self->_tap) {
+                [self->_timeContainer removeGestureRecognizer:self->_tap];
+                self->_tap = nil;
+            }
+            self->_timeContainer = c;
+
+            self->_tap = [[UITapGestureRecognizer alloc] initWithTarget:self
+                                                                 action:@selector(handleTap:)];
+            self->_tap.numberOfTapsRequired = 1;
+            self->_tap.delegate = self;
+            c.userInteractionEnabled = YES;
+            [c addGestureRecognizer:self->_tap];
+
+            [self diag:[NSString stringWithFormat:@"手势已挂: %@\n%@",
+                        NSStringFromClass([c class]),
+                        NSStringFromCGRect(c.frame)]];
+        } @catch (NSException *e) {
+            [self diag:[NSString stringWithFormat:@"挂载异常: %@", e.reason ?: @""]];
+        }
+    });
+}
+
+- (void)handleTap:(UITapGestureRecognizer *)gesture {
+    if (gesture.state == UIGestureRecognizerStateEnded) {
+        [self togglePanel];
+    }
+}
+
+// 允许与系统手势同时识别，避免互相吞掉
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g
+    shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other {
+    return YES;
+}
+
+#pragma mark - 卡片面板
+
+- (void)togglePanel {
+    if (_panelWindow && !_panelWindow.hidden) {
+        [self hidePanel];
+    } else {
+        [self showPanel];
+    }
+}
+
+- (void)showPanel {
+    if (!_panelWindow) {
+        _panelWindow = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
+        _panelWindow.windowLevel = UIWindowLevelStatusBar + 1;
+        _panelWindow.backgroundColor = [UIColor clearColor];
+        _panelWindow.rootViewController = [UIViewController new];
+
+        _panel = [[WeatherClockView alloc] initWithFrame:CGRectZero];
+        [_panelWindow addSubview:_panel];
+        _panel.translatesAutoresizingMaskIntoConstraints = NO;
+        [NSLayoutConstraint activateConstraints:@[
+            [_panel.centerXAnchor constraintEqualToAnchor:_panelWindow.centerXAnchor],
+            [_panel.topAnchor constraintEqualToAnchor:_panelWindow.safeAreaLayoutGuide.topAnchor constant:60],
+            [_panel.widthAnchor constraintEqualToConstant:320],
+        ]];
+    }
+    [self reloadWeather];
+    [_panel refreshPreferences];
+    [_panel startTicker];
+    _panelWindow.hidden = NO;
+}
+
+- (void)hidePanel {
+    _panelWindow.hidden = YES;
+    [_panel stopTicker];
+}
+
+- (void)reloadWeather {
+    if (![WCPPrefs boolForKey:kWCShowWeather default:YES]) return;
+    __weak typeof(self) weakSelf = self;
+    [[WeatherManager shared] requestLocationAndWeather:^(WCCurrentCondition *cond, NSError *err) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (strongSelf) [strongSelf->_panel setCurrentCondition:cond];
+    }];
+}
+
+- (void)preferencesChanged {
+    if (_panel) [_panel refreshPreferences];
+}
+
+@end
+
+#pragma mark - 入口
+
 __attribute__((constructor))
 static void wc_tweak_enter(void) {
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)),
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
-        NSMutableArray<NSString *> *out = [NSMutableArray array];
-
-        Class sb = NSClassFromString(@"SpringBoard");
-        if (!sb) { wc_diag(@"无 SpringBoard 类"); return; }
-
-        unsigned int count = 0;
-        Method *ms = class_copyMethodList(sb, &count);
-        NSMutableArray *hit = [NSMutableArray array];
-        for (unsigned int i = 0; i < count; i++) {
-            NSString *sel = NSStringFromSelector(method_getName(ms[i]));
-            if ([sel containsString:@"statusBar"] || [sel containsString:@"StatusBar"] ||
-                [sel containsString:@"Tapped"] || [sel containsString:@"tap"]) {
-                [hit addObject:sel];
-            }
-        }
-        free(ms);
-
-        [out addObject:[NSString stringWithFormat:@"SpringBoard 方法数=%u", count]];
-        [out addObjectsFromArray:hit];
-
-        wc_diag([out componentsJoinedByString:@"\n"]);
+        WeatherClockController *c = [WeatherClockController shared];
+        [c installTapOnStatusBar];
+        // 状态栏视图重建后定时补挂
+        c->_reinstallTimer = [NSTimer scheduledTimerWithTimeInterval:2.0 repeats:YES
+                                                             block:^(NSTimer *t) {
+            [c installTapOnStatusBar];
+        }];
     });
 }
