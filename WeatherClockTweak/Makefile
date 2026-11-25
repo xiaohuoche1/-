@@ -1,9 +1,8 @@
-# WeatherClock —— Rootless 越狱 tweak
-# 在装有 Theos 的环境（macOS 推荐）执行：make package THEOS_PACKAGE_SCHEME=rootless
+# WeatherClock —— RootHide(roothide) 越狱 tweak
+# 在装有 roothide/theos 的环境执行：make clean package THEOS_PACKAGE_SCHEME=roothide
 
 ARCHS = arm64 arm64e
 TARGET = iphone:clang:16.0:14.0
-THEOS_PACKAGE_SCHEME = rootless
 
 # 若 Theos 路径未在环境变量中指定，可在这里写死，例如：
 # THEOS = /opt/theos
@@ -27,8 +26,8 @@ WeatherClock_ENTITLEMENTS = WeatherClock/WeatherClock.entitlements
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 
-# 打包后把 rootless deb 复制到工程 packages/ 目录
+# 打包后把生成的 deb 复制到工程 packages/ 目录
 after-package::
 	@mkdir -p packages
-	@cp -f $(THEOS_PACKAGE_DIR)/$(TWEAK_NAME)_*_rootless.deb packages/ 2>/dev/null || true
+	@cp -f $(THEOS_PACKAGE_DIR)/$(TWEAK_NAME)_*.deb packages/ 2>/dev/null || true
 	@echo "==> 产物见 packages/ 目录"
