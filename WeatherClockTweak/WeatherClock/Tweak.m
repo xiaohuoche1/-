@@ -70,6 +70,30 @@
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
+#pragma mark 临时诊断标记
+
+- (void)diag:(NSString *)msg {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!self->_win) return;
+        UIView *root = self->_win.rootViewController.view;
+        UILabel *label = nil;
+        for (UIView *v in root.subviews) {
+            if (v.tag == 987654) { label = (UILabel *)v; break; }
+        }
+        if (!label) {
+            label = [[UILabel alloc] initWithFrame:CGRectMake(20, 120, root.bounds.size.width - 40, 60)];
+            label.tag = 987654;
+            label.backgroundColor = [UIColor colorWithRed:1 green:0 blue:0 alpha:0.85];
+            label.textColor = [UIColor whiteColor];
+            label.textAlignment = NSTextAlignmentCenter;
+            label.numberOfLines = 0;
+            label.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
+            [root addSubview:label];
+        }
+        label.text = msg;
+    });
+}
+
 #pragma mark 启动
 
 - (void)startup {
@@ -103,7 +127,7 @@
     _win.rootViewController.view.backgroundColor = [UIColor clearColor];
 
     // 时间区域：左上角时钟 + 日期文字所在范围（透明，仅用于接收点击）
-    _catcher = [[UIView alloc] initWithFrame:CGRectMake(18, 4, 100, 40)];
+    _catcher = [[UIView alloc] initWithFrame:CGRectMake(4, 0, 130, 46)];
     _catcher.backgroundColor = [UIColor clearColor];
     _catcher.userInteractionEnabled = YES;
     _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
@@ -119,6 +143,7 @@
 
 - (void)handleTap:(UITapGestureRecognizer *)g {
     if (g.state != UIGestureRecognizerStateEnded) return;
+    [self diag:@"点击已收到，准备弹出"];
     [self togglePanel];
 }
 
@@ -130,23 +155,27 @@
 }
 
 - (void)showPanel {
-    UIView *root = _win.rootViewController.view;
+    @try {
+        UIView *root = _win.rootViewController.view;
 
-    if (!_panel) {
-        _panel = [[WeatherClockView alloc] initWithFrame:CGRectZero];
-        _panel.translatesAutoresizingMaskIntoConstraints = NO;
-        [root addSubview:_panel];
-        [NSLayoutConstraint activateConstraints:@[
-            [_panel.centerXAnchor constraintEqualToAnchor:root.centerXAnchor],
-            [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:50],
-            [_panel.widthAnchor constraintEqualToConstant:280],
-        ]];
-        _win.panelView = _panel;
+        if (!_panel) {
+            _panel = [[WeatherClockView alloc] initWithFrame:CGRectZero];
+            _panel.translatesAutoresizingMaskIntoConstraints = NO;
+            [root addSubview:_panel];
+            [NSLayoutConstraint activateConstraints:@[
+                [_panel.centerXAnchor constraintEqualToAnchor:root.centerXAnchor],
+                [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:50],
+                [_panel.widthAnchor constraintEqualToConstant:280],
+            ]];
+            _win.panelView = _panel;
+        }
+        _panel.hidden = NO;
+        [self reloadWeather];
+        [_panel refreshPreferences];
+        [_panel startTicker];
+    } @catch (NSException *e) {
+        [self diag:[NSString stringWithFormat:@"弹出异常: %@", e.reason ?: @""]];
     }
-    _panel.hidden = NO;
-    [self reloadWeather];
-    [_panel refreshPreferences];
-    [_panel startTicker];
 }
 
 - (void)hidePanel {
