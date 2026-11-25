@@ -32,6 +32,7 @@
 @property (nonatomic, strong) SpeedMonitor *speedMonitor;
 @property (nonatomic, strong) NSTimer *ticker;
 @property (nonatomic, strong, nullable) WCCurrentCondition *condition;
+@property (nonatomic, strong) CAShapeLayer *arrowLayer;
 @end
 
 @implementation WeatherClockView
@@ -52,6 +53,27 @@
     self.layer.shadowOpacity = 0.16;
     self.layer.shadowRadius = 18;
     self.layer.shadowOffset = CGSizeMake(0, 8);
+
+    self.arrowLayer = [CAShapeLayer layer];
+    self.arrowLayer.fillColor = self.backgroundColor.CGColor;
+    [self.layer addSublayer:self.arrowLayer];
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    [self layoutArrow];
+}
+
+- (void)layoutArrow {
+    CGFloat cx = 50;      // 三角中心距卡片左缘（对齐状态栏时间红块中心）
+    CGFloat aw = 16;      // 三角底宽
+    CGFloat ah = 10;      // 三角高度（向上伸出）
+    UIBezierPath *p = [UIBezierPath bezierPath];
+    [p moveToPoint:CGPointMake(cx, -ah)];
+    [p addLineToPoint:CGPointMake(cx - aw / 2, 0)];
+    [p addLineToPoint:CGPointMake(cx + aw / 2, 0)];
+    [p closePath];
+    self.arrowLayer.path = p.CGPath;
 }
 
 - (UILabel *)makeLabel {
@@ -70,15 +92,15 @@
 
 - (void)setupSubviews {
     self.mainStack = [self columnStack];
-    self.mainStack.spacing = 12;
+    self.mainStack.spacing = 10;
     [self addSubview:self.mainStack];
 
     UILayoutGuide *g = self.layoutMarginsGuide;
     [NSLayoutConstraint activateConstraints:@[
-        [self.mainStack.topAnchor constraintEqualToAnchor:g.topAnchor constant:18],
-        [self.mainStack.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:20],
-        [self.mainStack.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-20],
-        [self.mainStack.bottomAnchor constraintEqualToAnchor:g.bottomAnchor constant:-16],
+        [self.mainStack.topAnchor constraintEqualToAnchor:g.topAnchor constant:14],
+        [self.mainStack.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:16],
+        [self.mainStack.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-16],
+        [self.mainStack.bottomAnchor constraintEqualToAnchor:g.bottomAnchor constant:-12],
     ]];
 
     // 日期
@@ -89,7 +111,7 @@
 
     // 时钟
     self.clockLabel = [self makeLabel];
-    self.clockLabel.font = [UIFont systemFontOfSize:44 weight:UIFontWeightHeavy];
+    self.clockLabel.font = [UIFont systemFontOfSize:38 weight:UIFontWeightHeavy];
     self.clockLabel.textColor = [UIColor colorWithWhite:0.1 alpha:1];
     [self.mainStack addArrangedSubview:self.clockLabel];
 

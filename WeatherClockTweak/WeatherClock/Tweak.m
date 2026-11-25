@@ -194,9 +194,9 @@
             _panel.translatesAutoresizingMaskIntoConstraints = NO;
             [root addSubview:_panel];
             [NSLayoutConstraint activateConstraints:@[
-                [_panel.centerXAnchor constraintEqualToAnchor:root.centerXAnchor],
-                [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:50],
-                [_panel.widthAnchor constraintEqualToConstant:280],
+                [_panel.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:12],
+                [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:42],
+                [_panel.widthAnchor constraintEqualToConstant:260],
             ]];
             _win.panelView = _panel;
         }
