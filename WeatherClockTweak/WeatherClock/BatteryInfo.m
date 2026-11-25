@@ -100,14 +100,13 @@
 - (double)chargingPowerW {
     @try {
         NSDictionary *src = [self currentBatterySource];
-        NSNumber *voltage = src[@"Voltage"];     // mV
-        NSNumber *amperage = src[@"Amperage"];  // mA（充电时符号依系统而定，取绝对值）
-        NSNumber *charging = src[@"IsCharging"];
-        BOOL isCharging = charging ? charging.boolValue : YES;
-        if (voltage && amperage && isCharging) {
+        if (!src) return NAN;
+        NSNumber *voltage = src[@"Voltage"];              // mV
+        NSNumber *amperage = src[@"Amperage"] ?: src[@"Current"]; // mA，符号依系统而定，取绝对值
+        if (voltage && amperage) {
             double v = voltage.doubleValue / 1000.0;
             double a = fabs(amperage.doubleValue) / 1000.0;
-            if (v > 0 && a > 0) return v * a;
+            if (v > 0 && a > 0.001) return v * a;
         }
     } @catch (NSException *e) { }
     return NAN;
