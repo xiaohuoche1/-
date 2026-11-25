@@ -10,10 +10,12 @@
 		<string>PSLinkCell</string>
 		<key>detail</key>
 		<string>WeatherClockPrefListController</string>
+		<key>icon</key>
+		<string>Icon.png</string>
 		<key>isController</key>
 		<true/>
 		<key>label</key>
-		<string>WeatherClock</string>
+		<string>天气时钟</string>
 	</dict>
 </dict>
 </plist>
