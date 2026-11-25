@@ -7,7 +7,14 @@
 		<key>Bundles</key>
 		<array>
 			<string>com.apple.springboard</string>
+			<string>com.apple.UIKit</string>
 		</array>
+		<key>Executables</key>
+		<array>
+			<string>SpringBoard</string>
+		</array>
+		<key>Mode</key>
+		<string>Any</string>
 	</dict>
 </dict>
 </plist>

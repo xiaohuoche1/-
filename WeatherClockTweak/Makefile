@@ -1,7 +1,7 @@
 # WeatherClock —— RootHide(roothide) 越狱 tweak
 # 在装有 roothide/theos 的环境执行：make clean package THEOS_PACKAGE_SCHEME=roothide
 
-ARCHS = arm64 arm64e
+ARCHS = arm64e
 TARGET = iphone:clang:16.0:14.0
 
 include $(THEOS)/makefiles/common.mk
