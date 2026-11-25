@@ -70,24 +70,41 @@
 
 #pragma mark - 状态栏视图定位
 
-/// 在视图子树里找左上角时间容器：x 靠左、横向较宽、高度较矮的子视图
-- (UIView *)findTimeContainerInView:(UIView *)view {
+/// 递归找状态栏本体：类名含 StatusBar、高度较小（约 54），排除可读性遮罩与诊断标签
+- (UIView *)statusBarRootInView:(UIView *)view {
     if (!view) return nil;
-    for (UIView *sub in view.subviews) {
-        CGRect f = sub.frame;
-        if (f.origin.x < 40 && f.size.width >= 80 && f.size.width <= 260 &&
-            f.size.height > 0 && f.size.height <= 24) {
-            return sub;
-        }
+    if (view.tag == 987654) return nil;
+    NSString *cls = NSStringFromClass([view class]);
+    if ([cls containsString:@"StatusBar"] && ![cls containsString:@"Legibility"]) {
+        CGRect f = view.frame;
+        if (f.size.height > 0 && f.size.height <= 64) return view;
     }
     for (UIView *sub in view.subviews) {
-        UIView *r = [self findTimeContainerInView:sub];
+        UIView *r = [self statusBarRootInView:sub];
         if (r) return r;
     }
     return nil;
 }
 
-- (UIView *)locateTimeContainer {
+/// 仅在状态栏子树内找左上角时间容器：x 靠左、横向较宽、高度较矮
+- (UIView *)timeContainerInStatusBar:(UIView *)sb {
+    if (!sb) return nil;
+    for (UIView *sub in sb.subviews) {
+        if (sub.tag == 987654) continue;
+        CGRect f = sub.frame;
+        if (f.origin.x < 40 && f.size.width >= 100 && f.size.width <= 260 &&
+            f.size.height > 0 && f.size.height <= 18) {
+            return sub;
+        }
+    }
+    for (UIView *sub in sb.subviews) {
+        UIView *r = [self timeContainerInStatusBar:sub];
+        if (r) return r;
+    }
+    return nil;
+}
+
+- (UIView *)statusBarRoot {
     UIApplication *app = [UIApplication sharedApplication];
     NSMutableArray *roots = [NSMutableArray array];
     for (UIWindow *w in app.windows) [roots addObject:w];
@@ -102,11 +119,17 @@
 
     for (id root in roots) {
         if ([root isKindOfClass:[UIView class]]) {
-            UIView *r = [self findTimeContainerInView:root];
-            if (r) return r;
+            UIView *sb = [self statusBarRootInView:root];
+            if (sb) return sb;
         }
     }
     return nil;
+}
+
+- (UIView *)locateTimeContainer {
+    UIView *sb = [self statusBarRoot];
+    if (!sb) return nil;
+    return [self timeContainerInStatusBar:sb];
 }
 
 #pragma mark - 挂载点击手势（纯追加，不替换任何系统 IMP）
@@ -122,8 +145,14 @@
 - (void)installTapOnStatusBar {
     dispatch_async(dispatch_get_main_queue(), ^{
         @try {
+            UIView *sb = [self statusBarRoot];
             UIView *c = [self locateTimeContainer];
-            if (!c) { [self diag:@"未找到时间容器（重试中）"]; return; }
+            if (!sb) { [self diag:@"未找到状态栏本体（重试中）"]; return; }
+            if (!c) {
+                [self diag:[NSString stringWithFormat:@"状态栏: %@\n未在其内找到时间容器",
+                            NSStringFromClass([sb class])]];
+                return;
+            }
 
             // 同一容器已挂过则跳过
             if (self->_timeContainer == c && self->_tap != nil) return;
@@ -141,7 +170,8 @@
             c.userInteractionEnabled = YES;
             [c addGestureRecognizer:self->_tap];
 
-            [self diag:[NSString stringWithFormat:@"手势已挂: %@\n%@",
+            [self diag:[NSString stringWithFormat:@"状态栏: %@\n手势已挂: %@\n%@",
+                        NSStringFromClass([sb class]),
                         NSStringFromClass([c class]),
                         NSStringFromCGRect(c.frame)]];
         } @catch (NSException *e) {
