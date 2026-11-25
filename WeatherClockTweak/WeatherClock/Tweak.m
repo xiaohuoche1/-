@@ -50,6 +50,10 @@ static NSArray<NSString *> *WCClasses(void) {
     ];
 }
 
+static id wc_safeKVC(UIApplication *app, NSString *k) {
+    @try { return [app valueForKey:k]; } @catch (NSException *e) { return nil; }
+}
+
 __attribute__((constructor))
 static void wc_tweak_enter(void) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)),
@@ -72,10 +76,10 @@ static void wc_tweak_enter(void) {
             [out addObject:[NSString stringWithFormat:@"✓ %@ (%u) tap=%@", name, count, tap]];
         }
 
-        // 2) 私有 window KVC
+        // 2) 私有 window KVC（安全取值，异常兜底）
         NSArray<NSString *> *keys = @[@"statusBarWindow", @"_statusBarWindow", @"statusBar", @"_windows"];
         for (NSString *k in keys) {
-            id obj = [app valueForKey:k];
+            id obj = wc_safeKVC(app, k);
             [out addObject:[NSString stringWithFormat:@"KVC %@ = %@", k,
                 obj ? NSStringFromClass([obj class]) : @"nil"]];
         }
