@@ -31,6 +31,7 @@ jobs:
           SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
           mkdir -p "$THEOS/sdks"
           ln -sfn "$SDK_PATH" "$THEOS/sdks/iPhoneOS${SDK_VER}.sdk"
+          ln -sfn "$SDK_PATH" "$THEOS/sdks/iPhoneOS16.0.sdk"
           echo "SDK_VERSION=$SDK_VER" >> $GITHUB_ENV
 
       - name: 编译 rootless 包
