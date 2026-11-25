@@ -160,7 +160,7 @@
         [self.currentRow.topAnchor constraintEqualToAnchor:self.weatherHeaderRow.bottomAnchor constant:12],
         [self.currentRow.leadingAnchor constraintEqualToAnchor:g.leadingAnchor],
         [self.currentRow.trailingAnchor constraintEqualToAnchor:g.trailingAnchor],
-        self.currentRow.heightAnchor.constraintEqualToConstant:56,
+        [self.currentRow.heightAnchor constraintEqualToConstant:56],
 
         [self.aqiRow.topAnchor constraintEqualToAnchor:self.currentRow.bottomAnchor constant:8],
         [self.aqiRow.leadingAnchor constraintEqualToAnchor:g.leadingAnchor],
