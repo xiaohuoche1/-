@@ -9,9 +9,14 @@ include $(THEOS)/makefiles/common.mk
 # ---- tweak 实例：注入 SpringBoard ----
 TWEAK_NAME = WeatherClock
 
-WeatherClock_FILES = WeatherClock/TweakProbe.m
+WeatherClock_FILES = \
+	WeatherClock/Tweak.m \
+	WeatherClock/WeatherClockView.m \
+	WeatherClock/WeatherManager.m \
+	WeatherClock/WeatherClockPrefs.m \
+	WeatherClock/SpeedMonitor.m
 
-WeatherClock_FRAMEWORKS = UIKit Foundation CoreFoundation
+WeatherClock_FRAMEWORKS = UIKit Foundation CoreFoundation CoreLocation QuartzCore
 WeatherClock_CFLAGS = -fobjc-arc -fno-exceptions -fno-rtti -Wno-unused-parameter -Wno-deprecated-declarations
 
 # ---- preference bundle 实例：设置面板控制器二进制 ----
