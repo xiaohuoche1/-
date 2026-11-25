@@ -86,7 +86,13 @@
     @try {
         NSDictionary *src = [self currentBatterySource];
         NSNumber *temp = src[@"Temperature"];
-        if (temp) return temp.doubleValue / 10.0;   // 0.1°C → °C
+        if (!temp) return NAN;
+        double raw = temp.doubleValue;
+        // 不同电源路径单位可能是 0.1°C 或 0.01°C：先按 0.1°C，若结果仍超出合理范围再按 0.01°C
+        double t = raw / 10.0;
+        if (t > 100.0) t = raw / 100.0;
+        if (t > 100.0 || t < -20.0) return NAN;
+        return t;
     } @catch (NSException *e) { }
     return NAN;
 }

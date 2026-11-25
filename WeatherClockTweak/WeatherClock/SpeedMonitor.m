@@ -3,6 +3,8 @@
 #include <net/if.h>
 #include <sys/socket.h>
 #include <sys/ioctl.h>
+#include <unistd.h>
+#include <string.h>
 
 @interface SpeedMonitor ()
 @property (nonatomic, strong) NSTimer *timer;
@@ -38,7 +40,8 @@
     self.timer = nil;
 }
 
-/// 读取所有非回环接口的接收 / 发送累计字节（getifaddrs + if_data，不依赖 /proc/net/dev）
+/// 读取所有非回环接口的接收 / 发送累计字节
+/// 优先用 socket + ioctl SIOCGIFDATA 取 if_data（iOS 上 ifa_data 常为空），失败再退回 ifa_data
 - (NSDictionary<NSString *, NSNumber *> *)currentBytes {
     long long rx = 0, tx = 0;
     struct ifaddrs *ifap = NULL;
@@ -46,17 +49,35 @@
         return @{@"rx": @(rx), @"tx": @(tx)};
     }
 
+    int sock = socket(AF_INET, SOCK_DGRAM, 0);
+
     for (struct ifaddrs *ifa = ifap; ifa != NULL; ifa = ifa->ifa_next) {
         if (ifa->ifa_addr == NULL) continue;
         if (ifa->ifa_flags & IFF_LOOPBACK) continue;
         if (!(ifa->ifa_flags & IFF_UP)) continue;
-        if (ifa->ifa_data == NULL) continue;
 
-        struct if_data *d = (struct if_data *)ifa->ifa_data;
-        rx += (long long)d->ifi_ibytes;
-        tx += (long long)d->ifi_obytes;
+        struct if_data d;
+        memset(&d, 0, sizeof(d));
+        BOOL got = NO;
+
+        if (sock >= 0) {
+            struct ifreq ifr;
+            memset(&ifr, 0, sizeof(ifr));
+            strncpy(ifr.ifr_name, ifa->ifa_name, IFNAMSIZ - 1);
+            ifr.ifr_data = (caddr_t)&d;
+            if (ioctl(sock, SIOCGIFDATA, &ifr) == 0) got = YES;
+        }
+        if (!got && ifa->ifa_data != NULL) {
+            d = *(struct if_data *)ifa->ifa_data;
+            got = YES;
+        }
+        if (!got) continue;
+
+        rx += (long long)d.ifi_ibytes;
+        tx += (long long)d.ifi_obytes;
     }
 
+    if (sock >= 0) close(sock);
     freeifaddrs(ifap);
     return @{@"rx": @(rx), @"tx": @(tx)};
 }

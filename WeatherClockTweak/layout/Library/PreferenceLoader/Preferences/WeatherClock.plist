@@ -15,7 +15,7 @@
 		<key>isController</key>
 		<true/>
 		<key>label</key>
-		<string>天气时钟</string>
+		<string>时间卡片</string>
 	</dict>
 </dict>
 </plist>

@@ -54,8 +54,8 @@
 }
 
 - (void)layoutArrow {
-    // 时间区左缘 12、宽 104，时间中心 x = 64；卡片左缘同样 12，故三角相对卡片 x = 52，对准时间
-    CGFloat cx = 52.0;
+    // 时间区左缘 12、宽 104，时间中心 x ≈ 60；卡片左缘同样 12，故三角相对卡片 x ≈ 48，对准时间
+    CGFloat cx = 48.0;
     CGFloat aw = 16;
     CGFloat ah = 10;
     UIBezierPath *p = [UIBezierPath bezierPath];

@@ -85,9 +85,13 @@
 /// 场景退出/断开：隐藏并释放窗口与面板，避免层级切换后残留野指针
 - (void)teardown {
     @try {
-        if (_panel) { [_panel stopTicker]; }
-        _panel = nil;
-        if (_win) { _win.panelView = nil; _win.hidden = YES; }
+        if (_panel) { [_panel stopTicker]; _panel = nil; }
+        if (_win) {
+            _win.panelView = nil;
+            [_win.rootViewController.view removeFromSuperview];
+            _win.rootViewController = nil;
+            _win.hidden = YES;
+        }
         _win = nil;
         _catcher = nil;
         _tap = nil;
@@ -175,17 +179,19 @@
             _panel.translatesAutoresizingMaskIntoConstraints = NO;
             [root addSubview:_panel];
             [NSLayoutConstraint activateConstraints:@[
-                // 卡片左缘与时间区左缘对齐，挂在时间正下方，不再屏幕居中
+                // 卡片左缘与时间区左缘对齐，挂在时间正下方，窄幅并上移紧贴时间
                 [_panel.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:12],
-                [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:16],
-                [_panel.widthAnchor constraintEqualToConstant:190],
+                [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:6],
+                [_panel.widthAnchor constraintEqualToConstant:160],
             ]];
             _win.panelView = _panel;
         }
         _panel.hidden = NO;
         [_panel refreshPreferences];
         [_panel startTicker];
-    } @catch (NSException *e) { }
+    } @catch (NSException *e) {
+        if (_panel) { [_panel stopTicker]; [_panel removeFromSuperview]; _panel = nil; }
+    }
 }
 
 - (void)hidePanel {
