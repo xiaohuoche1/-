@@ -27,6 +27,8 @@ WeatherClockPrefs_FILES = WeatherClock/WeatherClockPrefListController.m
 WeatherClockPrefs_INSTALL_PATH = /Library/PreferenceBundles
 WeatherClockPrefs_FRAMEWORKS = UIKit
 WeatherClockPrefs_CFLAGS = -IWeatherClock/Headers
+# PSListController 由系统 Preferences 框架在运行时提供，链接期动态查找放行
+WeatherClockPrefs_LDFLAGS = -undefined dynamic_lookup
 WeatherClockPrefs_CODESIGN_FLAGS = -SWeatherClock/WeatherClock.entitlements
 
 include $(THEOS_MAKE_PATH)/tweak.mk
