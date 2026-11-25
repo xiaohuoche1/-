@@ -37,6 +37,15 @@ jobs:
         working-directory: WeatherClockTweak
         run: make clean package THEOS_PACKAGE_SCHEME=roothide
 
+      - name: 校验 dylib 签名权限
+        working-directory: WeatherClockTweak
+        run: |
+          mkdir -p /tmp/check
+          dpkg-deb -x packages/*.deb /tmp/check
+          DYLIB=$(find /tmp/check -name '*.dylib' | head -1)
+          echo "== dylib: $DYLIB =="
+          ldid -e "$DYLIB" || true
+
       - name: 上传 deb 产物
         uses: actions/upload-artifact@v4
         with:
