@@ -1,11 +1,11 @@
 Package: com.doubao.weatherclock
-Name: 天气时钟
-Version: 1.0.0
+Name: 时间卡片
+Version: 1.1.0
 Architecture: iphoneos-arm64e
 Section: Tweaks
 Depends: mobilesubstrate, firmware (>= 16.0)
 Maintainer: 季伯腾
 Author: 季伯腾
-Description: 点击状态栏时间弹出天气时钟卡片。
- 支持开关：秒级时钟、定位天气、天气预报、实时网速、开机时长；预报天数可选 1 天 / 3 天。
- RootHide(roothide) 安装，天气使用系统定位与系统天气接口。
+Description: 点击状态栏时间弹出时间卡片，展示秒级时钟、实时网速、开机时长、充电功率与电池温度。
+ 各信息项可在设置中独立开关，可自定义填写城市名称。
+ RootHide(roothide) 安装，支持 iOS 16。

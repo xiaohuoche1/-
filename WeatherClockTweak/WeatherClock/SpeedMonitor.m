@@ -1,4 +1,8 @@
 #import "SpeedMonitor.h"
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <sys/socket.h>
+#include <sys/ioctl.h>
 
 @interface SpeedMonitor ()
 @property (nonatomic, strong) NSTimer *timer;
@@ -34,30 +38,26 @@
     self.timer = nil;
 }
 
-/// 读取所有非回环接口的接收 / 发送累计字节
+/// 读取所有非回环接口的接收 / 发送累计字节（getifaddrs + if_data，不依赖 /proc/net/dev）
 - (NSDictionary<NSString *, NSNumber *> *)currentBytes {
-    NSString *content = [NSString stringWithContentsOfFile:@"/proc/net/dev"
-                                                  encoding:NSUTF8StringEncoding
-                                                     error:nil];
     long long rx = 0, tx = 0;
-    NSArray *lines = [content componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]];
-    for (NSString *line in lines) {
-        if ([line rangeOfString:@":"].location == NSNotFound) continue;
-        NSArray *pair = [line componentsSeparatedByString:@":"];
-        if (pair.count < 2) continue;
-        NSString *iface = [pair[0] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
-        if ([iface isEqualToString:@"lo"]) continue;
-
-        NSArray *fields = [pair[1] componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
-        NSMutableArray *nums = [NSMutableArray array];
-        for (NSString *f in fields) {
-            if (f.length) [nums addObject:f];
-        }
-        if (nums.count >= 9) {
-            rx += [nums[0] longLongValue];
-            tx += [nums[8] longLongValue];
-        }
+    struct ifaddrs *ifap = NULL;
+    if (getifaddrs(&ifap) != 0 || ifap == NULL) {
+        return @{@"rx": @(rx), @"tx": @(tx)};
     }
+
+    for (struct ifaddrs *ifa = ifap; ifa != NULL; ifa = ifa->ifa_next) {
+        if (ifa->ifa_addr == NULL) continue;
+        if (ifa->ifa_flags & IFF_LOOPBACK) continue;
+        if (!(ifa->ifa_flags & IFF_UP)) continue;
+        if (ifa->ifa_data == NULL) continue;
+
+        struct if_data *d = (struct if_data *)ifa->ifa_data;
+        rx += (long long)d->ifi_ibytes;
+        tx += (long long)d->ifi_obytes;
+    }
+
+    freeifaddrs(ifap);
     return @{@"rx": @(rx), @"tx": @(tx)};
 }
 

@@ -1,6 +1,7 @@
 #import "BatteryInfo.h"
 #import <IOKit/ps/IOPowerSources.h>
 #import <IOKit/ps/IOPSKeys.h>
+#import <IOKit/IOKitLib.h>
 #import <math.h>
 
 @interface BatteryInfo ()
@@ -16,8 +17,8 @@
     return inst;
 }
 
-/// 读取当前电池电源字典，找不到返回 nil
-- (NSDictionary *)currentBatterySource {
+/// 路径一：IOPS 电源字典
+- (NSDictionary *)iopsBattery {
     CFTypeRef blob = IOPSCopyPowerSourcesInfo();
     if (!blob) return nil;
 
@@ -42,11 +43,50 @@
     return battery;
 }
 
+/// 路径二：直接遍历 IOKit 电源服务注册表读取电池属性
+- (NSDictionary *)ioServiceBattery {
+    io_iterator_t iter = 0;
+    CFMutableDictionaryRef match = IOServiceMatching("IOPMPowerSource");
+    if (!match) return nil;
+
+    NSDictionary *found = nil;
+    if (IOServiceGetMatchingServices(0, match, &iter) == KERN_SUCCESS) {
+        io_service_t svc;
+        while ((svc = IOIteratorNext(iter)) != 0) {
+            CFMutableDictionaryRef props = NULL;
+            if (IORegistryEntryCreateCFProperties(svc, &props, kCFAllocatorDefault, 0) == KERN_SUCCESS && props) {
+                NSDictionary *d = (__bridge NSDictionary *)props;
+                if (d[@"Temperature"] != nil || d[@"Voltage"] != nil || d[@"Amperage"] != nil) {
+                    found = d;
+                    CFRelease(props);
+                    IOObjectRelease(svc);
+                    break;
+                }
+                CFRelease(props);
+            }
+            IOObjectRelease(svc);
+        }
+        IOObjectRelease(iter);
+    }
+    return found;
+}
+
+/// 合并两条路径：优先 IOPS，取不到再用 IOKit
+- (NSDictionary *)currentBatterySource {
+    @try {
+        NSDictionary *src = [self iopsBattery];
+        if (src && (src[@"Temperature"] != nil || src[@"Voltage"] != nil)) return src;
+        return [self ioServiceBattery];
+    } @catch (NSException *e) {
+        return nil;
+    }
+}
+
 - (double)temperatureCelsius {
     @try {
         NSDictionary *src = [self currentBatterySource];
         NSNumber *temp = src[@"Temperature"];
-        if (temp) return temp.doubleValue / 10.0;
+        if (temp) return temp.doubleValue / 10.0;   // 0.1°C → °C
     } @catch (NSException *e) { }
     return NAN;
 }
@@ -54,14 +94,14 @@
 - (double)chargingPowerW {
     @try {
         NSDictionary *src = [self currentBatterySource];
-        NSNumber *voltage = src[@"Voltage"];   // mV
-        NSNumber *amperage = src[@"Amperage"]; // mA
+        NSNumber *voltage = src[@"Voltage"];     // mV
+        NSNumber *amperage = src[@"Amperage"];  // mA（充电时符号依系统而定，取绝对值）
         NSNumber *charging = src[@"IsCharging"];
         BOOL isCharging = charging ? charging.boolValue : YES;
         if (voltage && amperage && isCharging) {
             double v = voltage.doubleValue / 1000.0;
-            double a = amperage.doubleValue / 1000.0;
-            if (a > 0) return v * a;
+            double a = fabs(amperage.doubleValue) / 1000.0;
+            if (v > 0 && a > 0) return v * a;
         }
     } @catch (NSException *e) { }
     return NAN;

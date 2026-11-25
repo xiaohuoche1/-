@@ -133,6 +133,7 @@
         _win.rootViewController.view.backgroundColor = [UIColor clearColor];
 
         // 时间区域：在原尺寸基础上纵向、横向各铺大约三分之一，右边界随之右移；透明度压到 0.001
+        // 几何常量：左缘 12、宽 104，时间中心 x = 12 + 104/2 = 64，供卡片与三角对齐
         _catcher = [[UIView alloc] initWithFrame:CGRectMake(12, 4, 104, 45)];
         _catcher.backgroundColor = [UIColor colorWithWhite:0.5 alpha:0.001];
         _catcher.userInteractionEnabled = YES;
@@ -174,9 +175,10 @@
             _panel.translatesAutoresizingMaskIntoConstraints = NO;
             [root addSubview:_panel];
             [NSLayoutConstraint activateConstraints:@[
-                [_panel.centerXAnchor constraintEqualToAnchor:root.centerXAnchor],
+                // 卡片左缘与时间区左缘对齐，挂在时间正下方，不再屏幕居中
+                [_panel.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:12],
                 [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:16],
-                [_panel.widthAnchor constraintEqualToConstant:216],
+                [_panel.widthAnchor constraintEqualToConstant:190],
             ]];
             _win.panelView = _panel;
         }
