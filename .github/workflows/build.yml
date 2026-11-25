@@ -59,7 +59,10 @@ jobs:
             echo "ERROR: 未找到偏好 bundle 控制器二进制 WeatherClockPrefs"; exit 1
           fi
 
-          # 3) 重新打包 deb，替换原产物
+          # 3) 对齐正常 roothide tweak：文件属主统一 root:wheel
+          sudo chown -R 0:0 /tmp/fix/root || chown -R 0:0 /tmp/fix/root
+
+          # 4) 重新打包 deb，替换原产物
           rm -f packages/*.deb
           dpkg-deb -b /tmp/fix/root packages/com.doubao.weatherclock_1.0.0-1+debug_iphoneos-arm64e.deb
 
