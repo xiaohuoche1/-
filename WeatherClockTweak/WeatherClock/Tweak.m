@@ -6,24 +6,43 @@
 #import <fcntl.h>
 #import <unistd.h>
 #import <string.h>
+#import <sys/stat.h>
 
 #pragma mark - 崩溃采集（把异常/信号栈写入文件，便于离线定位）
 
+// 候选可写路径，依次尝试
+static const char *wc_log_paths[] = {
+    "/var/mobile/Documents/WCCrash.log",
+    "/tmp/WCCrash.log",
+    "/var/mobile/WCCrash.log",
+};
+
 static void wc_crash_write(const char *msg, size_t len) {
-    int fd = open("/var/mobile/Documents/WCCrash.log", O_WRONLY | O_CREAT | O_APPEND, 0644);
-    if (fd >= 0) { write(fd, msg, len); close(fd); }
+    for (size_t i = 0; i < sizeof(wc_log_paths) / sizeof(wc_log_paths[0]); i++) {
+        const char *path = wc_log_paths[i];
+        // 确保所在目录存在
+        char dir[256];
+        snprintf(dir, sizeof(dir), "%s", path);
+        char *slash = strrchr(dir, '/');
+        if (slash) { *slash = '\0'; mkdir(dir, 0755); }
+        int fd = open(path, O_WRONLY | O_CREAT | O_APPEND, 0644);
+        if (fd >= 0) { write(fd, msg, len); close(fd); return; }
+    }
+}
+
+static void wc_log_line(const char *line) {
+    wc_crash_write(line, strlen(line));
+    wc_crash_write("\n", 1);
 }
 
 static void wc_dump_backtrace(void) {
-    void *callstack[64];
-    int cnt = backtrace(callstack, 64);
-    char **syms = backtrace_symbols(callstack, cnt);
-    if (!syms) return;
+    void *callstack[40];
+    int cnt = backtrace(callstack, 40);
+    char buf[64];
     for (int i = 0; i < cnt; i++) {
-        wc_crash_write(syms[i], strlen(syms[i]));
-        wc_crash_write("\n", 1);
+        int n = snprintf(buf, sizeof(buf), "  #%02d  %p\n", i, callstack[i]);
+        wc_crash_write(buf, n);
     }
-    free(syms);
 }
 
 static void wc_signal_handler(int sig) {
@@ -36,9 +55,10 @@ static void wc_signal_handler(int sig) {
 }
 
 static void wc_ns_exception_handler(NSException *e) {
-    char buf[512];
-    int n = snprintf(buf, sizeof(buf), "\n==== NSException ====\nname: %s\nreason: %s\n",
-                     e.name.UTF8String ?: "", e.reason.UTF8String ?: "");
+    const char *name = e.name.UTF8String ?: "?";
+    const char *reason = e.reason.UTF8String ?: "?";
+    char buf[1024];
+    int n = snprintf(buf, sizeof(buf), "\n==== NSException ====\nname: %s\nreason: %s\n", name, reason);
     wc_crash_write(buf, n);
     wc_dump_backtrace();
 }
@@ -49,6 +69,7 @@ static void wc_install_crash_guard(void) {
     for (size_t i = 0; i < sizeof(sigs) / sizeof(sigs[0]); i++) {
         signal(sigs[i], wc_signal_handler);
     }
+    wc_log_line("[guard] crash guard installed");
 }
 
 #pragma mark - 层叠窗口
@@ -118,6 +139,10 @@ static void wc_install_crash_guard(void) {
                  object:nil];
         [nc addObserver:self
                selector:@selector(teardown)
+                   name:UIApplicationWillResignActiveNotification
+                 object:nil];
+        [nc addObserver:self
+               selector:@selector(teardown)
                    name:UISceneDidDisconnectNotification
                  object:nil];
         [nc addObserver:self
@@ -147,8 +172,7 @@ static void wc_install_crash_guard(void) {
         if (_win) {
             _win.panelView = nil;
             _win.tapRegion = nil;
-            [_win.rootViewController.view removeFromSuperview];
-            _win.rootViewController = nil;
+            [_win.subviews makeObjectsPerformSelector:@selector(removeFromSuperview)];
             _win.hidden = YES;
         }
         _win = nil;
@@ -167,6 +191,7 @@ static void wc_install_crash_guard(void) {
 - (void)startup {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
+        wc_log_line("[guard] overlay setup begin");
         @try { [self setupOverlay]; } @catch (NSException *e) { }
     });
 }
@@ -192,8 +217,6 @@ static void wc_install_crash_guard(void) {
 
         _win.windowLevel = UIWindowLevelStatusBar + 2;
         _win.backgroundColor = [UIColor clearColor];
-        _win.rootViewController = [UIViewController new];
-        _win.rootViewController.view.backgroundColor = [UIColor clearColor];
 
         // 时间区域：在原尺寸基础上纵向、横向各铺大约三分之一，右边界随之右移；透明度压到 0.001
         // 几何常量：左缘 12、宽 104，时间中心 x = 12 + 104/2 = 64，供卡片与三角对齐
@@ -203,7 +226,7 @@ static void wc_install_crash_guard(void) {
         _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
         _tap.numberOfTapsRequired = 1;
         [_catcher addGestureRecognizer:_tap];
-        [_win.rootViewController.view addSubview:_catcher];
+        [_win addSubview:_catcher];
 
         _win.tapRegion = _catcher;
         _win.hidden = NO;
@@ -230,7 +253,7 @@ static void wc_install_crash_guard(void) {
 
 - (void)showPanel {
     @try {
-        UIView *root = _win.rootViewController.view;
+        UIView *root = _win;
         if (!root) return;
 
         if (!_panel) {
