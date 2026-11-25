@@ -64,12 +64,16 @@
                    name:NSUserDefaultsDidChangeNotification
                  object:nil];
         [nc addObserver:self
-               selector:@selector(enterBackground)
+               selector:@selector(teardown)
                    name:UIApplicationDidEnterBackgroundNotification
                  object:nil];
         [nc addObserver:self
-               selector:@selector(enterBackground)
+               selector:@selector(teardown)
                    name:UISceneDidDisconnectNotification
+                 object:nil];
+        [nc addObserver:self
+               selector:@selector(ensureOverlay)
+                   name:UIApplicationWillEnterForegroundNotification
                  object:nil];
     }
     return self;
@@ -79,8 +83,21 @@
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
-- (void)enterBackground {
-    @try { [self hidePanel]; } @catch (NSException *e) { }
+/// 场景退出/断开：隐藏并释放窗口与面板，避免层级切换后残留野指针
+- (void)teardown {
+    @try {
+        if (_panel) { [_panel stopTicker]; }
+        _panel = nil;
+        if (_win) { _win.panelView = nil; _win.hidden = YES; }
+        _win = nil;
+        _catcher = nil;
+        _tap = nil;
+    } @catch (NSException *e) { }
+}
+
+- (void)ensureOverlay {
+    if (_win) return;
+    @try { [self setupOverlay]; } @catch (NSException *e) { }
 }
 
 #pragma mark 启动
@@ -116,8 +133,8 @@
         _win.rootViewController = [UIViewController new];
         _win.rootViewController.view.backgroundColor = [UIColor clearColor];
 
-        // 时间区域：贴合状态栏时间原尺寸。极淡底色保证可命中（真机验证纯透明会丢触摸）
-        _catcher = [[UIView alloc] initWithFrame:CGRectMake(12, 4, 100, 38)];
+        // 时间区域：只贴合状态栏时间文字大小。极淡底色保证可命中（真机验证纯透明会丢触摸）
+        _catcher = [[UIView alloc] initWithFrame:CGRectMake(12, 2, 78, 26)];
         _catcher.backgroundColor = [UIColor colorWithWhite:0.5 alpha:0.035];
         _catcher.userInteractionEnabled = YES;
         _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
@@ -137,6 +154,7 @@
 
 - (void)handleTap:(UITapGestureRecognizer *)g {
     if (g.state != UIGestureRecognizerStateEnded) return;
+    [self ensureOverlay];
     [self togglePanel];
 }
 
@@ -157,7 +175,7 @@
             _panel.translatesAutoresizingMaskIntoConstraints = NO;
             [root addSubview:_panel];
             [NSLayoutConstraint activateConstraints:@[
-                [_panel.centerXAnchor constraintEqualToAnchor:root.centerXAnchor],
+                [_panel.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:12],
                 [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:16],
                 [_panel.widthAnchor constraintEqualToConstant:216],
             ]];

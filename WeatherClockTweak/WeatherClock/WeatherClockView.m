@@ -68,7 +68,7 @@
 }
 
 - (void)layoutArrow {
-    CGFloat cx = 16;      // 三角中心距卡片左缘（对齐左上状态栏时间下方）
+    CGFloat cx = 39;      // 三角中心距卡片左缘（对齐左上状态栏时间下方）
     CGFloat aw = 16;      // 三角底宽
     CGFloat ah = 10;      // 三角高度（向上伸出）
     UIBezierPath *p = [UIBezierPath bezierPath];
@@ -252,6 +252,10 @@
     // AQI 圆点尺寸
     [self.aqiDot.widthAnchor constraintEqualToConstant:8].active = YES;
     [self.aqiDot.heightAnchor constraintEqualToConstant:8].active = YES;
+
+    // 底部行撑满卡片宽度：开机靠左、更新靠右
+    [self.bottomStack.leadingAnchor constraintEqualToAnchor:self.layoutMarginsGuide.leadingAnchor].active = YES;
+    [self.bottomStack.trailingAnchor constraintEqualToAnchor:self.layoutMarginsGuide.trailingAnchor].active = YES;
 }
 
 #pragma mark - 数据刷新
