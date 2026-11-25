@@ -142,8 +142,8 @@ static void wc_wrap_touchesBegan(id self, SEL _cmd, NSSet *touches, UIEvent *eve
         WCTouchImp orig = (WCTouchImp)v.pointerValue;
         orig(self, _cmd, touches, event);
     }
-    wc_diag(@"3 触摸触发 hook");
-    [[WeatherClockController shared] togglePanel];
+    // 二分：本轮只回标签，不建窗口/视图，验证交换方法与原始调用是否稳定
+    wc_diag(@"3 触摸触发 hook（未建窗）");
 }
 
 static void WCSwizzleStatusBarClass(Class cls) {
