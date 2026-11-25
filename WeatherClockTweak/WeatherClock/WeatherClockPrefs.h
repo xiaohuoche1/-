@@ -17,6 +17,10 @@ extern NSString *const kWCForecastDays;
 extern NSString *const kWCShowSpeed;
 /// 开关：开机时长（本次开机以来运行时间）
 extern NSString *const kWCShowUptime;
+/// 开关：充电功率
+extern NSString *const kWCShowPower;
+/// 开关：电池温度
+extern NSString *const kWCShowBattery;
 /// 城市名（手动填写，作为定位显示）
 extern NSString *const kWCCityName;
 

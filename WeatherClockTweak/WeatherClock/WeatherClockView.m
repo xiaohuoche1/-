@@ -27,6 +27,8 @@
 
 @property (nonatomic, strong) UILabel *speedLabel;
 @property (nonatomic, strong) UILabel *uptimeLabel;
+@property (nonatomic, strong) UILabel *powerLabel;
+@property (nonatomic, strong) UILabel *batteryLabel;
 @property (nonatomic, strong) UILabel *updateLabel;
 
 @property (nonatomic, strong) SpeedMonitor *speedMonitor;
@@ -93,6 +95,7 @@
 - (void)setupSubviews {
     self.mainStack = [self columnStack];
     self.mainStack.spacing = 7;
+    self.mainStack.alignment = UIStackViewAlignmentCenter;
     [self addSubview:self.mainStack];
 
     UILayoutGuide *g = self.layoutMarginsGuide;
@@ -107,12 +110,14 @@
     self.dateLabel = [self makeLabel];
     self.dateLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
     self.dateLabel.textColor = [UIColor colorWithWhite:0.45 alpha:1];
+    self.dateLabel.textAlignment = NSTextAlignmentCenter;
     [self.mainStack addArrangedSubview:self.dateLabel];
 
     // 时钟
     self.clockLabel = [self makeLabel];
     self.clockLabel.font = [UIFont systemFontOfSize:30 weight:UIFontWeightHeavy];
     self.clockLabel.textColor = [UIColor colorWithWhite:0.1 alpha:1];
+    self.clockLabel.textAlignment = NSTextAlignmentCenter;
     [self.mainStack addArrangedSubview:self.clockLabel];
 
     // 天气区（竖排）
@@ -194,13 +199,28 @@
     self.uptimeLabel = [self makeLabel];
     self.uptimeLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
     self.uptimeLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
+    self.uptimeLabel.textAlignment = NSTextAlignmentCenter;
     [self.mainStack addArrangedSubview:self.uptimeLabel];
+
+    // 充电功率（单独一行）
+    self.powerLabel = [self makeLabel];
+    self.powerLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.powerLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
+    self.powerLabel.textAlignment = NSTextAlignmentCenter;
+    [self.mainStack addArrangedSubview:self.powerLabel];
+
+    // 电池温度（单独一行）
+    self.batteryLabel = [self makeLabel];
+    self.batteryLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.batteryLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
+    self.batteryLabel.textAlignment = NSTextAlignmentCenter;
+    [self.mainStack addArrangedSubview:self.batteryLabel];
 
     // 更新时间
     self.updateLabel = [self makeLabel];
     self.updateLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
     self.updateLabel.textColor = [UIColor colorWithWhite:0.55 alpha:1];
-    self.updateLabel.textAlignment = NSTextAlignmentRight;
+    self.updateLabel.textAlignment = NSTextAlignmentCenter;
     [self.mainStack addArrangedSubview:self.updateLabel];
 
     [self applyConstraints];
@@ -233,6 +253,8 @@
     BOOL showForecast = [WCPPrefs boolForKey:kWCShowForecast default:YES];
     BOOL showSpeed = [WCPPrefs boolForKey:kWCShowSpeed default:YES];
     BOOL showUptime = [WCPPrefs boolForKey:kWCShowUptime default:YES];
+    BOOL showPower = [WCPPrefs boolForKey:kWCShowPower default:NO];
+    BOOL showBattery = [WCPPrefs boolForKey:kWCShowBattery default:NO];
 
     [self refreshClockWithSeconds:showSeconds];
 
@@ -240,8 +262,12 @@
     self.forecastStack.hidden = !showForecast;
     self.speedLabel.hidden = !showSpeed;
     self.uptimeLabel.hidden = !showUptime;
+    self.powerLabel.hidden = !showPower;
+    self.batteryLabel.hidden = !showBattery;
 
     self.uptimeLabel.text = [self uptimeText];
+    self.powerLabel.text = [self powerText];
+    self.batteryLabel.text = [self batteryText];
 
     if (showWeather && _condition) {
         self.locationLabel.text = _condition.locationName ?: @"--";
@@ -385,6 +411,8 @@
         if (!s) return;
         [s refreshClockWithSeconds:[WCPPrefs boolForKey:kWCShowSeconds default:YES]];
         s.uptimeLabel.text = [s uptimeText];
+        if (!s.powerLabel.hidden) s.powerLabel.text = [s powerText];
+        if (!s.batteryLabel.hidden) s.batteryLabel.text = [s batteryText];
     }];
     [self refreshClockWithSeconds:[WCPPrefs boolForKey:kWCShowSeconds default:YES]];
     [self startSpeedMonitor];
@@ -432,6 +460,26 @@
         return [NSString stringWithFormat:@"开机 %ld天%ld时", days, hours];
     }
     return [NSString stringWithFormat:@"开机 %ld时%ld分", hours, mins];
+}
+
+#pragma mark - 充电功率 / 电池温度
+
+/// 充电功率：iOS 无公开接口，先占位显示
+- (NSString *)powerText {
+    return @"充电功率：-- W";
+}
+
+/// 电池温度：读取 UIDevice 私有 batteryTemperature，失败占位
+- (NSString *)batteryText {
+    @try {
+        UIDevice *d = [UIDevice currentDevice];
+        d.batteryMonitoringEnabled = YES;
+        NSNumber *t = [d valueForKey:@"batteryTemperature"];
+        if (t != nil && t.doubleValue > -100 && t.doubleValue < 100) {
+            return [NSString stringWithFormat:@"手机温度：%.1f°", t.doubleValue];
+        }
+    } @catch (NSException *e) { }
+    return @"手机温度：--°";
 }
 
 - (void)dealloc {

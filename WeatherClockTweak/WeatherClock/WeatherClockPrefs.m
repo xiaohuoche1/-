@@ -7,6 +7,8 @@ NSString *const kWCShowForecast     = @"WCShowForecast";
 NSString *const kWCForecastDays     = @"WCForecastDays";
 NSString *const kWCShowSpeed        = @"WCShowSpeed";
 NSString *const kWCShowUptime       = @"WCShowUptime";
+NSString *const kWCShowPower        = @"WCShowPower";
+NSString *const kWCShowBattery      = @"WCShowBattery";
 NSString *const kWCCityName         = @"WCCityName";
 
 @implementation WCPPrefs

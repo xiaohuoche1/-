@@ -43,6 +43,8 @@
 		<dict>
 			<key>cell</key>
 			<string>PSTextFieldCell</string>
+			<key>default</key>
+			<string></string>
 			<key>defaults</key>
 			<string>com.doubao.weatherclock</string>
 			<key>key</key>
@@ -121,6 +123,30 @@
 			<string>WCShowUptime</string>
 			<key>label</key>
 			<string>开机时长</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCShowPower</string>
+			<key>label</key>
+			<string>充电功率</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCShowBattery</string>
+			<key>label</key>
+			<string>电池温度</string>
 		</dict>
 		<dict>
 			<key>cell</key>

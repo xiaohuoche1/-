@@ -58,16 +58,29 @@
 - (instancetype)init {
     self = [super init];
     if (self) {
-        [[NSNotificationCenter defaultCenter] addObserver:self
-                                               selector:@selector(preferencesChanged)
-                                                   name:NSUserDefaultsDidChangeNotification
-                                                 object:nil];
+        NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
+        [nc addObserver:self
+               selector:@selector(preferencesChanged)
+                   name:NSUserDefaultsDidChangeNotification
+                 object:nil];
+        [nc addObserver:self
+               selector:@selector(enterBackground)
+                   name:UIApplicationDidEnterBackgroundNotification
+                 object:nil];
+        [nc addObserver:self
+               selector:@selector(enterBackground)
+                   name:UISceneDidDisconnectNotification
+                 object:nil];
     }
     return self;
 }
 
 - (void)dealloc {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (void)enterBackground {
+    @try { [self hidePanel]; } @catch (NSException *e) { }
 }
 
 #pragma mark 启动
@@ -103,9 +116,9 @@
         _win.rootViewController = [UIViewController new];
         _win.rootViewController.view.backgroundColor = [UIColor clearColor];
 
-        // 时间区域：居中贴合状态栏时间文字。保留极淡背景以保证视图可命中（纯透明不接收触摸）
-        _catcher = [[UIView alloc] initWithFrame:CGRectMake(12, 4, 100, 38)];
-        _catcher.backgroundColor = [UIColor colorWithRed:1 green:0 blue:0 alpha:0.08];
+        // 时间区域：铺满左上角状态栏时间范围。背景保持透明，命中由窗口 hitTest 按区域判定
+        _catcher = [[UIView alloc] initWithFrame:CGRectMake(6, 0, 160, 46)];
+        _catcher.backgroundColor = [UIColor clearColor];
         _catcher.userInteractionEnabled = YES;
         _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
         _tap.numberOfTapsRequired = 1;
@@ -137,14 +150,15 @@
 - (void)showPanel {
     @try {
         UIView *root = _win.rootViewController.view;
+        if (!root) return;
 
         if (!_panel) {
             _panel = [[WeatherClockView alloc] initWithFrame:CGRectZero];
             _panel.translatesAutoresizingMaskIntoConstraints = NO;
             [root addSubview:_panel];
             [NSLayoutConstraint activateConstraints:@[
-                [_panel.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:12],
-                [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:26],
+                [_panel.centerXAnchor constraintEqualToAnchor:root.centerXAnchor],
+                [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:16],
                 [_panel.widthAnchor constraintEqualToConstant:216],
             ]];
             _win.panelView = _panel;
@@ -157,8 +171,11 @@
 }
 
 - (void)hidePanel {
-    _panel.hidden = YES;
-    [_panel stopTicker];
+    if (!_panel) return;
+    @try {
+        _panel.hidden = YES;
+        [_panel stopTicker];
+    } @catch (NSException *e) { }
 }
 
 - (void)reloadWeather {
@@ -166,13 +183,21 @@
     __weak typeof(self) weakSelf = self;
     [[WeatherManager shared] requestLocationAndWeather:^(WCCurrentCondition *cond, NSError *err) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
-        if (strongSelf && strongSelf->_panel) [strongSelf->_panel setCurrentCondition:cond];
+        if (strongSelf && strongSelf->_panel && strongSelf->_win) {
+            strongSelf->_panel.hidden = NO;
+            [strongSelf->_panel setCurrentCondition:cond];
+        }
     }];
 }
 
 - (void)preferencesChanged {
-    if (_panel) [self reloadWeather];
-    if (_panel) [_panel refreshPreferences];
+    if (!_win) return;
+    if (_panel) {
+        @try {
+            [self reloadWeather];
+            [_panel refreshPreferences];
+        } @catch (NSException *e) { }
+    }
 }
 
 @end
