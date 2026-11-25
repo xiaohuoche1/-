@@ -74,15 +74,16 @@
 - (UIView *)statusBarRootInView:(UIView *)view {
     if (!view) return nil;
     if (view.tag == 987654) return nil;
-    // 先深入子树，取最靠近触摸的那一层状态栏视图
+    // 先深入子树
     for (UIView *sub in view.subviews) {
         UIView *r = [self statusBarRootInView:sub];
         if (r) return r;
     }
     NSString *cls = NSStringFromClass([view class]);
+    // 仅容器级状态栏：宽接近屏宽、高度约 54，排除信号格/标签等窄小叶子视图
     if ([cls containsString:@"StatusBar"] && ![cls containsString:@"Legibility"]) {
         CGRect f = view.frame;
-        if (f.size.height > 0 && f.size.height <= 64) return view;
+        if (f.size.width >= 250 && f.size.height >= 30 && f.size.height <= 64) return view;
     }
     return nil;
 }
