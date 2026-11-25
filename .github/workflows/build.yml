@@ -1,6 +1,7 @@
-name: Build RootHide Deb
+name: Build Deb (Rootless + RootHide)
 
-# 无 Mac 环境下，用 GitHub 免费的 macOS 托管 runner 跑 roothide/theos 打包
+# 无 Mac 环境下，用 GitHub 免费的 macOS 托管 runner 打包
+# matrix 同时出 rootless(无根) 与 roothide(隐根) 两个 deb
 # 触发方式：手动 Run workflow，或 push 到 main
 
 on:
@@ -10,7 +11,15 @@ on:
 
 jobs:
   build:
+    strategy:
+      fail-fast: false
+      matrix:
+        scheme: [ rootless, roothide ]
     runs-on: macos-latest
+
+    env:
+      SCHEME: ${{ matrix.scheme }}
+      PKGVER: 2.0.0
 
     steps:
       - name: Checkout 源码
@@ -33,9 +42,9 @@ jobs:
           ln -sfn "$SDK_PATH" "$THEOS/sdks/iPhoneOS${SDK_VER}.sdk"
           ln -sfn "$SDK_PATH" "$THEOS/sdks/iPhoneOS16.0.sdk"
 
-      - name: 编译 RootHide 包
+      - name: 编译 ${{ matrix.scheme }} 包
         working-directory: WeatherClockTweak
-        run: make clean package THEOS_PACKAGE_SCHEME=roothide
+        run: make clean package THEOS_PACKAGE_SCHEME=${{ matrix.scheme }}
 
       - name: 解包重签 dylib 与偏好 bundle 二进制
         working-directory: WeatherClockTweak
@@ -45,7 +54,7 @@ jobs:
           dpkg-deb -x packages/*.deb /tmp/fix/root
           dpkg-deb -e packages/*.deb /tmp/fix/root/DEBIAN
 
-          # 1) 主 dylib：空签（不嵌 entitlement），对齐真机可用参考插件 ENT=None
+          # 1) 主 dylib：空签（不嵌 entitlement）
           DYLIB=$(find /tmp/fix/root -name 'WeatherClock.dylib')
           echo "== resign dylib (no entitlements): $DYLIB =="
           ldid -s "$DYLIB"
@@ -59,19 +68,19 @@ jobs:
             echo "ERROR: 未找到偏好 bundle 控制器二进制 WeatherClockPrefs"; exit 1
           fi
 
-          # 2.5) 注入 plist 转二进制 bplist，对齐真机可用参考插件格式
+          # 2.5) 注入 plist 转二进制 bplist
           INJPLIST=$(find /tmp/fix/root -path '*DynamicLibraries*' -name 'WeatherClock.plist')
           echo "== convert plist to binary: $INJPLIST =="
           plutil -convert binary1 "$INJPLIST"
 
-          # 3) 对齐正常 roothide tweak：文件属主统一 root:wheel
+          # 3) 文件属主统一 root:wheel
           sudo chown -R 0:0 /tmp/fix/root || chown -R 0:0 /tmp/fix/root
 
-          # 4) 重新打包 deb，替换原产物
+          # 4) 重新打包 deb，文件名区分安装方案
           rm -f packages/*.deb
-          dpkg-deb -b /tmp/fix/root packages/com.doubao.weatherclock_1.0.0-1+debug_iphoneos-arm64e.deb
+          dpkg-deb -b /tmp/fix/root "packages/com.doubao.weatherclock_${PKGVER}-1_iphoneos-${SCHEME}.deb"
 
-      - name: 校验签名段与 entitlements
+      - name: 校验签名段与安装路径前缀（${{ matrix.scheme }}）
         working-directory: WeatherClockTweak
         run: |
           set -e
@@ -79,23 +88,20 @@ jobs:
           dpkg-deb -x packages/*.deb /tmp/check
           DYLIB=$(find /tmp/check -name '*.dylib' | head -1)
           echo "== dylib: $DYLIB =="
-          echo "== entitlements =="
-          ldid -e "$DYLIB"
-          # LC_CODE_SIGNATURE = 0x1c；otool 列出加载命令并计数
           SIG=$(otool -l "$DYLIB" | grep -c LC_CODE_SIGNATURE || true)
           echo "== dylib 签名段数量: $SIG =="
           if [ "$SIG" -lt 1 ]; then echo "ERROR: dylib 无签名段，AMFI 将拒绝加载"; exit 1; fi
-          echo "== bundle 内容 =="
-          find /tmp/check -path '*PreferenceBundles*' -type f | sort
           PREFBIN=$(find /tmp/check -path '*PreferenceBundles*' -name 'WeatherClockPrefs' -type f)
           if [ -z "$PREFBIN" ]; then echo "ERROR: bundle 控制器二进制缺失"; exit 1; fi
           PSIG=$(otool -l "$PREFBIN" | grep -c LC_CODE_SIGNATURE || true)
           echo "== bundle 二进制签名段数量: $PSIG =="
           if [ "$PSIG" -lt 1 ]; then echo "ERROR: bundle 二进制无签名段"; exit 1; fi
+          echo "== 安装路径前缀（rootless 应为 /var/jb，roothide 应为 /）=="
+          find /tmp/check -type d | sort
 
-      - name: 上传 deb 产物
+      - name: 上传 ${{ matrix.scheme }} deb 产物
         uses: actions/upload-artifact@v4
         with:
-          name: WeatherClock-roothide-deb
+          name: WeatherClock-${{ matrix.scheme }}-deb
           path: WeatherClockTweak/packages/*.deb
           retention-days: 7
