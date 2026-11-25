@@ -74,21 +74,29 @@
 
 - (void)diag:(NSString *)msg {
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (!self->_win) return;
-        UIView *root = self->_win.rootViewController.view;
+        UIApplication *app = [UIApplication sharedApplication];
+        UIWindow *target = nil;
+        for (UIWindow *w in app.windows) {
+            if (w != self->_win && w.isKeyWindow) { target = w; break; }
+        }
+        if (!target) {
+            for (UIWindow *w in app.windows) { if (w != self->_win) { target = w; break; } }
+        }
+        if (!target) return;
+
         UILabel *label = nil;
-        for (UIView *v in root.subviews) {
+        for (UIView *v in target.subviews) {
             if (v.tag == 987654) { label = (UILabel *)v; break; }
         }
         if (!label) {
-            label = [[UILabel alloc] initWithFrame:CGRectMake(20, 120, root.bounds.size.width - 40, 60)];
+            label = [[UILabel alloc] initWithFrame:CGRectMake(0, 60, target.bounds.size.width, 120)];
             label.tag = 987654;
-            label.backgroundColor = [UIColor colorWithRed:1 green:0 blue:0 alpha:0.85];
-            label.textColor = [UIColor whiteColor];
+            label.backgroundColor = [UIColor yellowColor];
+            label.textColor = [UIColor blackColor];
             label.textAlignment = NSTextAlignmentCenter;
             label.numberOfLines = 0;
-            label.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
-            [root addSubview:label];
+            label.font = [UIFont systemFontOfSize:10 weight:UIFontWeightMedium];
+            [target addSubview:label];
         }
         label.text = msg;
     });
@@ -99,7 +107,10 @@
 - (void)startup {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
-        @try { [self setupOverlay]; } @catch (NSException *e) { }
+        @try { [self setupOverlay]; }
+        @catch (NSException *e) {
+            [self diag:[NSString stringWithFormat:@"启动异常: %@", e.reason ?: @""]];
+        }
     });
 }
 
@@ -137,6 +148,10 @@
 
     _win.tapRegion = _catcher;
     _win.hidden = NO;
+
+    [self diag:[NSString stringWithFormat:@"窗口就绪 scene=%@ lv=%.0f\n区=%@ hidden=%d",
+                scene ? @"有" : @"无", _win.windowLevel,
+                NSStringFromCGRect(_catcher.frame), (int)_win.hidden]];
 }
 
 #pragma mark 点击
