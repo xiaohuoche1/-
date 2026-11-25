@@ -29,7 +29,7 @@ static void diag(void) {
     });
 }
 
-static UIView *statusBarRootInView:(UIView *)view {
+static UIView *statusBarRootInView(UIView *view) {
     if (!view) return nil;
     if (view.tag == 987654) return nil;
     for (UIView *sub in view.subviews) {
