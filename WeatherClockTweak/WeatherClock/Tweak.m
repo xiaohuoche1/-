@@ -5,6 +5,34 @@
 #import "WeatherManager.h"
 #import "WeatherClockPrefs.h"
 
+#pragma mark - 诊断标签（定位崩溃阶段用）
+
+static void wc_diag(NSString *msg) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIApplication *app = [UIApplication sharedApplication];
+        UIWindow *target = nil;
+        for (UIWindow *w in app.windows) { if (w.isKeyWindow) { target = w; break; } }
+        if (!target) target = app.windows.lastObject;
+        if (!target) return;
+
+        UILabel *label = nil;
+        for (UIView *v in target.subviews) {
+            if (v.tag == 987654) { label = (UILabel *)v; break; }
+        }
+        if (!label) {
+            label = [[UILabel alloc] initWithFrame:CGRectMake(0, 80, target.bounds.size.width, 100)];
+            label.tag = 987654;
+            label.backgroundColor = [UIColor yellowColor];
+            label.textColor = [UIColor blackColor];
+            label.textAlignment = NSTextAlignmentCenter;
+            label.numberOfLines = 0;
+            label.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+            [target addSubview:label];
+        }
+        label.text = msg;
+    });
+}
+
 #pragma mark - 面板控制器
 
 /// 管理悬浮卡片窗口、天气加载、偏好刷新
@@ -49,6 +77,7 @@
 }
 
 - (void)showPanel {
+    wc_diag(@"4 进入 showPanel，开始建窗");
     if (!_panelWindow) {
         _panelWindow = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
         _panelWindow.windowLevel = UIWindowLevelStatusBar + 1;
@@ -68,6 +97,7 @@
     [_panel refreshPreferences];
     [_panel startTicker];
     _panelWindow.hidden = NO;
+    wc_diag(@"5 卡片已显示");
 }
 
 - (void)hidePanel {
@@ -109,6 +139,7 @@ static void WCSwizzleStatusBarClass(Class cls) {
 
     IMP orig = method_getImplementation(m);
     IMP repl = imp_implementationWithBlock(^(__kindof UIView *self, NSSet *touches, UIEvent *event) {
+        wc_diag(@"3 触摸触发 swizzle");
         ((void(*)(id, SEL, NSSet *, UIEvent *))orig)(self, sel, touches, event);
         [[WeatherClockController shared] togglePanel];
     });
@@ -117,8 +148,14 @@ static void WCSwizzleStatusBarClass(Class cls) {
 
 __attribute__((constructor))
 static void wc_tweak_enter(void) {
+    wc_diag(@"1 ctor 已进入");
+    NSMutableArray *hits = [NSMutableArray array];
     for (NSString *name in WCStatusBarClasses()) {
         Class cls = NSClassFromString(name);
-        if (cls) WCSwizzleStatusBarClass(cls);
+        if (cls) {
+            [hits addObject:name];
+            WCSwizzleStatusBarClass(cls);
+        }
     }
+    wc_diag([NSString stringWithFormat:@"2 swizzle 完成: %@", hits]);
 }

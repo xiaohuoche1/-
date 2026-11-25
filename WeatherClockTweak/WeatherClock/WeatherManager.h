@@ -1,5 +1,4 @@
 #import <Foundation/Foundation.h>
-#import <CoreLocation/CoreLocation.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -25,10 +24,10 @@ NS_ASSUME_NONNULL_BEGIN
 
 typedef void (^WCWeatherCompletion)(WCCurrentCondition * _Nullable condition, NSError * _Nullable error);
 
-@interface WeatherManager : NSObject <CLLocationManagerDelegate>
+@interface WeatherManager : NSObject
 
 + (instancetype)shared;
-/// 先定位，再取系统天气；完成回调回主线程
+/// 取系统天气（当前为占位骨架，直接回调占位条件）；完成回调回主线程
 - (void)requestLocationAndWeather:(WCWeatherCompletion)completion;
 
 @end
