@@ -144,8 +144,8 @@
     _win.rootViewController = [UIViewController new];
     _win.rootViewController.view.backgroundColor = [UIColor clearColor];
 
-    // 时间区域：左上角时钟 + 日期文字所在范围（临时红底便于确认位置）
-    _catcher = [[UIView alloc] initWithFrame:CGRectMake(10, 0, 100, 44)];
+    // 时间区域：居中贴合状态栏时间文字（临时红底便于确认位置）
+    _catcher = [[UIView alloc] initWithFrame:CGRectMake(12, 4, 100, 38)];
     _catcher.backgroundColor = [UIColor colorWithRed:1 green:0 blue:0 alpha:0.35];
     _catcher.userInteractionEnabled = YES;
     _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
