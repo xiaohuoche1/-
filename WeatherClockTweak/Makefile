@@ -2,18 +2,17 @@
 # 在装有 roothide/theos 的环境执行：make clean package THEOS_PACKAGE_SCHEME=roothide
 
 ARCHS = arm64e
-TARGET = iphone:clang:16.0:14.0
+TARGET = iphone:clang:16.0:16.0
 
 include $(THEOS)/makefiles/common.mk
 
 # ---- tweak 实例：注入 SpringBoard ----
 TWEAK_NAME = WeatherClock
 
-WeatherClock_FILES = WeatherClock/Tweak.xm WeatherClock/WeatherClockView.m WeatherClock/WeatherManager.m WeatherClock/WeatherClockPrefs.m WeatherClock/SpeedMonitor.m
+WeatherClock_FILES = WeatherClock/Tweak.xm
 
-WeatherClock_FRAMEWORKS = UIKit CoreLocation
+WeatherClock_FRAMEWORKS = UIKit
 WeatherClock_CFLAGS = -fobjc-arc -Wno-unused-parameter -Wno-deprecated-declarations
-WeatherClock_CODESIGN_FLAGS = -SWeatherClock/WeatherClock.entitlements
 
 # ---- preference bundle 实例：设置面板控制器二进制 ----
 BUNDLE_NAME = WeatherClockPrefs
