@@ -13,7 +13,7 @@
 @implementation WeatherClockController {
     UIWindow *_panelWindow;
     WeatherClockView *_panel;
-    UIView *_timeContainer;
+    UIView *_statusBarRoot;
     UITapGestureRecognizer *_tap;
     NSTimer *_reinstallTimer;
 }
@@ -74,32 +74,15 @@
 - (UIView *)statusBarRootInView:(UIView *)view {
     if (!view) return nil;
     if (view.tag == 987654) return nil;
-    NSString *cls = NSStringFromClass([view class]);
-    if ([cls containsString:@"StatusBar"] && ![cls containsString:@"Legibility"]) {
-        CGRect f = view.frame;
-        if (f.size.height > 0 && f.size.height <= 64) return view;
-    }
+    // 先深入子树，取最靠近触摸的那一层状态栏视图
     for (UIView *sub in view.subviews) {
         UIView *r = [self statusBarRootInView:sub];
         if (r) return r;
     }
-    return nil;
-}
-
-/// 仅在状态栏子树内找左上角时间容器：x 靠左、横向较宽、高度较矮
-- (UIView *)timeContainerInStatusBar:(UIView *)sb {
-    if (!sb) return nil;
-    for (UIView *sub in sb.subviews) {
-        if (sub.tag == 987654) continue;
-        CGRect f = sub.frame;
-        if (f.origin.x < 40 && f.size.width >= 100 && f.size.width <= 260 &&
-            f.size.height > 0 && f.size.height <= 18) {
-            return sub;
-        }
-    }
-    for (UIView *sub in sb.subviews) {
-        UIView *r = [self timeContainerInStatusBar:sub];
-        if (r) return r;
+    NSString *cls = NSStringFromClass([view class]);
+    if ([cls containsString:@"StatusBar"] && ![cls containsString:@"Legibility"]) {
+        CGRect f = view.frame;
+        if (f.size.height > 0 && f.size.height <= 64) return view;
     }
     return nil;
 }
@@ -126,12 +109,6 @@
     return nil;
 }
 
-- (UIView *)locateTimeContainer {
-    UIView *sb = [self statusBarRoot];
-    if (!sb) return nil;
-    return [self timeContainerInStatusBar:sb];
-}
-
 #pragma mark - 挂载点击手势（纯追加，不替换任何系统 IMP）
 
 - (void)startReinstallTimer {
@@ -146,34 +123,27 @@
     dispatch_async(dispatch_get_main_queue(), ^{
         @try {
             UIView *sb = [self statusBarRoot];
-            UIView *c = [self locateTimeContainer];
             if (!sb) { [self diag:@"未找到状态栏本体（重试中）"]; return; }
-            if (!c) {
-                [self diag:[NSString stringWithFormat:@"状态栏: %@\n未在其内找到时间容器",
-                            NSStringFromClass([sb class])]];
-                return;
-            }
 
-            // 同一容器已挂过则跳过
-            if (self->_timeContainer == c && self->_tap != nil) return;
+            // 同一状态栏已挂过则跳过
+            if (self->_statusBarRoot == sb && self->_tap != nil) return;
 
             if (self->_tap) {
-                [self->_timeContainer removeGestureRecognizer:self->_tap];
+                [self->_statusBarRoot removeGestureRecognizer:self->_tap];
                 self->_tap = nil;
             }
-            self->_timeContainer = c;
+            self->_statusBarRoot = sb;
 
             self->_tap = [[UITapGestureRecognizer alloc] initWithTarget:self
                                                                  action:@selector(handleTap:)];
             self->_tap.numberOfTapsRequired = 1;
             self->_tap.delegate = self;
-            c.userInteractionEnabled = YES;
-            [c addGestureRecognizer:self->_tap];
+            sb.userInteractionEnabled = YES;
+            [sb addGestureRecognizer:self->_tap];
 
-            [self diag:[NSString stringWithFormat:@"状态栏: %@\n手势已挂: %@\n%@",
+            [self diag:[NSString stringWithFormat:@"手势挂状态栏: %@\n%@",
                         NSStringFromClass([sb class]),
-                        NSStringFromClass([c class]),
-                        NSStringFromCGRect(c.frame)]];
+                        NSStringFromCGRect(sb.frame)]];
         } @catch (NSException *e) {
             [self diag:[NSString stringWithFormat:@"挂载异常: %@", e.reason ?: @""]];
         }
@@ -181,7 +151,11 @@
 }
 
 - (void)handleTap:(UITapGestureRecognizer *)gesture {
-    if (gesture.state == UIGestureRecognizerStateEnded) {
+    if (gesture.state != UIGestureRecognizerStateEnded) return;
+    // 只响应落在左侧时间区的点击；状态栏其余位置交给系统
+    UIView *sb = self->_statusBarRoot;
+    CGPoint p = sb ? [gesture locationInView:sb] : CGPointZero;
+    if (p.x < 120) {
         [self togglePanel];
     }
 }
