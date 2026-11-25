@@ -75,7 +75,8 @@
     if (![WCPPrefs boolForKey:kWCShowWeather default:YES]) return;
     __weak typeof(self) weakSelf = self;
     [[WeatherManager shared] requestLocationAndWeather:^(WCCurrentCondition *cond, NSError *err) {
-        [weakSelf->_panel setCurrentCondition:cond];
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (strongSelf) [strongSelf->_panel setCurrentCondition:cond];
     }];
 }
 
