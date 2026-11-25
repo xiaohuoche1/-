@@ -5,13 +5,10 @@
 
 #pragma mark - 层叠窗口
 
-/// 状态栏之上的透明窗口：只拦截时间区域与卡片区域的触摸，其余位置放行给系统
+/// 状态栏之上的透明拦截窗口：只拦截时间区域与卡片区域的触摸，其余位置放行给系统
 @interface WCCatcherWindow : UIWindow
 @property (nonatomic, weak) UIView *tapRegion;
 @property (nonatomic, weak) UIView *panelView;
-@property (nonatomic, assign) CGPoint lastPoint;
-@property (nonatomic, assign) BOOL lastInTap;
-@property (nonatomic, assign) NSInteger hitCount;
 @end
 
 @implementation WCCatcherWindow
@@ -29,9 +26,6 @@
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     BOOL inTap = [self wc_pointInside:self.tapRegion point:point];
     BOOL inPanel = [self wc_pointInside:self.panelView point:point];
-    self.lastPoint = point;
-    self.lastInTap = inTap;
-    self.hitCount++;
     if (!inTap && !inPanel) return nil;
     UIView *hit = [super hitTest:point withEvent:event];
     if (hit == self) return nil;
@@ -52,7 +46,6 @@
     UIView *_catcher;
     UITapGestureRecognizer *_tap;
     WeatherClockView *_panel;
-    NSTimer *_probeTimer;
 }
 
 + (instancetype)shared {
@@ -77,104 +70,60 @@
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
-#pragma mark 临时诊断标记
-
-- (void)diag:(NSString *)msg {
-    dispatch_async(dispatch_get_main_queue(), ^{
-        UIApplication *app = [UIApplication sharedApplication];
-        UIWindow *target = nil;
-        for (UIWindow *w in app.windows) {
-            if (w != self->_win && w.isKeyWindow) { target = w; break; }
-        }
-        if (!target) {
-            for (UIWindow *w in app.windows) { if (w != self->_win) { target = w; break; } }
-        }
-        if (!target) return;
-
-        UILabel *label = nil;
-        for (UIView *v in target.subviews) {
-            if (v.tag == 987654) { label = (UILabel *)v; break; }
-        }
-        if (!label) {
-            label = [[UILabel alloc] initWithFrame:CGRectMake(0, 60, target.bounds.size.width, 120)];
-            label.tag = 987654;
-            label.backgroundColor = [UIColor yellowColor];
-            label.textColor = [UIColor blackColor];
-            label.textAlignment = NSTextAlignmentCenter;
-            label.numberOfLines = 0;
-            label.font = [UIFont systemFontOfSize:10 weight:UIFontWeightMedium];
-            [target addSubview:label];
-        }
-        label.text = msg;
-    });
-}
-
 #pragma mark 启动
 
 - (void)startup {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
-        @try { [self setupOverlay]; }
-        @catch (NSException *e) {
-            [self diag:[NSString stringWithFormat:@"启动异常: %@", e.reason ?: @""]];
-        }
+        @try { [self setupOverlay]; } @catch (NSException *e) { }
     });
 }
 
 - (void)setupOverlay {
     if (_win) return;
 
-    // 优先挂到当前活跃的 UIWindowScene，否则退回 initWithFrame
-    UIWindowScene *scene = nil;
-    for (UIScene *s in [UIApplication sharedApplication].connectedScenes) {
-        if (![s isKindOfClass:[UIWindowScene class]]) continue;
-        if (s.activationState == UISceneActivationStateForegroundActive) { scene = (UIWindowScene *)s; break; }
-        if (!scene) scene = (UIWindowScene *)s;
+    @try {
+        // 优先挂到当前活跃的 UIWindowScene，否则退回 initWithFrame
+        UIWindowScene *scene = nil;
+        for (UIScene *s in [UIApplication sharedApplication].connectedScenes) {
+            if (![s isKindOfClass:[UIWindowScene class]]) continue;
+            if (s.activationState == UISceneActivationStateForegroundActive) { scene = (UIWindowScene *)s; break; }
+            if (!scene) scene = (UIWindowScene *)s;
+        }
+
+        if (scene) {
+            _win = [[WCCatcherWindow alloc] initWithWindowScene:scene];
+            _win.frame = scene.coordinateSpace.bounds;
+        } else {
+            _win = [[WCCatcherWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
+        }
+
+        _win.windowLevel = UIWindowLevelStatusBar + 2;
+        _win.backgroundColor = [UIColor clearColor];
+        _win.rootViewController = [UIViewController new];
+        _win.rootViewController.view.backgroundColor = [UIColor clearColor];
+
+        // 时间区域：居中贴合状态栏时间文字（透明，仅用于接收点击）
+        _catcher = [[UIView alloc] initWithFrame:CGRectMake(12, 4, 100, 38)];
+        _catcher.backgroundColor = [UIColor clearColor];
+        _catcher.userInteractionEnabled = YES;
+        _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
+        _tap.numberOfTapsRequired = 1;
+        [_catcher addGestureRecognizer:_tap];
+        [_win.rootViewController.view addSubview:_catcher];
+
+        _win.tapRegion = _catcher;
+        _win.hidden = NO;
+    } @catch (NSException *e) {
+        _win = nil;
+        _catcher = nil;
     }
-
-    if (scene) {
-        _win = [[WCCatcherWindow alloc] initWithWindowScene:scene];
-        _win.frame = scene.coordinateSpace.bounds;
-    } else {
-        _win = [[WCCatcherWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
-    }
-
-    _win.windowLevel = UIWindowLevelStatusBar + 2;
-    _win.backgroundColor = [UIColor clearColor];
-    _win.rootViewController = [UIViewController new];
-    _win.rootViewController.view.backgroundColor = [UIColor clearColor];
-
-    // 时间区域：居中贴合状态栏时间文字（临时红底便于确认位置）
-    _catcher = [[UIView alloc] initWithFrame:CGRectMake(12, 4, 100, 38)];
-    _catcher.backgroundColor = [UIColor colorWithRed:1 green:0 blue:0 alpha:0.35];
-    _catcher.userInteractionEnabled = YES;
-    _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
-    _tap.numberOfTapsRequired = 1;
-    [_catcher addGestureRecognizer:_tap];
-    [_win.rootViewController.view addSubview:_catcher];
-
-    _win.tapRegion = _catcher;
-    _win.hidden = NO;
-
-    [self diag:[NSString stringWithFormat:@"窗口就绪 scene=%@ lv=%.0f\n区=%@ hidden=%d",
-                scene ? @"有" : @"无", _win.windowLevel,
-                NSStringFromCGRect(_catcher.frame), (int)_win.hidden]];
-
-    __weak typeof(self) weakSelf = self;
-    _probeTimer = [NSTimer scheduledTimerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *t) {
-        __strong typeof(weakSelf) s = weakSelf;
-        if (!s || !s->_win) return;
-        [s diag:[NSString stringWithFormat:@"hitTest次数=%ld\n点=(%.0f,%.0f) inTap=%d 区=%@",
-                 (long)s->_win.hitCount, s->_win.lastPoint.x, s->_win.lastPoint.y,
-                 (int)s->_win.lastInTap, NSStringFromCGRect(s->_catcher.frame)]];
-    }];
 }
 
 #pragma mark 点击
 
 - (void)handleTap:(UITapGestureRecognizer *)g {
     if (g.state != UIGestureRecognizerStateEnded) return;
-    [self diag:@"点击已收到，准备弹出"];
     [self togglePanel];
 }
 
@@ -195,8 +144,8 @@
             [root addSubview:_panel];
             [NSLayoutConstraint activateConstraints:@[
                 [_panel.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:12],
-                [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:38],
-                [_panel.widthAnchor constraintEqualToConstant:236],
+                [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:26],
+                [_panel.widthAnchor constraintEqualToConstant:216],
             ]];
             _win.panelView = _panel;
         }
@@ -204,9 +153,7 @@
         [self reloadWeather];
         [_panel refreshPreferences];
         [_panel startTicker];
-    } @catch (NSException *e) {
-        [self diag:[NSString stringWithFormat:@"弹出异常: %@", e.reason ?: @""]];
-    }
+    } @catch (NSException *e) { }
 }
 
 - (void)hidePanel {

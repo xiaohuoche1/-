@@ -92,15 +92,15 @@
 
 - (void)setupSubviews {
     self.mainStack = [self columnStack];
-    self.mainStack.spacing = 8;
+    self.mainStack.spacing = 7;
     [self addSubview:self.mainStack];
 
     UILayoutGuide *g = self.layoutMarginsGuide;
     [NSLayoutConstraint activateConstraints:@[
-        [self.mainStack.topAnchor constraintEqualToAnchor:g.topAnchor constant:14],
-        [self.mainStack.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:16],
-        [self.mainStack.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-16],
-        [self.mainStack.bottomAnchor constraintEqualToAnchor:g.bottomAnchor constant:-12],
+        [self.mainStack.topAnchor constraintEqualToAnchor:g.topAnchor constant:12],
+        [self.mainStack.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:14],
+        [self.mainStack.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-14],
+        [self.mainStack.bottomAnchor constraintEqualToAnchor:g.bottomAnchor constant:-10],
     ]];
 
     // 日期
@@ -111,7 +111,7 @@
 
     // 时钟
     self.clockLabel = [self makeLabel];
-    self.clockLabel.font = [UIFont systemFontOfSize:34 weight:UIFontWeightHeavy];
+    self.clockLabel.font = [UIFont systemFontOfSize:30 weight:UIFontWeightHeavy];
     self.clockLabel.textColor = [UIColor colorWithWhite:0.1 alpha:1];
     [self.mainStack addArrangedSubview:self.clockLabel];
 
@@ -145,7 +145,7 @@
     self.weatherIcon.contentMode = UIViewContentModeScaleAspectFit;
     self.weatherIcon.tintColor = [UIColor colorWithWhite:0.35 alpha:1];
     self.currentTempLabel = [self makeLabel];
-    self.currentTempLabel.font = [UIFont systemFontOfSize:26 weight:UIFontWeightSemibold];
+    self.currentTempLabel.font = [UIFont systemFontOfSize:23 weight:UIFontWeightSemibold];
     self.currentTempLabel.textColor = [UIColor colorWithWhite:0.12 alpha:1];
     [self.tempStack addArrangedSubview:self.weatherIcon];
     [self.tempStack addArrangedSubview:self.currentTempLabel];
@@ -212,8 +212,8 @@
     [self.locIcon.heightAnchor constraintEqualToConstant:12].active = YES;
 
     // 天气图标尺寸
-    [self.weatherIcon.widthAnchor constraintEqualToConstant:34].active = YES;
-    [self.weatherIcon.heightAnchor constraintEqualToConstant:34].active = YES;
+    [self.weatherIcon.widthAnchor constraintEqualToConstant:28].active = YES;
+    [self.weatherIcon.heightAnchor constraintEqualToConstant:28].active = YES;
 
     // AQI 圆点尺寸
     [self.aqiDot.widthAnchor constraintEqualToConstant:8].active = YES;
