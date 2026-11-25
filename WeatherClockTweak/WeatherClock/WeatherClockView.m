@@ -8,6 +8,7 @@
 @interface WeatherClockView ()
 @property (nonatomic, strong) UIStackView *mainStack;
 
+@property (nonatomic, strong) UILabel *cityLabel;
 @property (nonatomic, strong) UILabel *dateLabel;
 @property (nonatomic, strong) UILabel *clockLabel;
 
@@ -54,8 +55,8 @@
 }
 
 - (void)layoutArrow {
-    // 时间区左缘 12、宽 104，时间中心 x ≈ 60；卡片左缘同样 12，故三角相对卡片 x ≈ 48，对准时间
-    CGFloat cx = 48.0;
+    // 三角在卡片顶部正中间
+    CGFloat cx = self.bounds.size.width / 2.0;
     CGFloat aw = 16;
     CGFloat ah = 10;
     UIBezierPath *p = [UIBezierPath bezierPath];
@@ -93,6 +94,13 @@
         [self.mainStack.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-14],
         [self.mainStack.bottomAnchor constraintEqualToAnchor:g.bottomAnchor constant:-10],
     ]];
+
+    // 城市名称（日期上方，可留空）
+    self.cityLabel = [self makeLabel];
+    self.cityLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.cityLabel.textColor = [UIColor colorWithWhite:0.5 alpha:1];
+    self.cityLabel.textAlignment = NSTextAlignmentCenter;
+    [self.mainStack addArrangedSubview:self.cityLabel];
 
     // 日期
     self.dateLabel = [self makeLabel];
@@ -176,6 +184,10 @@
     BOOL showUptime = [WCPPrefs boolForKey:kWCShowUptime default:YES];
     BOOL showPower = [WCPPrefs boolForKey:kWCShowPower default:NO];
     BOOL showBattery = [WCPPrefs boolForKey:kWCShowBattery default:NO];
+
+    NSString *city = [WCPPrefs stringForKey:kWCCityName default:@""];
+    self.cityLabel.text = city;
+    self.cityLabel.hidden = (city.length == 0);
 
     [self refreshClockWithSeconds:showSeconds];
 

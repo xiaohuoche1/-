@@ -23,11 +23,12 @@
 
 /// 只有落在时间区或卡片上才拦截，其他触摸交给下层窗口
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    if (!self.tapRegion && !self.panelView) return nil;
     BOOL inTap = [self wc_pointInside:self.tapRegion point:point];
     BOOL inPanel = [self wc_pointInside:self.panelView point:point];
     if (!inTap && !inPanel) return nil;
     UIView *hit = [super hitTest:point withEvent:event];
-    if (hit == self) return nil;
+    if (hit == self || !hit) return nil;
     return hit;
 }
 
@@ -71,6 +72,10 @@
                    name:UISceneDidDisconnectNotification
                  object:nil];
         [nc addObserver:self
+               selector:@selector(teardown)
+                   name:UISceneWillDeactivateNotification
+                 object:nil];
+        [nc addObserver:self
                selector:@selector(ensureOverlay)
                    name:UIApplicationWillEnterForegroundNotification
                  object:nil];
@@ -82,12 +87,17 @@
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
-/// 场景退出/断开：隐藏并释放窗口与面板，避免层级切换后残留野指针
+/// 场景退出/断开/失活：隐藏并释放窗口与面板，避免层级切换后残留野指针
 - (void)teardown {
     @try {
-        if (_panel) { [_panel stopTicker]; _panel = nil; }
+        if (_panel) {
+            [_panel stopTicker];
+            [_panel removeFromSuperview];
+            _panel = nil;
+        }
         if (_win) {
             _win.panelView = nil;
+            _win.tapRegion = nil;
             [_win.rootViewController.view removeFromSuperview];
             _win.rootViewController = nil;
             _win.hidden = YES;

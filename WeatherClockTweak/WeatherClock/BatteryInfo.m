@@ -101,7 +101,19 @@
     @try {
         NSDictionary *src = [self currentBatterySource];
         if (!src) return NAN;
-        NSNumber *voltage = src[@"Voltage"];              // mV
+
+        // 优先读取字典里直接给出的功率字段（单位 W）
+        NSArray *powerKeys = @[@"Power", @"Wattage", @"ChargingPower", @"PowerW", @"ExternalChargePower"];
+        for (NSString *k in powerKeys) {
+            NSNumber *p = src[k];
+            if (p) {
+                double w = p.doubleValue;
+                if (w > 0.01) return w;
+            }
+        }
+
+        // 否则用电池端电压 × 电流估算
+        NSNumber *voltage = src[@"Voltage"];                    // mV
         NSNumber *amperage = src[@"Amperage"] ?: src[@"Current"]; // mA，符号依系统而定，取绝对值
         if (voltage && amperage) {
             double v = voltage.doubleValue / 1000.0;
