@@ -148,14 +148,10 @@ static void WCSwizzleStatusBarClass(Class cls) {
 
 __attribute__((constructor))
 static void wc_tweak_enter(void) {
-    wc_diag(@"1 ctor 已进入");
+    // 二分验证：本轮不 swizzle，仅探测候选类是否存在并显示标签，确认加载骨架本身是否稳定
     NSMutableArray *hits = [NSMutableArray array];
     for (NSString *name in WCStatusBarClasses()) {
-        Class cls = NSClassFromString(name);
-        if (cls) {
-            [hits addObject:name];
-            WCSwizzleStatusBarClass(cls);
-        }
+        if (NSClassFromString(name)) [hits addObject:name];
     }
-    wc_diag([NSString stringWithFormat:@"2 swizzle 完成: %@", hits]);
+    wc_diag([NSString stringWithFormat:@"已加载(未swizzle): %@", hits]);
 }
