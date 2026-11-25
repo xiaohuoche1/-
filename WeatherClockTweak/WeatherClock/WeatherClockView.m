@@ -6,26 +6,31 @@
 @interface WeatherClockView ()
 @property (nonatomic, strong) UIStackView *mainStack;
 
-@property (nonatomic, strong) UIView *dateRow;
 @property (nonatomic, strong) UILabel *dateLabel;
-@property (nonatomic, strong) UILabel *conditionLabel;
-
-@property (nonatomic, strong) UIView *timeRow;
 @property (nonatomic, strong) UILabel *clockLabel;
-@property (nonatomic, strong) UIView *tempCol;
-@property (nonatomic, strong) UILabel *currentTempLabel;
-@property (nonatomic, strong) UILabel *highLowLabel;
 
+@property (nonatomic, strong) UIView *weatherRow;
+@property (nonatomic, strong) UIView *leftCol;
 @property (nonatomic, strong) UIView *locRow;
+@property (nonatomic, strong) UIImageView *locIcon;
 @property (nonatomic, strong) UILabel *locationLabel;
+@property (nonatomic, strong) UIView *tempRow;
+@property (nonatomic, strong) UIImageView *weatherIcon;
+@property (nonatomic, strong) UILabel *currentTempLabel;
+
+@property (nonatomic, strong) UIView *rightCol;
+@property (nonatomic, strong) UILabel *conditionLabel;
+@property (nonatomic, strong) UILabel *highLowLabel;
+@property (nonatomic, strong) UIView *aqiRow;
+@property (nonatomic, strong) UIView *aqiDot;
 @property (nonatomic, strong) UILabel *aqiLabel;
 
 @property (nonatomic, strong) UIStackView *forecastStack;
 
 @property (nonatomic, strong) UIView *metaRow;
-@property (nonatomic, strong) UILabel *speedUpLabel;
-@property (nonatomic, strong) UILabel *speedDownLabel;
+@property (nonatomic, strong) UILabel *speedLabel;
 @property (nonatomic, strong) UILabel *uptimeLabel;
+@property (nonatomic, strong) UILabel *updateLabel;
 
 @property (nonatomic, strong) SpeedMonitor *speedMonitor;
 @property (nonatomic, strong) NSTimer *ticker;
@@ -44,12 +49,12 @@
 }
 
 - (void)setupCard {
-    self.backgroundColor = [UIColor colorWithWhite:0.97 alpha:1];
-    self.layer.cornerRadius = 20;
+    self.backgroundColor = [UIColor colorWithWhite:0.965 alpha:1];
+    self.layer.cornerRadius = 24;
     self.layer.shadowColor = [UIColor blackColor].CGColor;
-    self.layer.shadowOpacity = 0.14;
-    self.layer.shadowRadius = 14;
-    self.layer.shadowOffset = CGSizeMake(0, 6);
+    self.layer.shadowOpacity = 0.16;
+    self.layer.shadowRadius = 18;
+    self.layer.shadowOffset = CGSizeMake(0, 8);
 }
 
 - (UILabel *)makeLabel {
@@ -59,67 +64,91 @@
 }
 
 - (void)setupSubviews {
-    // 主纵向栈
     self.mainStack = [[UIStackView alloc] init];
     self.mainStack.axis = UILayoutConstraintAxisVertical;
-    self.mainStack.spacing = 10;
+    self.mainStack.spacing = 12;
     self.mainStack.alignment = UIStackViewAlignmentFill;
     self.mainStack.translatesAutoresizingMaskIntoConstraints = NO;
     [self addSubview:self.mainStack];
 
     UILayoutGuide *g = self.layoutMarginsGuide;
     [NSLayoutConstraint activateConstraints:@[
-        [self.mainStack.topAnchor constraintEqualToAnchor:g.topAnchor constant:14],
-        [self.mainStack.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:16],
-        [self.mainStack.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-16],
-        [self.mainStack.bottomAnchor constraintEqualToAnchor:g.bottomAnchor constant:-14],
+        [self.mainStack.topAnchor constraintEqualToAnchor:g.topAnchor constant:18],
+        [self.mainStack.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:20],
+        [self.mainStack.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-20],
+        [self.mainStack.bottomAnchor constraintEqualToAnchor:g.bottomAnchor constant:-16],
     ]];
 
-    // 行1：日期 + 状况
-    self.dateRow = [UIView new];
+    // 日期
     self.dateLabel = [self makeLabel];
-    self.dateLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
+    self.dateLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
     self.dateLabel.textColor = [UIColor colorWithWhite:0.45 alpha:1];
+    [self.mainStack addArrangedSubview:self.dateLabel];
+
+    // 时钟
+    self.clockLabel = [self makeLabel];
+    self.clockLabel.font = [UIFont systemFontOfSize:44 weight:UIFontWeightHeavy];
+    self.clockLabel.textColor = [UIColor colorWithWhite:0.1 alpha:1];
+    [self.mainStack addArrangedSubview:self.clockLabel];
+
+    // 天气双栏
+    self.weatherRow = [UIView new];
+    [self.mainStack addArrangedSubview:self.weatherRow];
+
+    // 左栏
+    self.leftCol = [UIView new];
+    self.locRow = [UIView new];
+    self.locIcon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"location.fill"]];
+    self.locIcon.translatesAutoresizingMaskIntoConstraints = NO;
+    self.locIcon.tintColor = [UIColor colorWithWhite:0.5 alpha:1];
+    self.locationLabel = [self makeLabel];
+    self.locationLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
+    self.locationLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
+    [self.locRow addSubview:self.locIcon];
+    [self.locRow addSubview:self.locationLabel];
+
+    self.tempRow = [UIView new];
+    self.weatherIcon = [[UIImageView alloc] init];
+    self.weatherIcon.translatesAutoresizingMaskIntoConstraints = NO;
+    self.weatherIcon.contentMode = UIViewContentModeScaleAspectFit;
+    self.weatherIcon.tintColor = [UIColor colorWithWhite:0.35 alpha:1];
+    self.currentTempLabel = [self makeLabel];
+    self.currentTempLabel.font = [UIFont systemFontOfSize:30 weight:UIFontWeightSemibold];
+    self.currentTempLabel.textColor = [UIColor colorWithWhite:0.12 alpha:1];
+    [self.tempRow addSubview:self.weatherIcon];
+    [self.tempRow addSubview:self.currentTempLabel];
+
+    [self.leftCol addSubview:self.locRow];
+    [self.leftCol addSubview:self.tempRow];
+    [self.weatherRow addSubview:self.leftCol];
+
+    // 右栏
+    self.rightCol = [UIView new];
     self.conditionLabel = [self makeLabel];
-    self.conditionLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+    self.conditionLabel.font = [UIFont systemFontOfSize:18 weight:UIFontWeightSemibold];
     self.conditionLabel.textColor = [UIColor colorWithWhite:0.15 alpha:1];
     self.conditionLabel.textAlignment = NSTextAlignmentRight;
-    [self.dateRow addSubview:self.dateLabel];
-    [self.dateRow addSubview:self.conditionLabel];
-    [self.mainStack addArrangedSubview:self.dateRow];
-
-    // 行2：时钟 + 温度
-    self.timeRow = [UIView new];
-    self.clockLabel = [self makeLabel];
-    self.clockLabel.font = [UIFont systemFontOfSize:30 weight:UIFontWeightHeavy];
-    self.clockLabel.textColor = [UIColor colorWithWhite:0.1 alpha:1];
-    self.tempCol = [UIView new];
-    self.currentTempLabel = [self makeLabel];
-    self.currentTempLabel.font = [UIFont systemFontOfSize:26 weight:UIFontWeightSemibold];
-    self.currentTempLabel.textColor = [UIColor colorWithWhite:0.12 alpha:1];
-    self.currentTempLabel.textAlignment = NSTextAlignmentRight;
     self.highLowLabel = [self makeLabel];
-    self.highLowLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.highLowLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
     self.highLowLabel.textColor = [UIColor colorWithWhite:0.45 alpha:1];
     self.highLowLabel.textAlignment = NSTextAlignmentRight;
-    [self.tempCol addSubview:self.currentTempLabel];
-    [self.tempCol addSubview:self.highLowLabel];
-    [self.timeRow addSubview:self.clockLabel];
-    [self.timeRow addSubview:self.tempCol];
-    [self.mainStack addArrangedSubview:self.timeRow];
 
-    // 行3：定位 + AQI
-    self.locRow = [UIView new];
-    self.locationLabel = [self makeLabel];
-    self.locationLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
-    self.locationLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
+    self.aqiRow = [UIView new];
+    self.aqiDot = [UIView new];
+    self.aqiDot.translatesAutoresizingMaskIntoConstraints = NO;
+    self.aqiDot.backgroundColor = [UIColor colorWithRed:0.3 green:0.75 blue:0.4 alpha:1];
+    self.aqiDot.layer.cornerRadius = 4;
     self.aqiLabel = [self makeLabel];
-    self.aqiLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.aqiLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
     self.aqiLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
     self.aqiLabel.textAlignment = NSTextAlignmentRight;
-    [self.locRow addSubview:self.locationLabel];
-    [self.locRow addSubview:self.aqiLabel];
-    [self.mainStack addArrangedSubview:self.locRow];
+    [self.aqiRow addSubview:self.aqiDot];
+    [self.aqiRow addSubview:self.aqiLabel];
+
+    [self.rightCol addSubview:self.conditionLabel];
+    [self.rightCol addSubview:self.highLowLabel];
+    [self.rightCol addSubview:self.aqiRow];
+    [self.weatherRow addSubview:self.rightCol];
 
     // 预报
     self.forecastStack = [[UIStackView alloc] init];
@@ -127,57 +156,77 @@
     self.forecastStack.spacing = 10;
     [self.mainStack addArrangedSubview:self.forecastStack];
 
-    // 行4：网速 + 开机时长
+    // 底部元信息
     self.metaRow = [UIView new];
-    self.speedUpLabel = [self makeLabel];
-    self.speedUpLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
-    self.speedUpLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
-    self.speedDownLabel = [self makeLabel];
-    self.speedDownLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
-    self.speedDownLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
-    self.speedDownLabel.textAlignment = NSTextAlignmentCenter;
+    self.speedLabel = [self makeLabel];
+    self.speedLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.speedLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
     self.uptimeLabel = [self makeLabel];
     self.uptimeLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
     self.uptimeLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
     self.uptimeLabel.textAlignment = NSTextAlignmentRight;
-    [self.metaRow addSubview:self.speedUpLabel];
-    [self.metaRow addSubview:self.speedDownLabel];
+    [self.metaRow addSubview:self.speedLabel];
     [self.metaRow addSubview:self.uptimeLabel];
     [self.mainStack addArrangedSubview:self.metaRow];
 
-    [self applyRowConstraints];
+    // 更新时间
+    self.updateLabel = [self makeLabel];
+    self.updateLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
+    self.updateLabel.textColor = [UIColor colorWithWhite:0.55 alpha:1];
+    self.updateLabel.textAlignment = NSTextAlignmentRight;
+    [self.mainStack addArrangedSubview:self.updateLabel];
+
+    [self applyConstraints];
 }
 
-- (void)applyRowConstraints {
-    // 行1
-    [self.dateLabel.leadingAnchor constraintEqualToAnchor:self.dateRow.leadingAnchor].active = YES;
-    [self.dateLabel.centerYAnchor constraintEqualToAnchor:self.dateRow.centerYAnchor].active = YES;
-    [self.conditionLabel.trailingAnchor constraintEqualToAnchor:self.dateRow.trailingAnchor].active = YES;
-    [self.conditionLabel.centerYAnchor constraintEqualToAnchor:self.dateRow.centerYAnchor].active = YES;
-    [self.dateLabel.trailingAnchor constraintLessThanOrEqualToAnchor:self.conditionLabel.leadingAnchor constant:-12].active = YES;
+- (void)applyConstraints {
+    // 左栏
+    [self.leftCol.leadingAnchor constraintEqualToAnchor:self.weatherRow.leadingAnchor].active = YES;
+    [self.leftCol.topAnchor constraintEqualToAnchor:self.weatherRow.topAnchor].active = YES;
+    [self.leftCol.bottomAnchor constraintEqualToAnchor:self.weatherRow.bottomAnchor].active = YES;
 
-    // 行2
-    [self.clockLabel.leadingAnchor constraintEqualToAnchor:self.timeRow.leadingAnchor].active = YES;
-    [self.clockLabel.centerYAnchor constraintEqualToAnchor:self.timeRow.centerYAnchor].active = YES;
-    [self.tempCol.trailingAnchor constraintEqualToAnchor:self.timeRow.trailingAnchor].active = YES;
-    [self.tempCol.centerYAnchor constraintEqualToAnchor:self.timeRow.centerYAnchor].active = YES;
-    [self.currentTempLabel.topAnchor constraintEqualToAnchor:self.tempCol.topAnchor].active = YES;
-    [self.currentTempLabel.trailingAnchor constraintEqualToAnchor:self.tempCol.trailingAnchor].active = YES;
-    [self.highLowLabel.topAnchor constraintEqualToAnchor:self.currentTempLabel.bottomAnchor constant:2].active = YES;
-    [self.highLowLabel.trailingAnchor constraintEqualToAnchor:self.tempCol.trailingAnchor].active = YES;
-    [self.clockLabel.trailingAnchor constraintLessThanOrEqualToAnchor:self.tempCol.leadingAnchor constant:-12].active = YES;
-
-    // 行3
-    [self.locationLabel.leadingAnchor constraintEqualToAnchor:self.locRow.leadingAnchor].active = YES;
+    [self.locRow.leadingAnchor constraintEqualToAnchor:self.leftCol.leadingAnchor].active = YES;
+    [self.locRow.topAnchor constraintEqualToAnchor:self.leftCol.topAnchor].active = YES;
+    [self.locIcon.leadingAnchor constraintEqualToAnchor:self.locRow.leadingAnchor].active = YES;
+    [self.locIcon.centerYAnchor constraintEqualToAnchor:self.locRow.centerYAnchor].active = YES;
+    [self.locIcon.widthAnchor constraintEqualToConstant:12];
+    [self.locIcon.heightAnchor constraintEqualToConstant:12];
+    [self.locationLabel.leadingAnchor constraintEqualToAnchor:self.locIcon.trailingAnchor constant:6].active = YES;
     [self.locationLabel.centerYAnchor constraintEqualToAnchor:self.locRow.centerYAnchor].active = YES;
-    [self.aqiLabel.trailingAnchor constraintEqualToAnchor:self.locRow.trailingAnchor].active = YES;
-    [self.aqiLabel.centerYAnchor constraintEqualToAnchor:self.locRow.centerYAnchor].active = YES;
 
-    // 行4
-    [self.speedUpLabel.leadingAnchor constraintEqualToAnchor:self.metaRow.leadingAnchor].active = YES;
-    [self.speedUpLabel.centerYAnchor constraintEqualToAnchor:self.metaRow.centerYAnchor].active = YES;
-    [self.speedDownLabel.centerXAnchor constraintEqualToAnchor:self.metaRow.centerXAnchor].active = YES;
-    [self.speedDownLabel.centerYAnchor constraintEqualToAnchor:self.metaRow.centerYAnchor].active = YES;
+    [self.tempRow.leadingAnchor constraintEqualToAnchor:self.leftCol.leadingAnchor].active = YES;
+    [self.tempRow.topAnchor constraintEqualToAnchor:self.locRow.bottomAnchor constant:10].active = YES;
+    [self.weatherIcon.leadingAnchor constraintEqualToAnchor:self.tempRow.leadingAnchor].active = YES;
+    [self.weatherIcon.centerYAnchor constraintEqualToAnchor:self.tempRow.centerYAnchor].active = YES;
+    [self.weatherIcon.widthAnchor constraintEqualToConstant:34];
+    [self.weatherIcon.heightAnchor constraintEqualToConstant:34];
+    [self.currentTempLabel.leadingAnchor constraintEqualToAnchor:self.weatherIcon.trailingAnchor constant:10].active = YES;
+    [self.currentTempLabel.centerYAnchor constraintEqualToAnchor:self.tempRow.centerYAnchor].active = YES;
+
+    // 右栏
+    [self.rightCol.trailingAnchor constraintEqualToAnchor:self.weatherRow.trailingAnchor].active = YES;
+    [self.rightCol.topAnchor constraintEqualToAnchor:self.weatherRow.topAnchor].active = YES;
+    [self.rightCol.bottomAnchor constraintEqualToAnchor:self.weatherRow.bottomAnchor].active = YES;
+
+    [self.conditionLabel.trailingAnchor constraintEqualToAnchor:self.rightCol.trailingAnchor].active = YES;
+    [self.conditionLabel.topAnchor constraintEqualToAnchor:self.rightCol.topAnchor].active = YES;
+    [self.highLowLabel.trailingAnchor constraintEqualToAnchor:self.rightCol.trailingAnchor].active = YES;
+    [self.highLowLabel.topAnchor constraintEqualToAnchor:self.conditionLabel.bottomAnchor constant:6].active = YES;
+    [self.aqiRow.trailingAnchor constraintEqualToAnchor:self.rightCol.trailingAnchor].active = YES;
+    [self.aqiRow.topAnchor constraintEqualToAnchor:self.highLowLabel.bottomAnchor constant:8].active = YES;
+    [self.aqiDot.trailingAnchor constraintEqualToAnchor:self.aqiLabel.leadingAnchor constant:-6].active = YES;
+    [self.aqiDot.centerYAnchor constraintEqualToAnchor:self.aqiRow.centerYAnchor].active = YES;
+    [self.aqiDot.widthAnchor constraintEqualToConstant:8];
+    [self.aqiDot.heightAnchor constraintEqualToConstant:8];
+    [self.aqiLabel.trailingAnchor constraintEqualToAnchor:self.aqiRow.trailingAnchor].active = YES;
+    [self.aqiLabel.centerYAnchor constraintEqualToAnchor:self.aqiRow.centerYAnchor].active = YES;
+
+    // 左右栏留出间距
+    [self.leftCol.trailingAnchor constraintLessThanOrEqualToAnchor:self.rightCol.leadingAnchor constant:-16].active = YES;
+
+    // 底部元信息
+    [self.speedLabel.leadingAnchor constraintEqualToAnchor:self.metaRow.leadingAnchor].active = YES;
+    [self.speedLabel.centerYAnchor constraintEqualToAnchor:self.metaRow.centerYAnchor].active = YES;
     [self.uptimeLabel.trailingAnchor constraintEqualToAnchor:self.metaRow.trailingAnchor].active = YES;
     [self.uptimeLabel.centerYAnchor constraintEqualToAnchor:self.metaRow.centerYAnchor].active = YES;
 }
@@ -198,13 +247,10 @@
 
     [self refreshClockWithSeconds:showSeconds];
 
-    self.tempCol.hidden = !showWeather;
-    self.locRow.hidden = !showWeather;
-    self.conditionLabel.hidden = !showWeather;
+    self.weatherRow.hidden = !showWeather;
     self.forecastStack.hidden = !showForecast;
 
-    self.speedUpLabel.hidden = !showSpeed;
-    self.speedDownLabel.hidden = !showSpeed;
+    self.speedLabel.hidden = !showSpeed;
     self.uptimeLabel.hidden = !showUptime;
     self.metaRow.hidden = (!showSpeed && !showUptime);
 
@@ -218,6 +264,7 @@
                                   (long)_condition.lowC, (long)_condition.highC];
         self.aqiLabel.text = [NSString stringWithFormat:@"空气%@ %ld",
                               _condition.aqiLevel ?: @"--", (long)_condition.aqi];
+        self.weatherIcon.image = [UIImage systemImageNamed:[self symbolForIcon:_condition.conditionText]];
     }
 
     if (showForecast) {
@@ -240,10 +287,10 @@
 - (UIView *)forecastRow:(WCDayForecast *)f {
     UIView *row = [UIView new];
     row.translatesAutoresizingMaskIntoConstraints = NO;
-    [row.heightAnchor constraintEqualToConstant:26].active = YES;
+    [row.heightAnchor constraintEqualToConstant:28].active = YES;
 
     UILabel *weekday = [self makeLabel];
-    weekday.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+    weekday.font = [UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
     weekday.textColor = [UIColor colorWithWhite:0.45 alpha:1];
     weekday.text = f.weekday;
 
@@ -254,18 +301,34 @@
     icon.tintColor = [UIColor colorWithWhite:0.55 alpha:1];
 
     UILabel *low = [self makeLabel];
-    low.font = [UIFont systemFontOfSize:14];
+    low.font = [UIFont systemFontOfSize:15];
     low.textColor = [UIColor colorWithWhite:0.5 alpha:1];
     low.text = [NSString stringWithFormat:@"%ld°", (long)f.lowC];
 
+    UIView *bar = [UIView new];
+    bar.translatesAutoresizingMaskIntoConstraints = NO;
+    bar.backgroundColor = [UIColor colorWithWhite:0.9 alpha:1];
+    bar.layer.cornerRadius = 3;
+    UIView *fill = [UIView new];
+    fill.translatesAutoresizingMaskIntoConstraints = NO;
+    CAGradientLayer *grad = [CAGradientLayer layer];
+    grad.colors = @[(id)[UIColor colorWithRed:0.3 green:0.8 blue:0.4 alpha:1].CGColor,
+                    (id)[UIColor colorWithRed:0.95 green:0.8 blue:0.2 alpha:1].CGColor];
+    grad.startPoint = CGPointMake(0, 0.5);
+    grad.endPoint = CGPointMake(1, 0.5);
+    grad.cornerRadius = 3;
+    [fill.layer addSublayer:grad];
+
     UILabel *high = [self makeLabel];
-    high.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    high.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
     high.textColor = [UIColor colorWithWhite:0.15 alpha:1];
     high.text = [NSString stringWithFormat:@"%ld°", (long)f.highC];
 
     [row addSubview:weekday];
     [row addSubview:icon];
     [row addSubview:low];
+    [row addSubview:bar];
+    [bar addSubview:fill];
     [row addSubview:high];
 
     [NSLayoutConstraint activateConstraints:@[
@@ -273,12 +336,19 @@
         [weekday.centerYAnchor constraintEqualToAnchor:row.centerYAnchor],
         [icon.leadingAnchor constraintEqualToAnchor:weekday.trailingAnchor constant:14],
         [icon.centerYAnchor constraintEqualToAnchor:row.centerYAnchor],
-        [icon.widthAnchor constraintEqualToConstant:20],
-        [icon.heightAnchor constraintEqualToConstant:20],
+        [icon.widthAnchor constraintEqualToConstant:22],
+        [icon.heightAnchor constraintEqualToConstant:22],
         [low.leadingAnchor constraintEqualToAnchor:icon.trailingAnchor constant:14],
         [low.centerYAnchor constraintEqualToAnchor:row.centerYAnchor],
+        [bar.leadingAnchor constraintEqualToAnchor:low.trailingAnchor constant:12],
+        [bar.centerYAnchor constraintEqualToAnchor:row.centerYAnchor],
+        [bar.heightAnchor constraintEqualToConstant:6],
         [high.trailingAnchor constraintEqualToAnchor:row.trailingAnchor],
         [high.centerYAnchor constraintEqualToAnchor:row.centerYAnchor],
+        [fill.leadingAnchor constraintEqualToAnchor:bar.leadingAnchor],
+        [fill.topAnchor constraintEqualToAnchor:bar.topAnchor],
+        [fill.bottomAnchor constraintEqualToAnchor:bar.bottomAnchor],
+        [fill.widthAnchor constraintEqualToAnchor:bar.widthAnchor multiplier:0.6],
     ]];
     return row;
 }
@@ -313,6 +383,10 @@
     df.locale = [[NSLocale alloc] initWithLocaleIdentifier:@"zh_CN"];
     df.dateFormat = @"yyyy年M月d日 EEEE";
     self.dateLabel.text = [df stringFromDate:[NSDate date]];
+
+    NSDateFormatter *uf = [[NSDateFormatter alloc] init];
+    uf.dateFormat = @"HH:mm";
+    self.updateLabel.text = [NSString stringWithFormat:@"%@ 更新", [uf stringFromDate:[NSDate date]]];
 }
 
 - (void)startTicker {
@@ -340,8 +414,7 @@
         self.speedMonitor = [[SpeedMonitor alloc] init];
         __weak typeof(self) weakSelf = self;
         self.speedMonitor.onUpdate = ^(NSString *up, NSString *down) {
-            weakSelf.speedUpLabel.text = [NSString stringWithFormat:@"↑ %@", up];
-            weakSelf.speedDownLabel.text = [NSString stringWithFormat:@"↓ %@", down];
+            weakSelf.speedLabel.text = [NSString stringWithFormat:@"↑%@ ↓%@", up, down];
         };
     }
     [self.speedMonitor start];

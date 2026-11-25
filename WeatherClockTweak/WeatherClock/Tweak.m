@@ -103,7 +103,7 @@
     _win.rootViewController.view.backgroundColor = [UIColor clearColor];
 
     // 时间区域：左上角时钟 + 日期文字所在范围（透明，仅用于接收点击）
-    _catcher = [[UIView alloc] initWithFrame:CGRectMake(10, 0, 110, 44)];
+    _catcher = [[UIView alloc] initWithFrame:CGRectMake(18, 4, 100, 40)];
     _catcher.backgroundColor = [UIColor clearColor];
     _catcher.userInteractionEnabled = YES;
     _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
