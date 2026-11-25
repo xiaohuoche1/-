@@ -189,8 +189,8 @@
     [self.locRow.topAnchor constraintEqualToAnchor:self.leftCol.topAnchor].active = YES;
     [self.locIcon.leadingAnchor constraintEqualToAnchor:self.locRow.leadingAnchor].active = YES;
     [self.locIcon.centerYAnchor constraintEqualToAnchor:self.locRow.centerYAnchor].active = YES;
-    [self.locIcon.widthAnchor constraintEqualToConstant:12];
-    [self.locIcon.heightAnchor constraintEqualToConstant:12];
+    [self.locIcon.widthAnchor constraintEqualToConstant:12].active = YES;
+    [self.locIcon.heightAnchor constraintEqualToConstant:12].active = YES;
     [self.locationLabel.leadingAnchor constraintEqualToAnchor:self.locIcon.trailingAnchor constant:6].active = YES;
     [self.locationLabel.centerYAnchor constraintEqualToAnchor:self.locRow.centerYAnchor].active = YES;
 
@@ -198,8 +198,8 @@
     [self.tempRow.topAnchor constraintEqualToAnchor:self.locRow.bottomAnchor constant:10].active = YES;
     [self.weatherIcon.leadingAnchor constraintEqualToAnchor:self.tempRow.leadingAnchor].active = YES;
     [self.weatherIcon.centerYAnchor constraintEqualToAnchor:self.tempRow.centerYAnchor].active = YES;
-    [self.weatherIcon.widthAnchor constraintEqualToConstant:34];
-    [self.weatherIcon.heightAnchor constraintEqualToConstant:34];
+    [self.weatherIcon.widthAnchor constraintEqualToConstant:34].active = YES;
+    [self.weatherIcon.heightAnchor constraintEqualToConstant:34].active = YES;
     [self.currentTempLabel.leadingAnchor constraintEqualToAnchor:self.weatherIcon.trailingAnchor constant:10].active = YES;
     [self.currentTempLabel.centerYAnchor constraintEqualToAnchor:self.tempRow.centerYAnchor].active = YES;
 
@@ -216,8 +216,8 @@
     [self.aqiRow.topAnchor constraintEqualToAnchor:self.highLowLabel.bottomAnchor constant:8].active = YES;
     [self.aqiDot.trailingAnchor constraintEqualToAnchor:self.aqiLabel.leadingAnchor constant:-6].active = YES;
     [self.aqiDot.centerYAnchor constraintEqualToAnchor:self.aqiRow.centerYAnchor].active = YES;
-    [self.aqiDot.widthAnchor constraintEqualToConstant:8];
-    [self.aqiDot.heightAnchor constraintEqualToConstant:8];
+    [self.aqiDot.widthAnchor constraintEqualToConstant:8].active = YES;
+    [self.aqiDot.heightAnchor constraintEqualToConstant:8].active = YES;
     [self.aqiLabel.trailingAnchor constraintEqualToAnchor:self.aqiRow.trailingAnchor].active = YES;
     [self.aqiLabel.centerYAnchor constraintEqualToAnchor:self.aqiRow.centerYAnchor].active = YES;
 
