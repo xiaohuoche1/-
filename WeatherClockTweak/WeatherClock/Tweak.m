@@ -111,6 +111,14 @@
 
 #pragma mark - 挂载点击手势（纯追加，不替换任何系统 IMP）
 
+- (void)startReinstallTimer {
+    if (_reinstallTimer) return;
+    __weak typeof(self) weakSelf = self;
+    _reinstallTimer = [NSTimer scheduledTimerWithTimeInterval:2.0 repeats:YES block:^(NSTimer *t) {
+        [weakSelf installTapOnStatusBar];
+    }];
+}
+
 - (void)installTapOnStatusBar {
     dispatch_async(dispatch_get_main_queue(), ^{
         @try {
@@ -214,10 +222,6 @@ static void wc_tweak_enter(void) {
                    dispatch_get_main_queue(), ^{
         WeatherClockController *c = [WeatherClockController shared];
         [c installTapOnStatusBar];
-        // 状态栏视图重建后定时补挂
-        c->_reinstallTimer = [NSTimer scheduledTimerWithTimeInterval:2.0 repeats:YES
-                                                             block:^(NSTimer *t) {
-            [c installTapOnStatusBar];
-        }];
+        [c startReinstallTimer];
     });
 }
