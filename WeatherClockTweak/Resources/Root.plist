@@ -42,7 +42,7 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSTextFieldCell</string>
+			<string>PSEditTextCell</string>
 			<key>default</key>
 			<string></string>
 			<key>defaults</key>
@@ -72,7 +72,9 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSSelectCell</string>
+			<string>PSLinkListCell</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
 			<key>default</key>
 			<integer>3</integer>
 			<key>defaults</key>
@@ -81,13 +83,13 @@
 			<string>WCForecastDays</string>
 			<key>label</key>
 			<string>预报天数</string>
-			<key>titles</key>
+			<key>validTitles</key>
 			<array>
 				<string>1 天</string>
 				<string>2 天</string>
 				<string>3 天</string>
 			</array>
-			<key>values</key>
+			<key>validValues</key>
 			<array>
 				<integer>1</integer>
 				<integer>2</integer>

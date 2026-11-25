@@ -116,9 +116,9 @@
         _win.rootViewController = [UIViewController new];
         _win.rootViewController.view.backgroundColor = [UIColor clearColor];
 
-        // 时间区域：铺满左上角状态栏时间范围。背景保持透明，命中由窗口 hitTest 按区域判定
+        // 时间区域：铺满左上角状态栏时间范围。极淡底色保证视图可命中（真机验证纯透明会丢触摸）
         _catcher = [[UIView alloc] initWithFrame:CGRectMake(6, 0, 160, 46)];
-        _catcher.backgroundColor = [UIColor clearColor];
+        _catcher.backgroundColor = [UIColor colorWithWhite:0.5 alpha:0.06];
         _catcher.userInteractionEnabled = YES;
         _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
         _tap.numberOfTapsRequired = 1;
