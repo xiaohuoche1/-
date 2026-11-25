@@ -1,7 +1,7 @@
 # WeatherClock —— RootHide(roothide) 越狱 tweak
 # 在装有 roothide/theos 的环境执行：make clean package THEOS_PACKAGE_SCHEME=roothide
 
-ARCHS = arm64
+ARCHS = arm64 arm64e
 TARGET = iphone:clang:16.0:14.0
 
 include $(THEOS)/makefiles/common.mk
@@ -9,12 +9,11 @@ include $(THEOS)/makefiles/common.mk
 # ---- tweak 实例：注入 SpringBoard ----
 TWEAK_NAME = WeatherClock
 
-# 探针版：仅编译 Tweak.xm，排除业务源文件
-WeatherClock_FILES = WeatherClock/Tweak.xm
+WeatherClock_FILES = WeatherClock/Tweak.xm WeatherClock/WeatherClockView.m WeatherClock/WeatherManager.m WeatherClock/WeatherClockPrefs.m WeatherClock/SpeedMonitor.m
 
-WeatherClock_FRAMEWORKS = UIKit
+WeatherClock_FRAMEWORKS = UIKit CoreLocation
 WeatherClock_CFLAGS = -fobjc-arc -Wno-unused-parameter -Wno-deprecated-declarations
-WeatherClock_CODESIGN_FLAGS = -S
+WeatherClock_CODESIGN_FLAGS = -SWeatherClock/WeatherClock.entitlements
 
 # ---- preference bundle 实例：设置面板控制器二进制 ----
 BUNDLE_NAME = WeatherClockPrefs
