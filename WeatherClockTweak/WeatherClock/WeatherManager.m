@@ -5,6 +5,12 @@
 @property (nonatomic, copy)   WCWeatherCompletion pendingCompletion;
 @end
 
+@implementation WCDayForecast
+@end
+
+@implementation WCCurrentCondition
+@end
+
 @implementation WeatherManager
 
 + (instancetype)shared {
