@@ -103,9 +103,9 @@
         _win.rootViewController = [UIViewController new];
         _win.rootViewController.view.backgroundColor = [UIColor clearColor];
 
-        // 时间区域：居中贴合状态栏时间文字（透明，仅用于接收点击）
+        // 时间区域：居中贴合状态栏时间文字。保留极淡背景以保证视图可命中（纯透明不接收触摸）
         _catcher = [[UIView alloc] initWithFrame:CGRectMake(12, 4, 100, 38)];
-        _catcher.backgroundColor = [UIColor clearColor];
+        _catcher.backgroundColor = [UIColor colorWithRed:1 green:0 blue:0 alpha:0.08];
         _catcher.userInteractionEnabled = YES;
         _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
         _tap.numberOfTapsRequired = 1;
