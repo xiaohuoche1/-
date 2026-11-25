@@ -59,6 +59,11 @@ jobs:
             echo "ERROR: 未找到偏好 bundle 控制器二进制 WeatherClockPrefs"; exit 1
           fi
 
+          # 2.5) 注入 plist 转二进制 bplist，对齐真机可用参考插件格式
+          INJPLIST=$(find /tmp/fix/root -path '*DynamicLibraries*' -name 'WeatherClock.plist')
+          echo "== convert plist to binary: $INJPLIST =="
+          plutil -convert binary1 "$INJPLIST"
+
           # 3) 对齐正常 roothide tweak：文件属主统一 root:wheel
           sudo chown -R 0:0 /tmp/fix/root || chown -R 0:0 /tmp/fix/root
 
