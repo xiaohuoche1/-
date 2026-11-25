@@ -92,7 +92,7 @@
 
 - (void)setupSubviews {
     self.mainStack = [self columnStack];
-    self.mainStack.spacing = 10;
+    self.mainStack.spacing = 8;
     [self addSubview:self.mainStack];
 
     UILayoutGuide *g = self.layoutMarginsGuide;
@@ -111,7 +111,7 @@
 
     // 时钟
     self.clockLabel = [self makeLabel];
-    self.clockLabel.font = [UIFont systemFontOfSize:38 weight:UIFontWeightHeavy];
+    self.clockLabel.font = [UIFont systemFontOfSize:34 weight:UIFontWeightHeavy];
     self.clockLabel.textColor = [UIColor colorWithWhite:0.1 alpha:1];
     [self.mainStack addArrangedSubview:self.clockLabel];
 
@@ -145,7 +145,7 @@
     self.weatherIcon.contentMode = UIViewContentModeScaleAspectFit;
     self.weatherIcon.tintColor = [UIColor colorWithWhite:0.35 alpha:1];
     self.currentTempLabel = [self makeLabel];
-    self.currentTempLabel.font = [UIFont systemFontOfSize:30 weight:UIFontWeightSemibold];
+    self.currentTempLabel.font = [UIFont systemFontOfSize:26 weight:UIFontWeightSemibold];
     self.currentTempLabel.textColor = [UIColor colorWithWhite:0.12 alpha:1];
     [self.tempStack addArrangedSubview:self.weatherIcon];
     [self.tempStack addArrangedSubview:self.currentTempLabel];

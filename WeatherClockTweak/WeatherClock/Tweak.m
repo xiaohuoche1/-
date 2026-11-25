@@ -195,8 +195,8 @@
             [root addSubview:_panel];
             [NSLayoutConstraint activateConstraints:@[
                 [_panel.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:12],
-                [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:42],
-                [_panel.widthAnchor constraintEqualToConstant:260],
+                [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:38],
+                [_panel.widthAnchor constraintEqualToConstant:236],
             ]];
             _win.panelView = _panel;
         }
