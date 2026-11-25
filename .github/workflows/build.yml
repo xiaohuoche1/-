@@ -1,4 +1,7 @@
- name: Build Rootless Deb
+name: Build Rootless Deb
+
+# 无 Mac 环境下，用 GitHub 免费的 macOS 托管 runner 跑 Theos 打包
+# 触发方式：手动在 Actions 页面点 Run workflow，或 push 到 main
 
 on:
   workflow_dispatch:
@@ -22,7 +25,7 @@ jobs:
           git clone --recursive https://github.com/theos/theos.git "$THEOS" --depth 1
           echo "THEOS=$THEOS" >> $GITHUB_ENV
 
-      - name: 链接 Xcode iOS SDK
+      - name: 链接 Xcode 自带 iOS SDK
         run: |
           SDK_VER=$(xcrun --sdk iphoneos --show-sdk-version)
           SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
