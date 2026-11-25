@@ -1,14 +1,87 @@
 #import <UIKit/UIKit.h>
-#import <objc/runtime.h>
+#import "WeatherClockView.h"
+#import "WeatherManager.h"
+#import "WeatherClockPrefs.h"
 
-static NSMutableString *g_out;
+#pragma mark - 层叠窗口
 
-static void diag(void) {
+/// 状态栏之上的透明窗口：只拦截时间区域与卡片区域的触摸，其余位置放行给系统
+@interface WCCatcherWindow : UIWindow
+@property (nonatomic, weak) UIView *tapRegion;
+@property (nonatomic, weak) UIView *panelView;
+@end
+
+@implementation WCCatcherWindow
+
+/// 不抢占键盘焦点
+- (BOOL)canBecomeKeyWindow { return NO; }
+
+- (BOOL)wc_pointInside:(UIView *)view point:(CGPoint)point {
+    if (!view || view.hidden || view.alpha < 0.01 || view.window != self) return NO;
+    CGPoint p = [view convertPoint:point fromWindow:self];
+    return CGRectContainsPoint(view.bounds, p);
+}
+
+/// 只有落在时间区或卡片上才拦截，其他触摸交给下层窗口
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    BOOL inTap = [self wc_pointInside:self.tapRegion point:point];
+    BOOL inPanel = [self wc_pointInside:self.panelView point:point];
+    if (!inTap && !inPanel) return nil;
+    UIView *hit = [super hitTest:point withEvent:event];
+    if (hit == self) return nil;
+    return hit;
+}
+
+@end
+
+#pragma mark - 控制器
+
+@interface WeatherClockController : NSObject
++ (instancetype)shared;
+- (void)startup;
+@end
+
+@implementation WeatherClockController {
+    WCCatcherWindow *_win;
+    UIView *_catcher;
+    UITapGestureRecognizer *_tap;
+    WeatherClockView *_panel;
+}
+
++ (instancetype)shared {
+    static WeatherClockController *inst;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ inst = [[self alloc] init]; });
+    return inst;
+}
+
+- (instancetype)init {
+    self = [super init];
+    if (self) {
+        [[NSNotificationCenter defaultCenter] addObserver:self
+                                               selector:@selector(preferencesChanged)
+                                                   name:NSUserDefaultsDidChangeNotification
+                                                 object:nil];
+    }
+    return self;
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+#pragma mark 诊断黄条（正式版移除）
+
+- (void)diag:(NSString *)msg {
     dispatch_async(dispatch_get_main_queue(), ^{
         UIApplication *app = [UIApplication sharedApplication];
         UIWindow *target = nil;
-        for (UIWindow *w in app.windows) { if (w.isKeyWindow) { target = w; break; } }
-        if (!target) target = app.windows.lastObject;
+        for (UIWindow *w in app.windows) {
+            if (w != self->_win && w.isKeyWindow) { target = w; break; }
+        }
+        if (!target) {
+            for (UIWindow *w in app.windows) { if (w != self->_win) { target = w; break; } }
+        }
         if (!target) return;
 
         UILabel *label = nil;
@@ -16,96 +89,113 @@ static void diag(void) {
             if (v.tag == 987654) { label = (UILabel *)v; break; }
         }
         if (!label) {
-            label = [[UILabel alloc] initWithFrame:CGRectMake(0, 60, target.bounds.size.width, 320)];
+            label = [[UILabel alloc] initWithFrame:CGRectMake(0, 60, target.bounds.size.width, 120)];
             label.tag = 987654;
             label.backgroundColor = [UIColor yellowColor];
             label.textColor = [UIColor blackColor];
             label.textAlignment = NSTextAlignmentCenter;
             label.numberOfLines = 0;
-            label.font = [UIFont systemFontOfSize:8 weight:UIFontWeightMedium];
+            label.font = [UIFont systemFontOfSize:10 weight:UIFontWeightMedium];
             [target addSubview:label];
         }
-        label.text = g_out;
+        label.text = msg;
     });
 }
 
-static UIView *statusBarRootInView(UIView *view) {
-    if (!view) return nil;
-    if (view.tag == 987654) return nil;
-    for (UIView *sub in view.subviews) {
-        UIView *r = statusBarRootInView(sub);
-        if (r) return r;
-    }
-    NSString *cls = NSStringFromClass([view class]);
-    if ([cls containsString:@"StatusBar"] && ![cls containsString:@"Legibility"]) {
-        CGRect f = view.frame;
-        if (f.size.width >= 250 && f.size.height >= 30 && f.size.height <= 64) return view;
-    }
-    return nil;
-}
+#pragma mark 启动
 
-static UIView *locateStatusBar(UIApplication *app) {
-    NSMutableArray *roots = [NSMutableArray array];
-    for (UIWindow *w in app.windows) [roots addObject:w];
-    for (NSString *k in @[@"statusBar", @"statusBarWindow", @"_statusBar"]) {
-        @try { id v = [app valueForKey:k]; if (v) [roots addObject:v]; } @catch (NSException *e) { }
-    }
-    for (id root in roots) {
-        if ([root isKindOfClass:[UIView class]]) {
-            UIView *r = statusBarRootInView(root);
-            if (r) return r;
-        }
-    }
-    return nil;
-}
-
-__attribute__((constructor))
-static void wc_probe_enter(void) {
+- (void)startup {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
-        g_out = [NSMutableString string];
-        UIApplication *app = [UIApplication sharedApplication];
-        UIView *sb = locateStatusBar(app);
-        if (!sb) { [g_out appendString:@"未找到状态栏"]; diag(); return; }
-
-        Class cls = [sb class];
-        [g_out appendFormat:@"实例: %@\n", NSStringFromClass(cls)];
-
-        // 沿父类链列出手势/点击/触摸相关方法及类型编码
-        Class cur = cls;
-        int depth = 0;
-        while (cur && depth < 6) {
-            NSString *cname = NSStringFromClass(cur);
-            if ([cname isEqualToString:@"UIResponder"] || [cname isEqualToString:@"NSObject"]) break;
-            unsigned int n = 0;
-            Method *ms = class_copyMethodList(cur, &n);
-            for (unsigned int i = 0; i < n; i++) {
-                SEL sel = method_getName(ms[i]);
-                NSString *s = NSStringFromSelector(sel);
-                if ([s containsString:@"Gesture"] || [s containsString:@"Tap"] ||
-                    [s containsString:@"Press"] || [s containsString:@"Touch"] ||
-                    [s containsString:@"statusBar"]) {
-                    const char *enc = method_getTypeEncoding(ms[i]);
-                    [g_out appendFormat:@"[%@] %@ | %s\n", cname, s, enc ?: "?"];
-                }
-            }
-            free(ms);
-            cur = class_getSuperclass(cur);
-            depth++;
+        @try { [self setupOverlay]; }
+        @catch (NSException *e) {
+            [self diag:[NSString stringWithFormat:@"启动异常: %@", e.reason ?: @""]];
         }
+    });
+}
 
-        // 读取状态栏上挂的手势识别器类名
-        @try {
-            NSArray *grs = sb.gestureRecognizers;
-            [g_out appendFormat:@"\n手势数=%lu\n", (unsigned long)grs.count];
-            for (UIGestureRecognizer *g in grs) {
-                [g_out appendFormat:@"GR: %@ state=%ld\n",
-                    NSStringFromClass([g class]), (long)g.state];
-            }
-        } @catch (NSException *e) {
-            [g_out appendFormat:@"手势读取异常: %@\n", e.reason ?: @""];
-        }
+- (void)setupOverlay {
+    if (_win) return;
 
-        diag();
+    _win = [[WCCatcherWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
+    _win.windowLevel = UIWindowLevelStatusBar + 1;
+    _win.backgroundColor = [UIColor clearColor];
+    _win.rootViewController = [UIViewController new];
+    _win.rootViewController.view.backgroundColor = [UIColor clearColor];
+
+    // 时间区域：左上角时钟 + 日期文字所在范围
+    _catcher = [[UIView alloc] initWithFrame:CGRectMake(10, 0, 100, 44)];
+    _catcher.backgroundColor = [UIColor clearColor];
+    _catcher.userInteractionEnabled = YES;
+    _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
+    _tap.numberOfTapsRequired = 1;
+    [_catcher addGestureRecognizer:_tap];
+    [_win.rootViewController.view addSubview:_catcher];
+
+    _win.tapRegion = _catcher;
+    _win.hidden = NO;
+
+    [self diag:[NSString stringWithFormat:@"点击区就绪\n%@", NSStringFromCGRect(_catcher.frame)]];
+}
+
+#pragma mark 点击
+
+- (void)handleTap:(UITapGestureRecognizer *)g {
+    if (g.state == UIGestureRecognizerStateEnded) [self togglePanel];
+}
+
+#pragma mark 卡片
+
+- (void)togglePanel {
+    if (_panel && !_panel.hidden) [self hidePanel];
+    else [self showPanel];
+}
+
+- (void)showPanel {
+    UIView *root = _win.rootViewController.view;
+
+    if (!_panel) {
+        _panel = [[WeatherClockView alloc] initWithFrame:CGRectZero];
+        _panel.translatesAutoresizingMaskIntoConstraints = NO;
+        [root addSubview:_panel];
+        [NSLayoutConstraint activateConstraints:@[
+            [_panel.centerXAnchor constraintEqualToAnchor:root.centerXAnchor],
+            [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:60],
+            [_panel.widthAnchor constraintEqualToConstant:320],
+        ]];
+        _win.panelView = _panel;
+    }
+    _panel.hidden = NO;
+    [self reloadWeather];
+    [_panel refreshPreferences];
+    [_panel startTicker];
+}
+
+- (void)hidePanel {
+    _panel.hidden = YES;
+    [_panel stopTicker];
+}
+
+- (void)reloadWeather {
+    if (![WCPPrefs boolForKey:kWCShowWeather default:YES]) return;
+    __weak typeof(self) weakSelf = self;
+    [[WeatherManager shared] requestLocationAndWeather:^(WCCurrentCondition *cond, NSError *err) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (strongSelf && strongSelf->_panel) [strongSelf->_panel setCurrentCondition:cond];
+    }];
+}
+
+- (void)preferencesChanged {
+    if (_panel) [_panel refreshPreferences];
+}
+
+@end
+
+#pragma mark - 入口
+
+__attribute__((constructor))
+static void wc_tweak_enter(void) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [[WeatherClockController shared] startup];
     });
 }
