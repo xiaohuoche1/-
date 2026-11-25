@@ -11,15 +11,15 @@
 
 // 天气区（整体随开关显隐）
 @property (nonatomic, strong) UIStackView *weatherStack;
-@property (nonatomic, strong) UIView *locRow;
+@property (nonatomic, strong) UIStackView *locStack;
 @property (nonatomic, strong) UIImageView *locIcon;
 @property (nonatomic, strong) UILabel *locationLabel;
-@property (nonatomic, strong) UIView *tempRow;
+@property (nonatomic, strong) UIStackView *tempStack;
 @property (nonatomic, strong) UIImageView *weatherIcon;
 @property (nonatomic, strong) UILabel *currentTempLabel;
 @property (nonatomic, strong) UILabel *conditionLabel;
 @property (nonatomic, strong) UILabel *highLowLabel;
-@property (nonatomic, strong) UIView *aqiRow;
+@property (nonatomic, strong) UIStackView *aqiStack;
 @property (nonatomic, strong) UIView *aqiDot;
 @property (nonatomic, strong) UILabel *aqiLabel;
 
@@ -99,21 +99,25 @@
     [self.mainStack addArrangedSubview:self.weatherStack];
 
     // 定位行
-    self.locRow = [UIView new];
-    self.locRow.translatesAutoresizingMaskIntoConstraints = NO;
+    self.locStack = [[UIStackView alloc] init];
+    self.locStack.axis = UILayoutConstraintAxisHorizontal;
+    self.locStack.alignment = UIStackViewAlignmentCenter;
+    self.locStack.spacing = 6;
     self.locIcon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"location.fill"]];
     self.locIcon.translatesAutoresizingMaskIntoConstraints = NO;
     self.locIcon.tintColor = [UIColor colorWithWhite:0.5 alpha:1];
     self.locationLabel = [self makeLabel];
     self.locationLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
     self.locationLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
-    [self.locRow addSubview:self.locIcon];
-    [self.locRow addSubview:self.locationLabel];
-    [self.weatherStack addArrangedSubview:self.locRow];
+    [self.locStack addArrangedSubview:self.locIcon];
+    [self.locStack addArrangedSubview:self.locationLabel];
+    [self.weatherStack addArrangedSubview:self.locStack];
 
     // 温度行
-    self.tempRow = [UIView new];
-    self.tempRow.translatesAutoresizingMaskIntoConstraints = NO;
+    self.tempStack = [[UIStackView alloc] init];
+    self.tempStack.axis = UILayoutConstraintAxisHorizontal;
+    self.tempStack.alignment = UIStackViewAlignmentCenter;
+    self.tempStack.spacing = 10;
     self.weatherIcon = [[UIImageView alloc] init];
     self.weatherIcon.translatesAutoresizingMaskIntoConstraints = NO;
     self.weatherIcon.contentMode = UIViewContentModeScaleAspectFit;
@@ -121,9 +125,9 @@
     self.currentTempLabel = [self makeLabel];
     self.currentTempLabel.font = [UIFont systemFontOfSize:30 weight:UIFontWeightSemibold];
     self.currentTempLabel.textColor = [UIColor colorWithWhite:0.12 alpha:1];
-    [self.tempRow addSubview:self.weatherIcon];
-    [self.tempRow addSubview:self.currentTempLabel];
-    [self.weatherStack addArrangedSubview:self.tempRow];
+    [self.tempStack addArrangedSubview:self.weatherIcon];
+    [self.tempStack addArrangedSubview:self.currentTempLabel];
+    [self.weatherStack addArrangedSubview:self.tempStack];
 
     // 状况（单独一行）
     self.conditionLabel = [self makeLabel];
@@ -138,8 +142,10 @@
     [self.weatherStack addArrangedSubview:self.highLowLabel];
 
     // AQI 行
-    self.aqiRow = [UIView new];
-    self.aqiRow.translatesAutoresizingMaskIntoConstraints = NO;
+    self.aqiStack = [[UIStackView alloc] init];
+    self.aqiStack.axis = UILayoutConstraintAxisHorizontal;
+    self.aqiStack.alignment = UIStackViewAlignmentCenter;
+    self.aqiStack.spacing = 6;
     self.aqiDot = [UIView new];
     self.aqiDot.translatesAutoresizingMaskIntoConstraints = NO;
     self.aqiDot.backgroundColor = [UIColor colorWithRed:0.3 green:0.75 blue:0.4 alpha:1];
@@ -147,9 +153,9 @@
     self.aqiLabel = [self makeLabel];
     self.aqiLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
     self.aqiLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
-    [self.aqiRow addSubview:self.aqiDot];
-    [self.aqiRow addSubview:self.aqiLabel];
-    [self.weatherStack addArrangedSubview:self.aqiRow];
+    [self.aqiStack addArrangedSubview:self.aqiDot];
+    [self.aqiStack addArrangedSubview:self.aqiLabel];
+    [self.weatherStack addArrangedSubview:self.aqiStack];
 
     // 预报
     self.forecastStack = [self columnStack];
@@ -179,32 +185,17 @@
 }
 
 - (void)applyConstraints {
-    // 定位行
-    [self.locIcon.leadingAnchor constraintEqualToAnchor:self.locRow.leadingAnchor].active = YES;
-    [self.locIcon.centerYAnchor constraintEqualToAnchor:self.locRow.centerYAnchor].active = YES;
+    // 定位图标尺寸
     [self.locIcon.widthAnchor constraintEqualToConstant:12].active = YES;
     [self.locIcon.heightAnchor constraintEqualToConstant:12].active = YES;
-    [self.locationLabel.leadingAnchor constraintEqualToAnchor:self.locIcon.trailingAnchor constant:6].active = YES;
-    [self.locationLabel.centerYAnchor constraintEqualToAnchor:self.locRow.centerYAnchor].active = YES;
-    [self.locationLabel.trailingAnchor constraintEqualToAnchor:self.locRow.trailingAnchor].active = YES;
 
-    // 温度行
-    [self.weatherIcon.leadingAnchor constraintEqualToAnchor:self.tempRow.leadingAnchor].active = YES;
-    [self.weatherIcon.centerYAnchor constraintEqualToAnchor:self.tempRow.centerYAnchor].active = YES;
+    // 天气图标尺寸
     [self.weatherIcon.widthAnchor constraintEqualToConstant:34].active = YES;
     [self.weatherIcon.heightAnchor constraintEqualToConstant:34].active = YES;
-    [self.currentTempLabel.leadingAnchor constraintEqualToAnchor:self.weatherIcon.trailingAnchor constant:10].active = YES;
-    [self.currentTempLabel.centerYAnchor constraintEqualToAnchor:self.tempRow.centerYAnchor].active = YES;
-    [self.currentTempLabel.trailingAnchor constraintEqualToAnchor:self.tempRow.trailingAnchor].active = YES;
 
-    // AQI 行
-    [self.aqiDot.leadingAnchor constraintEqualToAnchor:self.aqiRow.leadingAnchor].active = YES;
-    [self.aqiDot.centerYAnchor constraintEqualToAnchor:self.aqiRow.centerYAnchor].active = YES;
+    // AQI 圆点尺寸
     [self.aqiDot.widthAnchor constraintEqualToConstant:8].active = YES;
     [self.aqiDot.heightAnchor constraintEqualToConstant:8].active = YES;
-    [self.aqiLabel.leadingAnchor constraintEqualToAnchor:self.aqiDot.trailingAnchor constant:6].active = YES;
-    [self.aqiLabel.centerYAnchor constraintEqualToAnchor:self.aqiRow.centerYAnchor].active = YES;
-    [self.aqiLabel.trailingAnchor constraintEqualToAnchor:self.aqiRow.trailingAnchor].active = YES;
 }
 
 #pragma mark - 数据刷新
