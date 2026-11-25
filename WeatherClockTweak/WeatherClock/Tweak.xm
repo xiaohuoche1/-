@@ -1,0 +1,106 @@
+#import <UIKit/UIKit.h>
+#import "WeatherClockView.h"
+#import "WeatherManager.h"
+#import "WeatherClockPrefs.h"
+
+/// 面板控制器：管理悬浮卡片窗口、天气加载、偏好刷新
+@interface WeatherClockController : NSObject
++ (instancetype)shared;
+- (void)togglePanel;
+@end
+
+@implementation WeatherClockController {
+    UIWindow *_panelWindow;
+    WeatherClockView *_panel;
+}
+
++ (instancetype)shared {
+    static WeatherClockController *inst;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ inst = [[self alloc] init]; });
+    return inst;
+}
+
+- (instancetype)init {
+    self = [super init];
+    if (self) {
+        [[NSNotificationCenter defaultCenter] addObserver:self
+                                               selector:@selector(preferencesChanged)
+                                                   name:NSUserDefaultsDidChangeNotification
+                                                 object:nil];
+    }
+    return self;
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (void)togglePanel {
+    if (_panelWindow && !_panelWindow.hidden) {
+        [self hidePanel];
+    } else {
+        [self showPanel];
+    }
+}
+
+- (void)showPanel {
+    if (!_panelWindow) {
+        _panelWindow = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
+        _panelWindow.windowLevel = UIWindowLevelStatusBar + 1;
+        _panelWindow.backgroundColor = [UIColor clearColor];
+        _panelWindow.rootViewController = [UIViewController new];
+
+        _panel = [[WeatherClockView alloc] initWithFrame:CGRectZero];
+        [_panelWindow addSubview:_panel];
+        _panel.translatesAutoresizingMaskIntoConstraints = NO;
+        [NSLayoutConstraint activateConstraints:@[
+            [_panel.centerXAnchor constraintEqualToAnchor:_panelWindow.centerXAnchor],
+            [_panel.topAnchor constraintEqualToAnchor:_panelWindow.safeAreaLayoutGuide.topAnchor constant:60],
+            [_panel.widthAnchor constraintEqualToConstant:320],
+        ]];
+    }
+    [self reloadWeather];
+    [_panel refreshPreferences];
+    [_panel startTicker];
+    _panelWindow.hidden = NO;
+}
+
+- (void)hidePanel {
+    _panelWindow.hidden = YES;
+    [_panel stopTicker];
+}
+
+- (void)reloadWeather {
+    if (![WCPPrefs boolForKey:kWCShowWeather default:YES]) return;
+    __weak typeof(self) weakSelf = self;
+    [[WeatherManager shared] requestLocationAndWeather:^(WCCurrentCondition *cond, NSError *err) {
+        [weakSelf->_panel setCurrentCondition:cond];
+    }];
+}
+
+- (void)preferencesChanged {
+    if (_panel) [_panel refreshPreferences];
+}
+
+@end
+
+#pragma mark - 状态栏时间点击
+
+// 说明：状态栏时间视图的类名随系统版本变化。
+// 常见为 SBStatusBarTimeItemView（iOS 13+）；若你的版本类名不同，
+// 可在 SpringBoard 头文件/运行时里确认后替换下面的 hook 类名。
+%hook SBStatusBarTimeItemView
+
+- (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    %orig;
+    [[WeatherClockController shared] togglePanel];
+}
+
+%end
+
+%ctor {
+    @autoreleasepool {
+        %init;
+    }
+}

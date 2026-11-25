@@ -1,0 +1,31 @@
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// 偏好设置 suite 名（与设置 bundle 读取同一套 NSUserDefaults）
+extern NSString *const kWCPreferenceSuite;
+
+/// 开关：实时秒级时钟（YES 显示 HH:mm:ss，NO 显示 HH:mm）
+extern NSString *const kWCShowSeconds;
+/// 开关：定位天气（当前温度 / 高低温 / AQI / 定位）
+extern NSString *const kWCShowWeather;
+/// 开关：天气预报区域
+extern NSString *const kWCShowForecast;
+/// 预报天数：@1 或 @3
+extern NSString *const kWCForecastDays;
+/// 开关：底部实时网速（上行 / 下行）
+extern NSString *const kWCShowSpeed;
+/// 开关：开机时长（本次开机以来运行时间）
+extern NSString *const kWCShowUptime;
+
+@interface WCPPrefs : NSObject
+
++ (NSUserDefaults *)defaults;
++ (BOOL)boolForKey:(NSString *)key default:(BOOL)def;
++ (NSInteger)integerForKey:(NSString *)key default:(NSInteger)def;
++ (void)setBool:(BOOL)value forKey:(NSString *)key;
++ (void)setInteger:(NSInteger)value forKey:(NSString *)key;
+
+@end
+
+NS_ASSUME_NONNULL_END
