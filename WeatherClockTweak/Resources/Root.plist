@@ -56,7 +56,7 @@
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>default</key>
-			<false/>
+			<true/>
 			<key>defaults</key>
 			<string>com.doubao.weatherclock</string>
 			<key>key</key>
@@ -68,7 +68,7 @@
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>default</key>
-			<false/>
+			<true/>
 			<key>defaults</key>
 			<string>com.doubao.weatherclock</string>
 			<key>key</key>
