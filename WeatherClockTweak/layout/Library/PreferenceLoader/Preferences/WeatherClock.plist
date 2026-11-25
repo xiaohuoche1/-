@@ -8,6 +8,10 @@
 		<string>WeatherClock</string>
 		<key>cell</key>
 		<string>PSLinkCell</string>
+		<key>detail</key>
+		<string>PSListController</string>
+		<key>isController</key>
+		<true/>
 		<key>label</key>
 		<string>WeatherClock</string>
 	</dict>
