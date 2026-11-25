@@ -1,6 +1,5 @@
 #import <UIKit/UIKit.h>
 #import "WeatherClockView.h"
-#import "WeatherManager.h"
 #import "WeatherClockPrefs.h"
 
 #pragma mark - 层叠窗口
@@ -133,9 +132,9 @@
         _win.rootViewController = [UIViewController new];
         _win.rootViewController.view.backgroundColor = [UIColor clearColor];
 
-        // 时间区域：只贴合状态栏时间文字大小；纵向向下铺高，右边界保持不动
-        _catcher = [[UIView alloc] initWithFrame:CGRectMake(12, 4, 78, 34)];
-        _catcher.backgroundColor = [UIColor colorWithWhite:0.5 alpha:0.035];
+        // 时间区域：在原尺寸基础上纵向、横向各铺大约三分之一，右边界随之右移；透明度压到 0.001
+        _catcher = [[UIView alloc] initWithFrame:CGRectMake(12, 4, 104, 45)];
+        _catcher.backgroundColor = [UIColor colorWithWhite:0.5 alpha:0.001];
         _catcher.userInteractionEnabled = YES;
         _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
         _tap.numberOfTapsRequired = 1;
@@ -175,14 +174,13 @@
             _panel.translatesAutoresizingMaskIntoConstraints = NO;
             [root addSubview:_panel];
             [NSLayoutConstraint activateConstraints:@[
-                [_panel.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:12],
+                [_panel.centerXAnchor constraintEqualToAnchor:root.centerXAnchor],
                 [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:16],
                 [_panel.widthAnchor constraintEqualToConstant:216],
             ]];
             _win.panelView = _panel;
         }
         _panel.hidden = NO;
-        [self reloadWeather];
         [_panel refreshPreferences];
         [_panel startTicker];
     } @catch (NSException *e) { }
@@ -196,23 +194,10 @@
     } @catch (NSException *e) { }
 }
 
-- (void)reloadWeather {
-    if (![WCPPrefs boolForKey:kWCShowWeather default:YES]) return;
-    __weak typeof(self) weakSelf = self;
-    [[WeatherManager shared] requestLocationAndWeather:^(WCCurrentCondition *cond, NSError *err) {
-        __strong typeof(weakSelf) strongSelf = weakSelf;
-        if (strongSelf && strongSelf->_panel && strongSelf->_win) {
-            strongSelf->_panel.hidden = NO;
-            [strongSelf->_panel setCurrentCondition:cond];
-        }
-    }];
-}
-
 - (void)preferencesChanged {
     if (!_win) return;
     if (_panel) {
         @try {
-            [self reloadWeather];
             [_panel refreshPreferences];
         } @catch (NSException *e) { }
     }
