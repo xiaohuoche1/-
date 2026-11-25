@@ -11,7 +11,7 @@ TWEAK_NAME = WeatherClock
 
 WeatherClock_FILES = WeatherClock/TweakProbe.m
 
-WeatherClock_FRAMEWORKS = UIKit
+WeatherClock_FRAMEWORKS = UIKit Foundation CoreFoundation
 WeatherClock_CFLAGS = -fobjc-arc -fno-exceptions -fno-rtti -Wno-unused-parameter -Wno-deprecated-declarations
 
 # ---- preference bundle 实例：设置面板控制器二进制 ----
