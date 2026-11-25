@@ -17,14 +17,18 @@ extern NSString *const kWCForecastDays;
 extern NSString *const kWCShowSpeed;
 /// 开关：开机时长（本次开机以来运行时间）
 extern NSString *const kWCShowUptime;
+/// 城市名（手动填写，作为定位显示）
+extern NSString *const kWCCityName;
 
 @interface WCPPrefs : NSObject
 
 + (NSUserDefaults *)defaults;
 + (BOOL)boolForKey:(NSString *)key default:(BOOL)def;
 + (NSInteger)integerForKey:(NSString *)key default:(NSInteger)def;
++ (NSString *)stringForKey:(NSString *)key default:(NSString *)def;
 + (void)setBool:(BOOL)value forKey:(NSString *)key;
 + (void)setInteger:(NSInteger)value forKey:(NSString *)key;
++ (void)setString:(NSString *)value forKey:(NSString *)key;
 
 @end
 

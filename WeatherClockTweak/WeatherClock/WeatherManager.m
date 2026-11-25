@@ -1,4 +1,5 @@
 #import "WeatherManager.h"
+#import "WeatherClockPrefs.h"
 
 @implementation WCDayForecast
 @end
@@ -17,9 +18,10 @@
 
 - (void)requestLocationAndWeather:(WCWeatherCompletion)completion {
     // 占位骨架：暂不接定位 / 私有 Weather.framework / WeatherKit。
-    // 返回占位条件，界面显示“定位中 / -- / 0°”。
+    // 城市名读取设置里手动填写的内容；未填写则显示“定位中”。
     WCCurrentCondition *condition = [[WCCurrentCondition alloc] init];
-    condition.locationName = @"定位中";
+    NSString *city = [WCPPrefs stringForKey:kWCCityName default:@""];
+    condition.locationName = city.length ? city : @"定位中";
     condition.conditionText = @"--";
     condition.tempC = 0;
     condition.lowC = 0;

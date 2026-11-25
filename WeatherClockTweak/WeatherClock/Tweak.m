@@ -171,6 +171,7 @@
 }
 
 - (void)preferencesChanged {
+    if (_panel) [self reloadWeather];
     if (_panel) [_panel refreshPreferences];
 }
 

@@ -42,6 +42,22 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSTextFieldCell</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCCityName</string>
+			<key>label</key>
+			<string>城市名</string>
+			<key>placeholder</key>
+			<string>例如 朔州</string>
+			<key>autocorrection</key>
+			<false/>
+			<key>autocapitalization</key>
+			<string>None</string>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>default</key>
 			<true/>

@@ -7,6 +7,7 @@ NSString *const kWCShowForecast     = @"WCShowForecast";
 NSString *const kWCForecastDays     = @"WCForecastDays";
 NSString *const kWCShowSpeed        = @"WCShowSpeed";
 NSString *const kWCShowUptime       = @"WCShowUptime";
+NSString *const kWCCityName         = @"WCCityName";
 
 @implementation WCPPrefs
 
@@ -24,12 +25,21 @@ NSString *const kWCShowUptime       = @"WCShowUptime";
     return n ? n.integerValue : def;
 }
 
++ (NSString *)stringForKey:(NSString *)key default:(NSString *)def {
+    NSString *s = [[self defaults] stringForKey:key];
+    return s.length ? s : def;
+}
+
 + (void)setBool:(BOOL)value forKey:(NSString *)key {
     [[self defaults] setBool:value forKey:key];
 }
 
 + (void)setInteger:(NSInteger)value forKey:(NSString *)key {
     [[self defaults] setInteger:value forKey:key];
+}
+
++ (void)setString:(NSString *)value forKey:(NSString *)key {
+    [[self defaults] setObject:value ?: @"" forKey:key];
 }
 
 @end
