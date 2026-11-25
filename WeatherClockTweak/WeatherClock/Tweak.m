@@ -1,7 +1,7 @@
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 
-#pragma mark - 诊断标签（遍历状态栏视图树用，正式版移除）
+#pragma mark - 诊断标签（定位时间视图，正式版移除）
 
 static void wc_diag(NSString *msg) {
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -16,7 +16,7 @@ static void wc_diag(NSString *msg) {
             if (v.tag == 987654) { label = (UILabel *)v; break; }
         }
         if (!label) {
-            label = [[UILabel alloc] initWithFrame:CGRectMake(0, 60, target.bounds.size.width, 260)];
+            label = [[UILabel alloc] initWithFrame:CGRectMake(0, 60, target.bounds.size.width, 300)];
             label.tag = 987654;
             label.backgroundColor = [UIColor yellowColor];
             label.textColor = [UIColor blackColor];
@@ -29,36 +29,54 @@ static void wc_diag(NSString *msg) {
     });
 }
 
-#pragma mark - 视图树探针：找状态栏时间相关视图
+#pragma mark - 遍历：找文字为 HH:mm 的时间标签
+
+static NSRegularExpression *wc_timeRe(void) {
+    static NSRegularExpression *re;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        re = [NSRegularExpression regularExpressionWithPattern:@"\\d{1,2}:\\d{2}" options:0 error:nil];
+    });
+    return re;
+}
 
 static void wc_walk(UIView *v, NSMutableArray<NSString *> *out) {
     if (!v) return;
-    NSString *cls = NSStringFromClass([v class]);
-    BOOL hit = [cls containsString:@"Status"] || [cls containsString:@"Time"] ||
-               [cls containsString:@"Date"] || [cls containsString:@"Clock"] ||
-               [cls containsString:@"String"] || [cls containsString:@"Item"] ||
-               [cls containsString:@"Label"];
-    if (hit) {
-        NSMutableString *line = [NSMutableString stringWithFormat:@"%@ (%.0f,%.0f %.0fx%.0f)",
-            cls, v.frame.origin.x, v.frame.origin.y, v.frame.size.width, v.frame.size.height];
-        if (v.gestureRecognizers.count) {
-            NSMutableArray *gs = [NSMutableArray array];
-            for (UIGestureRecognizer *g in v.gestureRecognizers) [gs addObject:NSStringFromClass([g class])];
-            [line appendFormat:@" G=[%@]", [gs componentsJoinedByString:@","]];
+
+    NSString *text = nil;
+    if ([v respondsToSelector:@selector(text)]) text = [(id)v text];
+
+    if (text.length) {
+        NSRange r = [wc_timeRe() firstMatchInString:text options:0 range:NSMakeRange(0, text.length)].range;
+        if (r.location != NSNotFound) {
+            UIView *sup = v.superview;
+            [out addObject:[NSString stringWithFormat:
+                @"VIEW %@ | SUPER %@ | %.0f,%.0f %.0fx%.0f | %@",
+                NSStringFromClass([v class]),
+                NSStringFromClass([sup class]),
+                v.frame.origin.x, v.frame.origin.y, v.frame.size.width, v.frame.size.height,
+                text]];
         }
-        [out addObject:line];
     }
+
     for (UIView *s in v.subviews) wc_walk(s, out);
 }
 
 __attribute__((constructor))
 static void wc_tweak_enter(void) {
-    // 不 hook 任何系统方法，仅延迟遍历状态栏视图树，定位真正可点击的时间视图
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
         UIApplication *app = [UIApplication sharedApplication];
         NSMutableArray<NSString *> *out = [NSMutableArray array];
-        for (UIWindow *w in app.windows) wc_walk(w, out);
-        wc_diag(out.count ? [out componentsJoinedByString:@"\n"] : @"无命中视图");
+
+        for (UIWindow *w in app.windows) {
+            [out addObject:[NSString stringWithFormat:
+                @"WIN %@ | %.0f,%.0f %.0fx%.0f | hidden=%d",
+                NSStringFromClass([w class]),
+                w.frame.origin.x, w.frame.origin.y, w.frame.size.width, w.frame.size.height,
+                w.isHidden]];
+            wc_walk(w, out);
+        }
+        wc_diag(out.count ? [out componentsJoinedByString:@"\n"] : @"无命中");
     });
 }
