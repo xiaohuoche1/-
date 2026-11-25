@@ -26,7 +26,6 @@ BUNDLE_NAME = WeatherClockPrefs
 WeatherClockPrefs_FILES = WeatherClock/WeatherClockPrefListController.m
 WeatherClockPrefs_INSTALL_PATH = /Library/PreferenceBundles
 WeatherClockPrefs_FRAMEWORKS = UIKit
-WeatherClockPrefs_PRIVATE_FRAMEWORKS = Preferences
 WeatherClockPrefs_CFLAGS = -IWeatherClock/Headers
 WeatherClockPrefs_CODESIGN_FLAGS = -SWeatherClock/WeatherClock.entitlements
 
