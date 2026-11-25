@@ -487,16 +487,8 @@
     return @"充电功率：-- W";
 }
 
-/// 电池温度：读取 UIDevice 私有 batteryTemperature，失败占位
+/// 电池温度：临时二分定位，先不做私有读取，纯占位
 - (NSString *)batteryText {
-    @try {
-        UIDevice *d = [UIDevice currentDevice];
-        d.batteryMonitoringEnabled = YES;
-        NSNumber *t = [d valueForKey:@"batteryTemperature"];
-        if (t != nil && t.doubleValue > -100 && t.doubleValue < 100) {
-            return [NSString stringWithFormat:@"手机温度：%.1f°", t.doubleValue];
-        }
-    } @catch (NSException *e) { }
     return @"手机温度：--°";
 }
 

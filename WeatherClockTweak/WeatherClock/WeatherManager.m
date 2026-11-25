@@ -37,20 +37,8 @@
     base.aqiLevel = @"--";
     base.forecasts = @[];
 
-    if (!city.length) {
-        [self finish:base error:nil];
-        return;
-    }
-
-    [self geocodeCity:city completion:^(NSNumber *lat, NSNumber *lon, NSString *resolved) {
-        if (!lat || !lon) {
-            [self finish:base error:[NSError errorWithDomain:@"WeatherClock" code:1 userInfo:nil]];
-            return;
-        }
-        base.locationName = resolved.length ? resolved : city;
-        [self fetchWeatherLat:lat.doubleValue lon:lon.doubleValue into:base];
-        [self fetchAQILat:lat.doubleValue lon:lon.doubleValue into:base];
-    }];
+    // 临时二分定位：先不在 SB 进程发起网络请求，直接占位回调，验证是否仍触发安全模式
+    [self finish:base error:nil];
 }
 
 #pragma mark - 地理编码
