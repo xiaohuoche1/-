@@ -190,8 +190,8 @@
     BOOL showSeconds = [WCPPrefs boolForKey:kWCShowSeconds default:YES];
     BOOL showSpeed = [WCPPrefs boolForKey:kWCShowSpeed default:YES];
     BOOL showUptime = [WCPPrefs boolForKey:kWCShowUptime default:YES];
-    BOOL showPower = [WCPPrefs boolForKey:kWCShowPower default:NO];
-    BOOL showBattery = [WCPPrefs boolForKey:kWCShowBattery default:NO];
+    BOOL showPower = [WCPPrefs boolForKey:kWCShowPower default:YES];
+    BOOL showBattery = [WCPPrefs boolForKey:kWCShowBattery default:YES];
 
     NSString *city = [WCPPrefs stringForKey:kWCCityName default:@""];
     self.cityLabel.text = city;

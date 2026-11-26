@@ -83,16 +83,29 @@
     }
 }
 
+/// 按候选键名顺序取第一个非空数值
+- (NSNumber *)valueForKey:(NSDictionary *)src keys:(NSArray<NSString *> *)keys {
+    for (NSString *k in keys) {
+        NSNumber *n = src[k];
+        if (n) return n;
+    }
+    return nil;
+}
+
 - (double)temperatureCelsius {
     @try {
         NSDictionary *src = [self currentBatterySource];
-        NSNumber *temp = src[@"Temperature"];
+        NSNumber *temp = src[@"Temperature"] ?: src[@"TemperatureInCelsius"];
         if (!temp) return NAN;
         double raw = temp.doubleValue;
-        // 不同电源路径单位可能是 0.1°C 或 0.01°C：先按 0.1°C，若结果仍超出合理范围再按 0.01°C
-        double t = raw / 10.0;
-        if (t > 100.0) t = raw / 100.0;
-        if (t > 100.0 || t < -20.0) return NAN;
+        // 单位可能是 0.1°C、0.01°C，或已经是摄氏度；在合理区间 [-20, 60] 内取第一个成立的换算
+        double t1 = raw / 10.0;
+        double t2 = raw / 100.0;
+        double t = isnan(t1) ? NAN : t1;
+        if (t1 >= -20.0 && t1 <= 60.0) t = t1;
+        else if (t2 >= -20.0 && t2 <= 60.0) t = t2;
+        else if (raw >= -20.0 && raw <= 60.0) t = raw;
+        if (t > 60.0 || t < -20.0) return NAN;
         return t;
     } @catch (NSException *e) { }
     return NAN;
@@ -113,7 +126,7 @@
         if (!src) return NO;
         NSNumber *charging = src[@"IsCharging"] ?: src[@"ExternalChargeCapable"];
         if (charging) return charging.boolValue;
-        NSNumber *amperage = src[@"Amperage"] ?: src[@"Current"];
+        NSNumber *amperage = [self valueForKey:src keys:@[@"Amperage", @"Current", @"AmperageNow", @"CurrentAmperage"]];
         if (amperage) return fabs(amperage.doubleValue) / 1000.0 > 0.05;
         return NO;
     } @catch (NSException *e) { }
@@ -137,9 +150,9 @@
             }
         }
 
-        // 否则用电池端电压 × 电流估算
-        NSNumber *voltage = src[@"Voltage"];                    // mV
-        NSNumber *amperage = src[@"Amperage"] ?: src[@"Current"]; // mA，符号依系统而定，取绝对值
+        // 否则用电池端电压 × 电流估算（补全不同系统版本的候选键名）
+        NSNumber *voltage = [self valueForKey:src keys:@[@"Voltage", @"VoltageNow", @"BatteryVoltage"]];
+        NSNumber *amperage = [self valueForKey:src keys:@[@"Amperage", @"Current", @"AmperageNow", @"CurrentAmperage"]];
         if (voltage && amperage) {
             double v = voltage.doubleValue / 1000.0;
             double a = fabs(amperage.doubleValue) / 1000.0;

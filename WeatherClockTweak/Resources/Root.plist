@@ -32,7 +32,7 @@
 			<key>label</key>
 			<string>城市名称</string>
 			<key>placeholder</key>
-			<string>例如 朔州</string>
+			<string></string>
 			<key>default</key>
 			<string></string>
 		</dict>
