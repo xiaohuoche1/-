@@ -55,8 +55,8 @@
 }
 
 - (void)layoutArrow {
-    // 三角在卡片顶部正中间
-    CGFloat cx = self.bounds.size.width / 2.0;
+    // 三角在卡片顶部、偏左对准状态栏时间
+    CGFloat cx = self.bounds.size.width / 2.0 - 26;
     CGFloat aw = 16;
     CGFloat ah = 10;
     UIBezierPath *p = [UIBezierPath bezierPath];
@@ -70,6 +70,10 @@
 - (UILabel *)makeLabel {
     UILabel *l = [[UILabel alloc] init];
     l.translatesAutoresizingMaskIntoConstraints = NO;
+    // 单行标签随宽度自动缩小字号，避免不同机型/系统大字体下显示不全
+    l.adjustsFontSizeToFitWidth = YES;
+    l.minimumScaleFactor = 0.7;
+    l.lineBreakMode = NSLineBreakByTruncatingTail;
     return l;
 }
 
@@ -100,6 +104,7 @@
     self.cityLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
     self.cityLabel.textColor = [UIColor colorWithWhite:0.5 alpha:1];
     self.cityLabel.textAlignment = NSTextAlignmentCenter;
+    self.cityLabel.adjustsFontSizeToFitWidth = NO;
     [self.mainStack addArrangedSubview:self.cityLabel];
 
     // 日期
@@ -108,13 +113,15 @@
     self.dateLabel.textColor = [UIColor colorWithWhite:0.45 alpha:1];
     self.dateLabel.textAlignment = NSTextAlignmentCenter;
     self.dateLabel.numberOfLines = 0;
+    self.dateLabel.adjustsFontSizeToFitWidth = NO;
     [self.mainStack addArrangedSubview:self.dateLabel];
 
     // 时钟
     self.clockLabel = [self makeLabel];
-    self.clockLabel.font = [UIFont systemFontOfSize:30 weight:UIFontWeightHeavy];
+    self.clockLabel.font = [UIFont systemFontOfSize:28 weight:UIFontWeightHeavy];
     self.clockLabel.textColor = [UIColor colorWithWhite:0.1 alpha:1];
     self.clockLabel.textAlignment = NSTextAlignmentCenter;
+    self.clockLabel.minimumScaleFactor = 0.62;
     [self.mainStack addArrangedSubview:self.clockLabel];
 
     // 网速（单独一行）
@@ -206,7 +213,11 @@
 #pragma mark - 时钟
 
 - (void)refreshClockWithSeconds:(BOOL)showSeconds {
+    // 时钟/更新时间用 en_US_POSIX  locale，强制 24 小时制、阿拉伯数字，不受系统 12/24 小时制与本地化影响
+    NSLocale *posix = [[NSLocale alloc] initWithLocaleIdentifier:@"en_US_POSIX"];
+
     NSDateFormatter *f = [[NSDateFormatter alloc] init];
+    f.locale = posix;
     f.dateFormat = showSeconds ? @"HH:mm:ss" : @"HH:mm";
     self.clockLabel.text = [f stringFromDate:[NSDate date]];
 
@@ -216,6 +227,7 @@
     self.dateLabel.text = [df stringFromDate:[NSDate date]];
 
     NSDateFormatter *uf = [[NSDateFormatter alloc] init];
+    uf.locale = posix;
     uf.dateFormat = @"HH:mm";
     self.updateLabel.text = [NSString stringWithFormat:@"%@ 更新", [uf stringFromDate:[NSDate date]]];
 }
