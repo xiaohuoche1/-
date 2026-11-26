@@ -30,7 +30,7 @@
 			<key>key</key>
 			<string>WCCityName</string>
 			<key>label</key>
-			<string>城市名称</string>
+			<string>个性名称</string>
 			<key>placeholder</key>
 			<string></string>
 			<key>default</key>
