@@ -128,6 +128,8 @@ static void wc_install_crash_guard(void) {
 - (instancetype)init {
     self = [super init];
     if (self) {
+        // 开启设备朝向上报，UIDevice.orientation 才会随横竖握更新
+        [[UIDevice currentDevice] beginGeneratingDeviceOrientationNotifications];
         NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
         [nc addObserver:self
                selector:@selector(preferencesChanged)
@@ -233,6 +235,7 @@ static void wc_install_crash_guard(void) {
         [_win addSubview:_catcher];
 
         _win.tapRegion = _catcher;
+        [self wc_refreshCatchable];
         _win.hidden = NO;
     } @catch (NSException *e) {
         _win = nil;
@@ -243,24 +246,45 @@ static void wc_install_crash_guard(void) {
 #pragma mark 方向判断
 
 /// 当前是否处于横屏（横屏下状态栏布局不同，卡片定位会错乱，屏蔽呼出）
+/// 注：插件注入 SpringBoard，connectedScenes 是 SB 自身场景，读不到前台 App 的界面方向，
+/// 因此以设备物理朝向为主信号，再叠加窗口/场景/屏幕宽高比交叉印证。
 - (BOOL)wc_isLandscape {
     @try {
+        // 1) 设备物理朝向（横握手机即命中）
+        UIDeviceOrientation od = [UIDevice currentDevice].orientation;
+        if (od == UIDeviceOrientationLandscapeLeft || od == UIDeviceOrientationLandscapeRight) return YES;
+
+        // 2) 窗口 / 场景 / 屏幕宽高比：横屏宽 > 高
+        if (_win) {
+            CGRect b = _win.bounds;
+            if (b.size.width > b.size.height) return YES;
+        }
         for (UIScene *s in [UIApplication sharedApplication].connectedScenes) {
             if (![s isKindOfClass:[UIWindowScene class]]) continue;
             UIWindowScene *ws = (UIWindowScene *)s;
-            if (ws.activationState == UISceneActivationStateForegroundActive) {
-                return UIInterfaceOrientationIsLandscape(ws.interfaceOrientation);
-            }
+            CGRect b = ws.coordinateSpace.bounds;
+            if (b.size.width > b.size.height) return YES;
+            if (UIInterfaceOrientationIsLandscape(ws.interfaceOrientation)) return YES;
         }
-        return UIInterfaceOrientationIsLandscape([UIApplication sharedApplication].statusBarOrientation);
+        CGRect sb = [UIScreen mainScreen].bounds;
+        if (sb.size.width > sb.size.height) return YES;
+
+        // 3) 兜底：状态栏方向
+        if (UIInterfaceOrientationIsLandscape([UIApplication sharedApplication].statusBarOrientation)) return YES;
+        return NO;
     } @catch (NSException *e) { return NO; }
 }
 
-/// 方向发生变化：转横屏时收起已展开的卡片
+/// 按横屏状态启用/禁用时间区触摸：横屏时直接让命中测试放行，双保险
+- (void)wc_refreshCatchable {
+    BOOL land = [self wc_isLandscape];
+    if (_catcher) _catcher.userInteractionEnabled = !land;
+    if (land) [self hidePanel];
+}
+
+/// 方向发生变化：转横屏时收起已展开卡片并屏蔽触摸
 - (void)orientationChanged {
-    if ([self wc_isLandscape]) {
-        [self hidePanel];
-    }
+    [self wc_refreshCatchable];
 }
 
 #pragma mark 点击
