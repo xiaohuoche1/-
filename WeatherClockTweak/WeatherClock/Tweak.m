@@ -153,6 +153,10 @@ static void wc_install_crash_guard(void) {
                selector:@selector(ensureOverlay)
                    name:UIApplicationWillEnterForegroundNotification
                  object:nil];
+        [nc addObserver:self
+               selector:@selector(orientationChanged)
+                   name:UIDeviceOrientationDidChangeNotification
+                 object:nil];
     }
     return self;
 }
@@ -236,10 +240,34 @@ static void wc_install_crash_guard(void) {
     }
 }
 
+#pragma mark 方向判断
+
+/// 当前是否处于横屏（横屏下状态栏布局不同，卡片定位会错乱，屏蔽呼出）
+- (BOOL)wc_isLandscape {
+    @try {
+        for (UIScene *s in [UIApplication sharedApplication].connectedScenes) {
+            if (![s isKindOfClass:[UIWindowScene class]]) continue;
+            UIWindowScene *ws = (UIWindowScene *)s;
+            if (ws.activationState == UISceneActivationStateForegroundActive) {
+                return UIInterfaceOrientationIsLandscape(ws.interfaceOrientation);
+            }
+        }
+        return UIInterfaceOrientationIsLandscape([UIApplication sharedApplication].statusBarOrientation);
+    } @catch (NSException *e) { return NO; }
+}
+
+/// 方向发生变化：转横屏时收起已展开的卡片
+- (void)orientationChanged {
+    if ([self wc_isLandscape]) {
+        [self hidePanel];
+    }
+}
+
 #pragma mark 点击
 
 - (void)handleTap:(UITapGestureRecognizer *)g {
     if (g.state != UIGestureRecognizerStateEnded) return;
+    if ([self wc_isLandscape]) return;   // 横屏屏蔽呼出
     [self ensureOverlay];
     [self togglePanel];
 }
@@ -253,6 +281,7 @@ static void wc_install_crash_guard(void) {
 
 - (void)showPanel {
     @try {
+        if ([self wc_isLandscape]) return;  // 横屏不弹出卡片
         UIView *root = _win;
         if (!root) return;
 
