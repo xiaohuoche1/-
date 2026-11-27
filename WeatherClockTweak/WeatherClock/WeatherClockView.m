@@ -286,8 +286,8 @@
         bg = [self wc_colorFromHex:[WCPPrefs stringForKey:kWCCardBgColor default:@""] default:defaultBg];
         txt = [self wc_colorFromHex:[WCPPrefs stringForKey:kWCCardTextColor default:@""] default:defaultTxt];
     }
-    self.backgroundColor = bg;
-    self.arrowLayer.fillColor = bg.CGColor;
+    self.backgroundColor = [bg colorWithAlphaComponent:[self bgAlpha]];
+    self.arrowLayer.fillColor = self.backgroundColor.CGColor;
 
     self.clockLabel.textColor = txt;
     self.weatherNowLabel.textColor = txt;
@@ -321,6 +321,15 @@
     CGFloat g = ((rgb >> 8) & 0xff) / 255.0;
     CGFloat b = (rgb & 0xff) / 255.0;
     return [UIColor colorWithRed:r green:g blue:b alpha:1];
+}
+
+/// 背景透明度：滑块 0-100（百分比），回主线程数值区间并换算为 0~1
+- (CGFloat)bgAlpha {
+    NSNumber *n = [[WCPPrefs defaults] objectForKey:kWCCardBgAlpha];
+    double v = n ? n.doubleValue : 100.0;
+    if (v < 0) v = 0;
+    if (v > 100) v = 100;
+    return v / 100.0;
 }
 
 - (void)applyConstraints {

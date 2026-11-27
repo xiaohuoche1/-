@@ -19,6 +19,7 @@ NSString *const kWCCityName         = @"WCCityName";
 NSString *const kWCWeatherCity      = @"WCWeatherCity";
 NSString *const kWCCustomColor      = @"WCCustomColor";
 NSString *const kWCCardBgColor      = @"WCCardBgColor";
+NSString *const kWCCardBgAlpha      = @"WCCardBgAlpha";
 NSString *const kWCCardTextColor    = @"WCCardTextColor";
 
 @implementation WCPPrefs

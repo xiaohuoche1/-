@@ -41,6 +41,8 @@ extern NSString *const kWCWeatherCity;
 extern NSString *const kWCCustomColor;
 /// 卡片背景色（hex 字符串，如 #F6F6F7）
 extern NSString *const kWCCardBgColor;
+/// 卡片背景透明度（0-100，百分比）
+extern NSString *const kWCCardBgAlpha;
 /// 字体颜色（hex 字符串，如 #1A1A1A）
 extern NSString *const kWCCardTextColor;
 
