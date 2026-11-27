@@ -288,7 +288,8 @@ static const NSTimeInterval WCCacheTTL = 600;
 
     if ([cond containsString:@"雨"]) [parts addObject:@"出门带伞"];
     if ([cond containsString:@"雪"]) [parts addObject:@"路滑慢行注意防滑"];
-    if ([cond containsString:@"晴"]) [parts addObject:@"注意防晒"];
+    // 防晒仅在天气较暖和时提示；晴冷天/冬天穿厚外套时不再提示防晒
+    if ([cond containsString:@"晴"] && low >= 12) [parts addObject:@"注意防晒"];
     return [parts componentsJoinedByString:@"，"];
 }
 
