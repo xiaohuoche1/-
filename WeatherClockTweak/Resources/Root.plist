@@ -36,6 +36,18 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCShowDivider</string>
+			<key>label</key>
+			<string>行分隔横线</string>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSEditTextCell</string>
 			<key>defaults</key>
 			<string>com.doubao.weatherclock</string>

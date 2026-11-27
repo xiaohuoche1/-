@@ -3,6 +3,7 @@
 NSString *const kWCPreferenceSuite = @"com.doubao.weatherclock";
 NSString *const kWCShowSeconds      = @"WCShowSeconds";
 NSString *const kWCShowLunar       = @"WCShowLunar";
+NSString *const kWCShowDivider     = @"WCShowDivider";
 NSString *const kWCShowWeather      = @"WCShowWeather";
 NSString *const kWCShowForecast     = @"WCShowForecast";
 NSString *const kWCForecastDays     = @"WCForecastDays";

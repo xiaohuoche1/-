@@ -35,6 +35,8 @@
 @property (nonatomic, strong) NSTimer *ticker;
 @property (nonatomic, strong, nullable) WCCurrentCondition *condition;
 @property (nonatomic, strong) CAShapeLayer *arrowLayer;
+@property (nonatomic, strong) NSMutableArray<UIView *> *dividers;
+@property (nonatomic, strong) NSMutableArray<UIView *> *dividerOwners;
 @end
 
 @implementation WeatherClockView
@@ -209,6 +211,7 @@
     self.updateLabel.textAlignment = NSTextAlignmentRight;
     [self.bottomStack addArrangedSubview:self.updateLabel];
 
+    [self setupDividers];
     [self applyConstraints];
 }
 
@@ -308,6 +311,7 @@
     for (UILabel *l in self.forecastWeekLabels) l.textColor = weak;
     for (UILabel *l in self.forecastCondLabels) l.textColor = txt;
     for (UILabel *l in self.forecastTempLabels) l.textColor = sub;
+    for (UIView *d in self.dividers) d.backgroundColor = weak;
 }
 
 /// 解析 #RGB / #RRGGBB hex 颜色，失败回退默认色
@@ -336,6 +340,28 @@
     // 底部行撑满卡片宽度：开机靠左、更新靠右
     [self.bottomStack.leadingAnchor constraintEqualToAnchor:self.layoutMarginsGuide.leadingAnchor].active = YES;
     [self.bottomStack.trailingAnchor constraintEqualToAnchor:self.layoutMarginsGuide.trailingAnchor].active = YES;
+}
+
+/// 为主 stack 每个可见行的底部生成一条分隔横线（开关控制显隐）
+- (void)setupDividers {
+    self.dividers = [NSMutableArray array];
+    self.dividerOwners = [NSMutableArray array];
+    NSArray<UIView *> *subs = self.mainStack.arrangedSubviews;
+    for (NSInteger i = 0; i < (NSInteger)subs.count - 1; i++) {
+        UIView *v = subs[i];
+        UIView *d = [UIView new];
+        d.translatesAutoresizingMaskIntoConstraints = NO;
+        d.backgroundColor = [UIColor colorWithWhite:0.85 alpha:1];
+        [self addSubview:d];
+        [NSLayoutConstraint activateConstraints:@[
+            [d.leadingAnchor constraintEqualToAnchor:self.layoutMarginsGuide.leadingAnchor],
+            [d.trailingAnchor constraintEqualToAnchor:self.layoutMarginsGuide.trailingAnchor],
+            [d.bottomAnchor constraintEqualToAnchor:v.bottomAnchor],
+            [d.heightAnchor constraintEqualToConstant:0.5],
+        ]];
+        [self.dividers addObject:d];
+        [self.dividerOwners addObject:v];
+    }
 }
 
 #pragma mark - 数据刷新
@@ -436,6 +462,14 @@
     self.uptimeLabel.text = [self uptimeText];
     self.powerLabel.text = [self powerText];
     self.batteryLabel.text = [self batteryText];
+
+    // 分隔线：总开关开启，且所属行未隐藏时才显示
+    BOOL showDivider = [WCPPrefs boolForKey:kWCShowDivider default:NO];
+    for (NSInteger i = 0; i < (NSInteger)self.dividers.count; i++) {
+        UIView *owner = self.dividerOwners[i];
+        self.dividers[i].hidden = !showDivider || owner.hidden;
+    }
+
     [self setNeedsLayout];
 }
 
