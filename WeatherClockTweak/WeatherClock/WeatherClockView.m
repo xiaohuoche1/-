@@ -203,8 +203,9 @@
     self.forecastStack.axis = UILayoutConstraintAxisHorizontal;
     self.forecastStack.distribution = UIStackViewDistributionFillEqually;
     self.forecastStack.alignment = UIStackViewAlignmentCenter;
-    self.forecastStack.spacing = 10;
+    self.forecastStack.spacing = 6;
     self.forecastStack.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.forecastStack addArrangedSubview:[self makeDayColumn]];
     [self.forecastStack addArrangedSubview:[self makeDayColumn]];
     [self.forecastStack addArrangedSubview:[self makeDayColumn]];
     [self.weatherContainer addArrangedSubview:self.forecastStack];
@@ -248,6 +249,50 @@
     return col;
 }
 
+- (void)applyThemeColors {
+    BOOL custom = [WCPPrefs boolForKey:kWCCustomColor default:NO];
+    UIColor *defaultBg = [UIColor colorWithWhite:0.965 alpha:1];
+    UIColor *defaultTxt = [UIColor colorWithWhite:0.1 alpha:1];
+    UIColor *bg = defaultBg;
+    UIColor *txt = defaultTxt;
+    if (custom) {
+        bg = [self wc_colorFromHex:[WCPPrefs stringForKey:kWCCardBgColor default:@""] default:defaultBg];
+        txt = [self wc_colorFromHex:[WCPPrefs stringForKey:kWCCardTextColor default:@""] default:defaultTxt];
+    }
+    self.backgroundColor = bg;
+    self.arrowLayer.fillColor = bg.CGColor;
+
+    self.clockLabel.textColor = txt;
+    self.weatherNowLabel.textColor = txt;
+
+    UIColor *sub = [txt colorWithAlphaComponent:0.7];
+    UIColor *weak = [txt colorWithAlphaComponent:0.55];
+    self.dateLabel.textColor = sub;
+    self.cityLabel.textColor = weak;
+    self.speedLabel.textColor = sub;
+    self.powerLabel.textColor = sub;
+    self.batteryLabel.textColor = sub;
+    self.uptimeLabel.textColor = sub;
+    self.updateLabel.textColor = weak;
+    self.dressLabel.textColor = weak;
+    for (UILabel *l in self.forecastWeekLabels) l.textColor = weak;
+    for (UILabel *l in self.forecastCondLabels) l.textColor = txt;
+    for (UILabel *l in self.forecastTempLabels) l.textColor = sub;
+}
+
+/// 解析 #RGB / #RRGGBB hex 颜色，失败回退默认色
+- (UIColor *)wc_colorFromHex:(NSString *)hex default:(UIColor *)def {
+    if (!hex.length) return def;
+    NSScanner *sc = [NSScanner scannerWithString:hex];
+    [sc scanCharactersFromSet:[NSCharacterSet characterSetWithCharactersInString:@"#"] intoString:nil];
+    unsigned int rgb = 0;
+    if (![sc scanHexInt:&rgb]) return def;
+    CGFloat r = ((rgb >> 16) & 0xff) / 255.0;
+    CGFloat g = ((rgb >> 8) & 0xff) / 255.0;
+    CGFloat b = (rgb & 0xff) / 255.0;
+    return [UIColor colorWithRed:r green:g blue:b alpha:1];
+}
+
 - (void)applyConstraints {
     // 底部行撑满卡片宽度：开机靠左、更新靠右
     [self.bottomStack.leadingAnchor constraintEqualToAnchor:self.layoutMarginsGuide.leadingAnchor].active = YES;
@@ -272,16 +317,15 @@
 
     BOOL valid = c.conditionText.length && ![c.conditionText isEqualToString:@"--"];
     if (valid) {
-        NSString *air = c.aqiLevel.length ? c.aqiLevel : @"";
-        NSString *airPart = air.length ? [NSString stringWithFormat:@" · %@", air] : @"";
-        self.weatherNowLabel.text = [NSString stringWithFormat:@"%@  %ld°  %@%@",
-                                     c.locationName, (long)c.tempC, c.conditionText, airPart];
+        self.weatherNowLabel.text = [NSString stringWithFormat:@"%@  %ld°  体感%ld°  %@",
+                                     c.locationName, (long)c.tempC, (long)c.feelsLikeC, c.conditionText];
     } else {
         self.weatherNowLabel.text = @"天气暂不可用";
     }
 
     NSArray<WCDayForecast *> *days = c.forecasts;
     self.forecastStack.hidden = (days.count == 0);
+    NSArray *dayPrefix = @[@"今天", @"明天", @"后天"];
     for (NSInteger i = 0; i < self.forecastWeekLabels.count; i++) {
         UILabel *week = self.forecastWeekLabels[i];
         UILabel *cond = self.forecastCondLabels[i];
@@ -289,7 +333,7 @@
         if (i < days.count) {
             WCDayForecast *d = days[i];
             week.hidden = NO; cond.hidden = NO; temp.hidden = NO;
-            week.text = d.weekday;
+            week.text = i < dayPrefix.count ? dayPrefix[i] : d.weekday;
             cond.text = d.conditionText;
             temp.text = [NSString stringWithFormat:@"%ld~%ld°", (long)d.lowC, (long)d.highC];
         } else {
@@ -302,6 +346,7 @@
 }
 
 - (void)refreshPreferences {
+    [self applyThemeColors];
     BOOL showSeconds = [WCPPrefs boolForKey:kWCShowSeconds default:YES];
     BOOL showSpeed = [WCPPrefs boolForKey:kWCShowSpeed default:YES];
     BOOL showUptime = [WCPPrefs boolForKey:kWCShowUptime default:YES];

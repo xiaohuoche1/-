@@ -72,6 +72,52 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
+			<string>配色</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCCustomColor</string>
+			<key>label</key>
+			<string>自定义配色</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCCardBgColor</string>
+			<key>label</key>
+			<string>卡片背景色</string>
+			<key>placeholder</key>
+			<string>#F6F6F7</string>
+			<key>default</key>
+			<string></string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCCardTextColor</string>
+			<key>label</key>
+			<string>字体颜色</string>
+			<key>placeholder</key>
+			<string>#1A1A1A</string>
+			<key>default</key>
+			<string></string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
 			<string>系统信息</string>
 		</dict>
 		<dict>

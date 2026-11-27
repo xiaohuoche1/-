@@ -11,6 +11,9 @@ NSString *const kWCShowPower        = @"WCShowPower";
 NSString *const kWCShowBattery      = @"WCShowBattery";
 NSString *const kWCCityName         = @"WCCityName";
 NSString *const kWCWeatherCity      = @"WCWeatherCity";
+NSString *const kWCCustomColor      = @"WCCustomColor";
+NSString *const kWCCardBgColor      = @"WCCardBgColor";
+NSString *const kWCCardTextColor    = @"WCCardTextColor";
 
 @implementation WCPPrefs
 

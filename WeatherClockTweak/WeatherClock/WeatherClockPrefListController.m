@@ -4,6 +4,8 @@
 static NSString *const kWCSuiteName = @"com.doubao.weatherclock";
 static NSString *const kWCCityKey   = @"WCCityName";
 static NSString *const kWCWeatherCityKey = @"WCWeatherCity";
+static NSString *const kWCCardBgKey = @"WCCardBgColor";
+static NSString *const kWCCardTextKey = @"WCCardTextColor";
 
 @implementation WeatherClockPrefListController
 
@@ -38,6 +40,32 @@ static NSString *const kWCWeatherCityKey = @"WCWeatherCity";
 - (void)setWCWeatherCity:(NSString *)value {
     NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
     [d setObject:value ?: @"" forKey:kWCWeatherCityKey];
+}
+
+/// 卡片背景色：读取
+- (NSString *)WCCardBgColor {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSString *s = [d stringForKey:kWCCardBgKey];
+    return s.length ? s : @"";
+}
+
+/// 卡片背景色：写入
+- (void)setWCCardBgColor:(NSString *)value {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setObject:value ?: @"" forKey:kWCCardBgKey];
+}
+
+/// 字体颜色：读取
+- (NSString *)WCCardTextColor {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSString *s = [d stringForKey:kWCCardTextKey];
+    return s.length ? s : @"";
+}
+
+/// 字体颜色：写入
+- (void)setWCCardTextColor:(NSString *)value {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setObject:value ?: @"" forKey:kWCCardTextKey];
 }
 
 - (void)viewDidLoad {

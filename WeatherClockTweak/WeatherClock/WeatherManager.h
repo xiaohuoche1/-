@@ -16,6 +16,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy)   NSString *locationName;
 @property (nonatomic, copy)   NSString *conditionText;
 @property (nonatomic, assign) NSInteger tempC;
+@property (nonatomic, assign) NSInteger feelsLikeC; // 体感温度
 @property (nonatomic, assign) NSInteger lowC;
 @property (nonatomic, assign) NSInteger highC;
 @property (nonatomic, assign) NSInteger aqi;

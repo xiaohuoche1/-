@@ -25,6 +25,12 @@ extern NSString *const kWCShowBattery;
 extern NSString *const kWCCityName;
 /// 天气城市名（用于查询天气，与上方个性名称独立）
 extern NSString *const kWCWeatherCity;
+/// 自定义配色开关
+extern NSString *const kWCCustomColor;
+/// 卡片背景色（hex 字符串，如 #F6F6F7）
+extern NSString *const kWCCardBgColor;
+/// 字体颜色（hex 字符串，如 #1A1A1A）
+extern NSString *const kWCCardTextColor;
 
 @interface WCPPrefs : NSObject
 
