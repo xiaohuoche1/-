@@ -57,6 +57,11 @@ extern NSString *const kWCBorderEffect;
 extern NSString *const kWCBorderColor;
 /// 开关：仅真实时间视图触发呼出，禁用矩形热区兜底（测试用）
 extern NSString *const kWCOnlyTimeView;
+/// 触发热区矩形：左上 x / 上 y / 宽 / 高（状态栏时间块，单位 pt）
+extern NSString *const kWCZoneX;
+extern NSString *const kWCZoneY;
+extern NSString *const kWCZoneW;
+extern NSString *const kWCZoneH;
 
 @interface WCPPrefs : NSObject
 

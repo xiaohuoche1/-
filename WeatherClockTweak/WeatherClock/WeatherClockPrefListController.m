@@ -9,6 +9,10 @@ static NSString *const kWCCardTextKey = @"WCCardTextColor";
 static NSString *const kWCBorderColorKey = @"WCBorderColor";
 static NSString *const kWCCustomHolidayNameKey = @"WCCustomHolidayName";
 static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
+static NSString *const kWCZoneXKey = @"WCZoneX";
+static NSString *const kWCZoneYKey = @"WCZoneY";
+static NSString *const kWCZoneWKey = @"WCZoneW";
+static NSString *const kWCZoneHKey = @"WCZoneH";
 
 @implementation WeatherClockPrefListController
 
@@ -108,6 +112,50 @@ static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
 - (void)setWCCustomHolidayDate:(NSString *)value {
     NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
     [d setObject:value ?: @"" forKey:kWCCustomHolidayDateKey];
+}
+
+/// 触发热区左距 x：读取 / 写入
+- (NSString *)WCZoneX {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSString *s = [d stringForKey:kWCZoneXKey];
+    return s.length ? s : @"12";
+}
+- (void)setWCZoneX:(NSString *)value {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setObject:value ?: @"12" forKey:kWCZoneXKey];
+}
+
+/// 触发热区上距 y：读取 / 写入
+- (NSString *)WCZoneY {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSString *s = [d stringForKey:kWCZoneYKey];
+    return s.length ? s : @"4";
+}
+- (void)setWCZoneY:(NSString *)value {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setObject:value ?: @"4" forKey:kWCZoneYKey];
+}
+
+/// 触发热区宽度：读取 / 写入
+- (NSString *)WCZoneW {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSString *s = [d stringForKey:kWCZoneWKey];
+    return s.length ? s : @"104";
+}
+- (void)setWCZoneW:(NSString *)value {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setObject:value ?: @"104" forKey:kWCZoneWKey];
+}
+
+/// 触发热区高度：读取 / 写入
+- (NSString *)WCZoneH {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSString *s = [d stringForKey:kWCZoneHKey];
+    return s.length ? s : @"45";
+}
+- (void)setWCZoneH:(NSString *)value {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setObject:value ?: @"45" forKey:kWCZoneHKey];
 }
 
 - (void)viewDidLoad {

@@ -261,9 +261,9 @@ static void wc_debug_write(NSString *msg) {
         _win.windowLevel = UIWindowLevelStatusBar + 2;
         _win.backgroundColor = [UIColor clearColor];
 
-        // 时间区域：在原尺寸基础上纵向、横向各铺大约三分之一，右边界随之右移；透明度压到 0.001
-        // 几何常量：左缘 12、宽 104，时间中心 x = 12 + 104/2 = 64，供卡片与三角对齐
-        _catcher = [[UIView alloc] initWithFrame:CGRectMake(12, 4, 104, 45)];
+        // 触发热区矩形：位置与尺寸均可在设置里调整（状态栏时间块）
+        CGRect zone = [self wc_zoneRect];
+        _catcher = [[UIView alloc] initWithFrame:zone];
         _catcher.backgroundColor = [UIColor colorWithWhite:0.5 alpha:0.001];
         _catcher.userInteractionEnabled = YES;
         [_win addSubview:_catcher];
@@ -320,6 +320,19 @@ static void wc_debug_write(NSString *msg) {
     if (text.length == 0) return NO;
     NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"^\\s*\\d{1,2}:\\d{2}" options:0 error:nil];
     return [re firstMatchInString:text options:0 range:NSMakeRange(0, text.length)] != nil;
+}
+
+/// 读取可自定义的触发热区矩形（x/y/宽/高），并夹到合理范围
+- (CGRect)wc_zoneRect {
+    NSInteger x = [WCPPrefs integerForKey:kWCZoneX default:12];
+    NSInteger y = [WCPPrefs integerForKey:kWCZoneY default:4];
+    NSInteger w = [WCPPrefs integerForKey:kWCZoneW default:104];
+    NSInteger h = [WCPPrefs integerForKey:kWCZoneH default:45];
+    x = MAX(0, MIN(x, 400));
+    y = MAX(0, MIN(y, 90));
+    w = MAX(20, MIN(w, 400));
+    h = MAX(10, MIN(h, 120));
+    return CGRectMake(x, y, w, h);
 }
 
 /// 候选是否位于顶部状态栏条带内（排除桌面挂件 y=72 与锁屏大时钟 高129）
@@ -649,6 +662,7 @@ static void wc_debug_write(NSString *msg) {
                 return;
             }
             [self ensureOverlay];
+            if (self->_catcher) self->_catcher.frame = [self wc_zoneRect];
             BOOL onlyTime = [WCPPrefs boolForKey:kWCOnlyTimeView default:NO];
             if (self->_win) self->_win.fallbackEnabled = !onlyTime;
             [self wc_rebuildGesture];   // 呼出方式变更后重建手势
