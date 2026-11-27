@@ -10,6 +10,7 @@
 
 @property (nonatomic, strong) UILabel *cityLabel;
 @property (nonatomic, strong) UILabel *dateLabel;
+@property (nonatomic, strong) UILabel *lunarLabel;
 @property (nonatomic, strong) UILabel *clockLabel;
 
 // 天气区块
@@ -125,6 +126,14 @@
     self.dateLabel.numberOfLines = 0;
     self.dateLabel.adjustsFontSizeToFitWidth = NO;
     [self.mainStack addArrangedSubview:self.dateLabel];
+
+    // 农历日期（公历日期下方一行）
+    self.lunarLabel = [self makeLabel];
+    self.lunarLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.lunarLabel.textColor = [UIColor colorWithWhite:0.5 alpha:1];
+    self.lunarLabel.textAlignment = NSTextAlignmentCenter;
+    self.lunarLabel.adjustsFontSizeToFitWidth = NO;
+    [self.mainStack addArrangedSubview:self.lunarLabel];
 
     // 时钟
     self.clockLabel = [self makeLabel];
@@ -278,6 +287,7 @@
     UIColor *weak = [txt colorWithAlphaComponent:0.55];
     self.dateLabel.textColor = sub;
     self.cityLabel.textColor = weak;
+    self.lunarLabel.textColor = weak;
     self.speedLabel.textColor = sub;
     self.holidayLabel.textColor = sub;
     self.powerLabel.textColor = sub;
@@ -368,6 +378,9 @@
     self.cityLabel.text = city;
     self.cityLabel.hidden = (city.length == 0);
 
+    BOOL showLunar = [WCPPrefs boolForKey:kWCShowLunar default:YES];
+    self.lunarLabel.hidden = !showLunar;
+
     [self refreshClockWithSeconds:showSeconds];
 
     // 天气区块：开关开启且填了天气城市才显示
@@ -413,11 +426,28 @@
     df.locale = [[NSLocale alloc] initWithLocaleIdentifier:@"zh_CN"];
     df.dateFormat = @"yyyy年M月d日 EEEE";
     self.dateLabel.text = [df stringFromDate:[NSDate date]];
+    self.lunarLabel.text = [self lunarTextForDate:[NSDate date]];
 
     NSDateFormatter *uf = [[NSDateFormatter alloc] init];
     uf.locale = posix;
     uf.dateFormat = @"HH:mm";
     self.updateLabel.text = [NSString stringWithFormat:@"%@ 更新", [uf stringFromDate:[NSDate date]]];
+}
+
+/// 农历年月日：月日取内置农历历法，干支年按公历年份推算（春节前后几天可能有一天偏差）
+- (NSString *)lunarTextForDate:(NSDate *)date {
+    NSCalendar *lunar = [NSCalendar calendarWithIdentifier:NSCalendarIdentifierChinese];
+    NSDateFormatter *lf = [[NSDateFormatter alloc] init];
+    lf.calendar = lunar;
+    lf.locale = [[NSLocale alloc] initWithLocaleIdentifier:@"zh_CN"];
+    lf.dateFormat = @"M月d日";
+    NSString *lunarMD = [lf stringFromDate:date];
+
+    NSInteger gYear = [[NSCalendar currentCalendar] components:NSCalendarUnitYear fromDate:date].year;
+    NSArray<NSString *> *tg = @[@"甲", @"乙", @"丙", @"丁", @"戊", @"己", @"庚", @"辛", @"壬", @"癸"];
+    NSArray<NSString *> *dz = @[@"子", @"丑", @"寅", @"卯", @"辰", @"巳", @"午", @"未", @"申", @"酉", @"戌", @"亥"];
+    NSString *gz = [NSString stringWithFormat:@"%@%@", tg[(gYear - 4) % 10], dz[(gYear - 4) % 12]];
+    return [NSString stringWithFormat:@"农历 %@年 %@", gz, lunarMD];
 }
 
 - (void)startTicker {

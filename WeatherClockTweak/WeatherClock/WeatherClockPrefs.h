@@ -7,6 +7,8 @@ extern NSString *const kWCPreferenceSuite;
 
 /// 开关：实时秒级时钟（YES 显示 HH:mm:ss，NO 显示 HH:mm）
 extern NSString *const kWCShowSeconds;
+/// 开关：卡片公历日期下方显示农历年月日
+extern NSString *const kWCShowLunar;
 /// 开关：定位天气（当前温度 / 高低温 / AQI / 定位）
 extern NSString *const kWCShowWeather;
 /// 开关：天气预报区域
