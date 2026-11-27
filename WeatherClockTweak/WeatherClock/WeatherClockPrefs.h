@@ -27,6 +27,12 @@ extern NSString *const kWCShowBattery;
 extern NSString *const kWCShowHoliday;
 /// 倒计时显示的节日个数（1 / 2 / 3）
 extern NSString *const kWCHolidayCount;
+/// 开关：自定义节日/纪念日倒计时
+extern NSString *const kWCShowCustomHoliday;
+/// 自定义节日名称（如 生日、纪念日）
+extern NSString *const kWCCustomHolidayName;
+/// 自定义节日日期（YYYY-MM-DD）
+extern NSString *const kWCCustomHolidayDate;
 /// 城市名（手动填写，作为定位显示）
 extern NSString *const kWCCityName;
 /// 天气城市名（用于查询天气，与上方个性名称独立）

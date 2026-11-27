@@ -6,6 +6,8 @@ static NSString *const kWCCityKey   = @"WCCityName";
 static NSString *const kWCWeatherCityKey = @"WCWeatherCity";
 static NSString *const kWCCardBgKey = @"WCCardBgColor";
 static NSString *const kWCCardTextKey = @"WCCardTextColor";
+static NSString *const kWCCustomHolidayNameKey = @"WCCustomHolidayName";
+static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
 
 @implementation WeatherClockPrefListController
 
@@ -66,6 +68,32 @@ static NSString *const kWCCardTextKey = @"WCCardTextColor";
 - (void)setWCCardTextColor:(NSString *)value {
     NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
     [d setObject:value ?: @"" forKey:kWCCardTextKey];
+}
+
+/// 自定义节日名称：读取
+- (NSString *)WCCustomHolidayName {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSString *s = [d stringForKey:kWCCustomHolidayNameKey];
+    return s.length ? s : @"";
+}
+
+/// 自定义节日名称：写入
+- (void)setWCCustomHolidayName:(NSString *)value {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setObject:value ?: @"" forKey:kWCCustomHolidayNameKey];
+}
+
+/// 自定义节日日期：读取
+- (NSString *)WCCustomHolidayDate {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSString *s = [d stringForKey:kWCCustomHolidayDateKey];
+    return s.length ? s : @"";
+}
+
+/// 自定义节日日期：写入
+- (void)setWCCustomHolidayDate:(NSString *)value {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setObject:value ?: @"" forKey:kWCCustomHolidayDateKey];
 }
 
 - (void)viewDidLoad {

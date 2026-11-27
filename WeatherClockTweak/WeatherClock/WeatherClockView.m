@@ -22,6 +22,7 @@
 @property (nonatomic, strong) NSMutableArray<UILabel *> *forecastTempLabels;
 @property (nonatomic, strong) UILabel *dressLabel;
 @property (nonatomic, strong) UILabel *holidayLabel;
+@property (nonatomic, strong) UILabel *customHolidayLabel;
 
 @property (nonatomic, strong) UIStackView *bottomStack;
 @property (nonatomic, strong) UILabel *speedLabel;
@@ -153,6 +154,14 @@
     self.holidayLabel.textAlignment = NSTextAlignmentCenter;
     self.holidayLabel.numberOfLines = 0;
     [self.mainStack addArrangedSubview:self.holidayLabel];
+
+    // 自定义节日/纪念日倒计时（单独一行）
+    self.customHolidayLabel = [self makeLabel];
+    self.customHolidayLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.customHolidayLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
+    self.customHolidayLabel.textAlignment = NSTextAlignmentCenter;
+    self.customHolidayLabel.numberOfLines = 0;
+    [self.mainStack addArrangedSubview:self.customHolidayLabel];
 
     // 网速（单独一行）
     self.speedLabel = [self makeLabel];
@@ -290,6 +299,7 @@
     self.lunarLabel.textColor = weak;
     self.speedLabel.textColor = sub;
     self.holidayLabel.textColor = sub;
+    self.customHolidayLabel.textColor = sub;
     self.powerLabel.textColor = sub;
     self.batteryLabel.textColor = sub;
     self.uptimeLabel.textColor = sub;
@@ -403,6 +413,15 @@
         self.holidayLabel.hidden = (ht.length == 0);
     } else {
         self.holidayLabel.hidden = YES;
+    }
+
+    BOOL showCustom = [WCPPrefs boolForKey:kWCShowCustomHoliday default:NO];
+    if (showCustom) {
+        NSString *ct = [self customHolidayText];
+        self.customHolidayLabel.text = ct;
+        self.customHolidayLabel.hidden = (ct.length == 0);
+    } else {
+        self.customHolidayLabel.hidden = YES;
     }
 
     self.uptimeLabel.text = [self uptimeText];
@@ -545,6 +564,42 @@
         if (parts.count >= maxCount) break;
     }
     return [parts componentsJoinedByString:@" · "];
+}
+
+/// 自定义节日/纪念日倒计时：名称 + 日期；日期已过或格式不正确则返回空串（隐藏该行）
+- (NSString *)customHolidayText {
+    NSString *name = [[WCPPrefs stringForKey:kWCCustomHolidayName default:@""]
+                      stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSString *dateStr = [[WCPPrefs stringForKey:kWCCustomHolidayDate default:@""]
+                         stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (name.length == 0 || dateStr.length == 0) return @"";
+
+    NSDate *target = [self parseHolidayDate:dateStr];
+    if (!target) return @"";
+
+    NSCalendar *cal = [NSCalendar currentCalendar];
+    target = [cal startOfDayForDate:target];
+    NSDate *today = [cal startOfDayForDate:[NSDate date]];
+    NSInteger days = [cal components:NSCalendarUnitDay fromDate:today toDate:target options:0].day;
+    if (days < 0) return @"";
+
+    if (days == 0) return [NSString stringWithFormat:@"%@ · 今天", name];
+    return [NSString stringWithFormat:@"%@ · 还剩 %ld 天", name, (long)days];
+}
+
+/// 解析 YYYY-MM-DD / YYYY/M/d / YYYY.M.d 等常见写法
+- (NSDate *)parseHolidayDate:(NSString *)text {
+    NSArray<NSString *> *formats = @[@"yyyy-MM-dd", @"yyyy-M-d", @"yyyy/M/d", @"yyyy/M", @"yyyy.M.d"];
+    NSLocale *posix = [[NSLocale alloc] initWithLocaleIdentifier:@"en_US_POSIX"];
+    for (NSString *fmt in formats) {
+        NSDateFormatter *f = [[NSDateFormatter alloc] init];
+        f.locale = posix;
+        f.timeZone = [NSTimeZone localTimeZone];
+        f.dateFormat = fmt;
+        NSDate *d = [f dateFromString:text];
+        if (d) return d;
+    }
+    return nil;
 }
 
 #pragma mark - 开机时长
