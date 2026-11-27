@@ -86,8 +86,14 @@
     UIBezierPath *p = [UIBezierPath bezierPathWithRoundedRect:inset cornerRadius:23];
     self.borderLayer.path = p.CGPath;
     self.borderPerimeter = 2 * (inset.size.width + inset.size.height);
-    CGFloat arc = self.borderPerimeter * 0.25;
-    self.borderLayer.lineDashPattern = @[@(arc), @(self.borderPerimeter - arc)];
+    NSString *style = [WCPPrefs stringForKey:kWCBorderStyle default:@"marquee"];
+    if ([style isEqualToString:@"flash"]) {
+        // 爆闪：整条四边实线，不使用虚线分段
+        self.borderLayer.lineDashPattern = nil;
+    } else {
+        CGFloat arc = self.borderPerimeter * 0.25;
+        self.borderLayer.lineDashPattern = @[@(arc), @(self.borderPerimeter - arc)];
+    }
 }
 
 - (void)layoutArrow {
@@ -410,9 +416,16 @@
     [self.borderLayer removeAllAnimations];
 
     if ([style isEqualToString:@"flash"]) {
-        // 爆闪：实线整条边框常亮（不再闪烁）
+        // 爆闪：整条四边实线，整体同步一亮一灭（不做分段虚线）
         self.borderLayer.lineDashPattern = nil;
         self.borderLayer.opacity = 1.0;
+        CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"opacity"];
+        a.fromValue = @1.0;
+        a.toValue = @0.2;
+        a.duration = 0.55;
+        a.repeatCount = INFINITY;
+        a.autoreverses = YES;
+        [self.borderLayer addAnimation:a forKey:@"borderFlash"];
     } else {
         // 跑马灯：dash 段沿边框循环转圈
         CGFloat arc = self.borderPerimeter * 0.25;

@@ -29,7 +29,6 @@ NSString *const kWCBorderColor      = @"WCBorderColor";
 NSString *const kWCBorderStyle     = @"WCBorderStyle";
 NSString *const kWCBorderColorMode  = @"WCBorderColorMode";
 NSString *const kWCTapOutsideDismiss = @"WCTapOutsideDismiss";
-NSString *const kWCRotateDismiss    = @"WCRotateDismiss";
 
 @implementation WCPPrefs
 

@@ -61,8 +61,6 @@ extern NSString *const kWCBorderStyle;
 extern NSString *const kWCBorderColorMode;
 /// 开关：点击卡片外的空白区域自动关闭卡片
 extern NSString *const kWCTapOutsideDismiss;
-/// 开关：旋转屏幕（转横屏）时自动关闭卡片
-extern NSString *const kWCRotateDismiss;
 
 @interface WCPPrefs : NSObject
 

@@ -389,9 +389,34 @@ static void wc_debug_write(NSString *msg) {
     if (_win) _win.timeRegion = tv;
 }
 
-/// 定时复查：真视图丢失/重建后重新挂载，并同步放行区域
+/// 定时复查：真视图丢失/重建后重新挂载，并同步放行区域；普通 App 前台时收起卡片
 - (void)wc_reprobeTimeTarget {
-    @try { [self wc_attachTimeView]; } @catch (NSException *e) { }
+    @try {
+        [self wc_attachTimeView];
+        if (_panel && !_panel.hidden && [self wc_isAppForeground]) [self hidePanel];
+    } @catch (NSException *e) { }
+}
+
+/// 判断当前前台是否为普通第三方 App（而非桌面/锁屏/系统界面）
+- (BOOL)wc_isAppForeground {
+    @try {
+        for (UIScene *s in [UIApplication sharedApplication].connectedScenes) {
+            if (![s isKindOfClass:[UIWindowScene class]]) continue;
+            if (s.activationState != UISceneActivationStateForegroundActive) continue;
+            UIWindowScene *ws = (UIWindowScene *)s;
+            for (UIWindow *w in ws.windows) {
+                UIViewController *vc = w.rootViewController;
+                if (!vc) continue;
+                NSString *cls = NSStringFromClass([vc class]);
+                // SpringBoard 自身根 VC 为 SB/SA/ST/SP 前缀私有类；普通 App 根 VC 为系统通用控制器
+                if (![cls hasPrefix:@"SB"] && ![cls hasPrefix:@"SA"] &&
+                    ![cls hasPrefix:@"ST"] && ![cls hasPrefix:@"SP"]) {
+                    return YES;
+                }
+            }
+        }
+    } @catch (NSException *e) { }
+    return NO;
 }
 
 #pragma mark 诊断 dump
@@ -582,11 +607,10 @@ static void wc_debug_write(NSString *msg) {
     } @catch (NSException *e) { return NO; }
 }
 
-/// 按横屏状态启用/禁用时间区触摸；横屏时按开关收起已展开卡片
+/// 按横屏状态禁用时间区触摸（横屏不呼出卡片）
 - (void)wc_refreshCatchable {
     BOOL land = [self wc_isLandscape];
     if (_catcher) _catcher.userInteractionEnabled = !land;
-    if (land && [WCPPrefs boolForKey:kWCRotateDismiss default:YES]) [self hidePanel];
 }
 
 /// 方向发生变化：转横屏时收起已展开卡片并屏蔽触摸
