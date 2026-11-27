@@ -372,6 +372,11 @@ static void wc_debug_write(NSString *msg) {
 
 #pragma mark 诊断 dump
 
+- (id)wc_kvcSafe:(id)obj key:(NSString *)key {
+    if (!obj) return nil;
+    @try { return [obj valueForKey:key]; } @catch (NSException *e) { return nil; }
+}
+
 - (void)wc_dumpLayer:(CALayer *)layer depth:(NSInteger)depth out:(NSMutableString *)out {
     if (!layer) return;
     NSString *cls = NSStringFromClass([layer class]);
@@ -380,6 +385,14 @@ static void wc_debug_write(NSString *msg) {
     if ([layer isKindOfClass:[CATextLayer class]]) {
         id s = [(CATextLayer *)layer string];
         if ([s isKindOfClass:[NSString class]]) txt = s;
+    }
+    if (!txt.length) {
+        id sv = [self wc_kvcSafe:layer key:@"text"];
+        if ([sv isKindOfClass:[NSString class]]) txt = sv;
+    }
+    if (!txt.length) {
+        id av = [self wc_kvcSafe:layer key:@"attributedText"];
+        if ([av isKindOfClass:[NSAttributedString class]]) txt = [(NSAttributedString *)av string];
     }
     NSMutableString *line = [NSMutableString string];
     for (NSInteger i = 0; i < depth; i++) [line appendString:@"  "];
@@ -402,6 +415,84 @@ static void wc_debug_write(NSString *msg) {
     [out appendFormat:@"%@\n", line];
     [self wc_dumpLayer:v.layer depth:depth + 1 out:out];
     for (UIView *sub in v.subviews) [self wc_dumpView:sub depth:depth + 1 out:out];
+}
+
+- (NSString *)wc_objDesc:(id)obj {
+    if (!obj) return @"nil";
+    if ([obj isKindOfClass:[UIView class]]) {
+        UIView *v = obj;
+        NSString *t = [v isKindOfClass:[UILabel class]] ? [(UILabel *)v text] : @"";
+        return [NSString stringWithFormat:@"%@ frame=(%.0f,%.0f,%.0f,%.0f) hidden=%d a=%.2f%@",
+            NSStringFromClass([v class]), v.frame.origin.x, v.frame.origin.y, v.frame.size.width, v.frame.size.height, v.hidden, v.alpha,
+            t.length ? [NSString stringWithFormat:@" text=%@", t] : @""];
+    }
+    if ([obj isKindOfClass:[CALayer class]]) {
+        CALayer *l = obj;
+        return [NSString stringWithFormat:@"[L]%@", NSStringFromClass([l class])];
+    }
+    if ([obj isKindOfClass:[NSArray class]]) {
+        NSMutableString *s = [NSMutableString stringWithFormat:@"array(%lu): ", (unsigned long)[(NSArray *)obj count]];
+        for (id x in (NSArray *)obj) [s appendFormat:@"[%@] ", x ? NSStringFromClass([x class]) : @"nil"];
+        return s;
+    }
+    if ([obj isKindOfClass:[NSDictionary class]]) {
+        NSMutableString *s = [NSMutableString stringWithFormat:@"dict(%lu): ", (unsigned long)[(NSDictionary *)obj count]];
+        for (id k in [(NSDictionary *)obj allKeys]) { id x = [(NSDictionary *)obj objectForKey:k]; [s appendFormat:@"%@=%@ ", k, x ? NSStringFromClass([x class]) : @"nil"]; }
+        return s;
+    }
+    return NSStringFromClass([obj class]);
+}
+
+- (void)wc_collectBarViews:(UIView *)v out:(NSMutableArray *)out seen:(NSMutableSet *)seen {
+    if (!v) return;
+    NSString *cls = NSStringFromClass([v class]);
+    if ([cls containsString:@"StatusBar"]) {
+        NSValue *key = [NSValue valueWithPointer:(__bridge const void *)v];
+        if (![seen containsObject:key]) { [seen addObject:key]; [out addObject:v]; }
+    }
+    for (UIView *s in v.subviews) [self wc_collectBarViews:s out:out seen:seen];
+}
+
+- (void)wc_inspectStatusBarItems:(NSMutableString *)out {
+    NSArray *containerKeys = @[@"items", @"itemControllers", @"statusBarItems", @"currentItems",
+        @"itemsByIdentifier", @"itemControllersByIdentifier", @"timeItem", @"layoutStatusBar",
+        @"foregroundView", @"_statusBarItems", @"statusBar"];
+    NSArray *itemKeys = @[@"contentView", @"view", @"labelView", @"_contentView", @"_labelView",
+        @"_label", @"_timeLabel", @"associatedView", @"subitemViews", @"titleView", @"textLabel",
+        @"stringView", @"_stringView", @"_titleLabel"];
+    NSMutableArray *bars = [NSMutableArray array];
+    NSMutableSet *seen = [NSMutableSet set];
+    for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
+        if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+        for (UIWindow *w in [(UIWindowScene *)scene windows]) [self wc_collectBarViews:w out:bars seen:seen];
+    }
+    [out appendFormat:@"\n===== status bar KVC inspect: %lu bar views =====\n", (unsigned long)bars.count];
+    for (id bar in bars) {
+        [out appendFormat:@"[BAR] %@\n", [self wc_objDesc:bar]];
+        for (NSString *key in containerKeys) {
+            id val = [self wc_kvcSafe:bar key:key];
+            if (!val) continue;
+            [out appendFormat:@"  kvc %@ -> %@\n", key, [self wc_objDesc:val]];
+            NSArray *elems = nil;
+            if ([val isKindOfClass:[NSArray class]]) elems = val;
+            else if ([val isKindOfClass:[NSDictionary class]]) elems = [(NSDictionary *)val allValues];
+            if (elems) {
+                for (id it in elems) {
+                    if (!it) continue;
+                    [out appendFormat:@"    item %@\n", [self wc_objDesc:it]];
+                    for (NSString *ik in itemKeys) {
+                        id iv = [self wc_kvcSafe:it key:ik];
+                        if (iv) [out appendFormat:@"      item.%@ -> %@\n", ik, [self wc_objDesc:iv]];
+                    }
+                }
+            } else if (![val isKindOfClass:[UIView class]] && ![val isKindOfClass:[CALayer class]]) {
+                for (NSString *ik in itemKeys) {
+                    id iv = [self wc_kvcSafe:val key:ik];
+                    if (iv) [out appendFormat:@"      val.%@ -> %@\n", ik, [self wc_objDesc:iv]];
+                }
+            }
+        }
+    }
 }
 
 - (void)wc_dumpHierarchy {
@@ -431,6 +522,7 @@ static void wc_debug_write(NSString *msg) {
         Class c = NSClassFromString(cn);
         [out appendFormat:@"cand %@ -> %@\n", cn, c ? @"EXISTS" : @"no"];
     }
+    [self wc_inspectStatusBarItems:out];
     wc_debug_write(out);
 }
 
