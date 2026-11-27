@@ -31,7 +31,7 @@ typedef void (^WCWeatherCompletion)(WCCurrentCondition * _Nullable condition, NS
 @interface WeatherManager : NSObject
 
 + (instancetype)shared;
-/// 按设置里填写的天气城市名取天气（当前天气 + 未来两天预报）；完成回调回主线程
+/// 按设置填写的天气城市取天气（当前天气 + 未来三天预报 + 体感温度）；完成回调回主线程
 - (void)requestLocationAndWeather:(WCWeatherCompletion)completion;
 
 @end
