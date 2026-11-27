@@ -65,7 +65,7 @@
     self.arrowLayer.fillColor = self.backgroundColor.CGColor;
     [self.layer addSublayer:self.arrowLayer];
 
-    // 边框流光层：圆角矩形描边，dash 段沿边框循环转动（开关控制显隐与动画）
+    // 边框跑马灯层：圆角矩形描边，dash 段沿边框循环转动（开关控制显隐与动画）
     self.borderLayer = [CAShapeLayer layer];
     self.borderLayer.fillColor = [UIColor clearColor].CGColor;
     self.borderLayer.lineWidth = 2;
@@ -410,15 +410,9 @@
     [self.borderLayer removeAllAnimations];
 
     if ([style isEqualToString:@"flash"]) {
-        // 爆闪：实线描边，整体一亮一灭闪烁
+        // 爆闪：实线整条边框常亮（不再闪烁）
         self.borderLayer.lineDashPattern = nil;
-        CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"opacity"];
-        a.fromValue = @1.0;
-        a.toValue = @0.12;
-        a.duration = 0.55;
-        a.repeatCount = INFINITY;
-        a.autoreverses = YES;
-        [self.borderLayer addAnimation:a forKey:@"borderFlash"];
+        self.borderLayer.opacity = 1.0;
     } else {
         // 跑马灯：dash 段沿边框循环转圈
         CGFloat arc = self.borderPerimeter * 0.25;

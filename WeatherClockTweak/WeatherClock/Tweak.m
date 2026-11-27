@@ -1,4 +1,5 @@
 #import <UIKit/UIKit.h>
+#import <objc/runtime.h>
 #import "WeatherClockView.h"
 #import "WeatherClockPrefs.h"
 #import <signal.h>
@@ -95,7 +96,6 @@ static void wc_debug_write(NSString *msg) {
 @property (nonatomic, weak) UIView *tapRegion;
 @property (nonatomic, weak) UIView *panelView;
 @property (nonatomic, weak) UIView *timeRegion;
-@property (nonatomic, weak) UIView *blankView;
 @property (nonatomic, assign) BOOL fallbackEnabled;
 @end
 
@@ -110,7 +110,7 @@ static void wc_debug_write(NSString *msg) {
     return CGRectContainsPoint(view.bounds, p);
 }
 
-/// 落在真实时间视图内时放行给系统；卡片区域、热区拦截；卡片展开后空白区域捕获用于点击关闭
+/// 落在真实时间视图内时放行给系统；卡片区域、热区拦截；其余位置放行系统（不吞触摸，保证桌面滑动）
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     if ([self wc_pointInside:self.timeRegion point:point]) return nil;
     BOOL inPanel = [self wc_pointInside:self.panelView point:point];
@@ -123,8 +123,6 @@ static void wc_debug_write(NSString *msg) {
         UIView *hit = [super hitTest:point withEvent:event];
         return (hit == self || !hit) ? nil : hit;
     }
-    // 卡片展开时：空白区域交给 blankView 捕获点击以关闭卡片；未展开则放行系统
-    if (self.panelView && !self.panelView.hidden && self.blankView) return self.blankView;
     return nil;
 }
 
@@ -134,7 +132,9 @@ static void wc_debug_write(NSString *msg) {
 
 @interface WeatherClockController : NSObject
 + (instancetype)shared;
++ (void)wc_installSendEventHook;
 - (void)startup;
+- (void)wc_handleOutsideTouch:(UIEvent *)event;
 @end
 
 @implementation WeatherClockController {
@@ -146,8 +146,7 @@ static void wc_debug_write(NSString *msg) {
     NSArray<UIGestureRecognizer *> *_timeGestures;
     dispatch_source_t _reprobeTimer;
     WeatherClockView *_panel;
-    UIView *_dimmer;
-    UITapGestureRecognizer *_dimmerTap;
+    NSTimeInterval _panelBornAt;
 }
 
 + (instancetype)shared {
@@ -224,8 +223,6 @@ static void wc_debug_write(NSString *msg) {
         }
         _win = nil;
         _catcher = nil;
-        _dimmer = nil;
-        _dimmerTap = nil;
         _tap = nil;
         _longPress = nil;
     } @catch (NSException *e) { }
@@ -243,6 +240,7 @@ static void wc_debug_write(NSString *msg) {
                    dispatch_get_main_queue(), ^{
         wc_log_line("[guard] overlay setup begin");
         @try {
+            [[WeatherClockController class] wc_installSendEventHook];
             [self setupOverlay];
             [self wc_dumpHierarchy];
         } @catch (NSException *e) { }
@@ -280,8 +278,7 @@ static void wc_debug_write(NSString *msg) {
         _catcher.userInteractionEnabled = YES;
         [_win addSubview:_catcher];
 
-        BOOL onlyTime = [WCPPrefs boolForKey:kWCOnlyTimeView default:NO];
-        _win.fallbackEnabled = !onlyTime;
+        _win.fallbackEnabled = YES;
         _win.tapRegion = _catcher;
         [self wc_rebuildGesture];
         [self wc_attachTimeView];
@@ -311,7 +308,7 @@ static void wc_debug_write(NSString *msg) {
     return g;
 }
 
-/// 兜底矩形热区上的手势（真视图缺失/重建期间仍可呼出；仅时间视图模式下不挂）
+/// 兜底矩形热区上的手势（真视图缺失/重建期间仍可呼出）
 - (void)wc_rebuildGesture {
     if (!_catcher) return;
     if (_tap) { [_catcher removeGestureRecognizer:_tap]; _tap = nil; }
@@ -623,20 +620,34 @@ static void wc_debug_write(NSString *msg) {
     else [self showPanel];
 }
 
-/// 空白遮罩层：卡片展开时捕获点击以关闭卡片（透明，不显示）
-- (void)wc_setupDimmer {
-    if (_dimmer || !_win) return;
-    _dimmer = [[UIView alloc] initWithFrame:_win.bounds];
-    _dimmer.backgroundColor = [UIColor clearColor];
-    _dimmer.userInteractionEnabled = YES;
-    _dimmerTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleDismissTap:)];
-    [_dimmer addGestureRecognizer:_dimmerTap];
-    [_win insertSubview:_dimmer atIndex:0];
-    _win.blankView = _dimmer;
+/// 点空白关闭：观察 sendEvent 触摸事件，不拦截事件，桌面滑动照常放行
+- (void)wc_handleOutsideTouch:(UIEvent *)event {
+    if (!_panel || _panel.hidden) return;
+    if (![WCPPrefs boolForKey:kWCTapOutsideDismiss default:YES]) return;
+    // 呼出后短时间内不响应外部关闭，避免与呼出点击误冲突
+    if (CACurrentMediaTime() - _panelBornAt < 0.25) return;
+    UITouch *t = [event.allTouches anyObject];
+    if (!t) return;
+    CGPoint p = [t locationInView:_win];
+    if (!CGRectContainsPoint(_panel.frame, p)) [self hidePanel];
 }
 
-- (void)handleDismissTap:(UITapGestureRecognizer *)g {
-    if ([WCPPrefs boolForKey:kWCTapOutsideDismiss default:YES]) [self hidePanel];
+/// 交换 UIWindow sendEvent:，在事件正常分发后观察外部点击（不阻断事件传递）
+static IMP _origSendEvent = NULL;
+static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
+    if (_origSendEvent) ((void (*)(id, SEL, UIEvent *))_origSendEvent)(self, _cmd, event);
+    @try {
+        [[WeatherClockController shared] wc_handleOutsideTouch:event];
+    } @catch (NSException *e) { }
+}
+
++ (void)wc_installSendEventHook {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        Method m = class_getInstanceMethod([UIWindow class], @selector(sendEvent:));
+        _origSendEvent = method_getImplementation(m);
+        method_setImplementation(m, (IMP)_wc_sendEvent);
+    });
 }
 
 - (void)showPanel {
@@ -657,9 +668,8 @@ static void wc_debug_write(NSString *msg) {
             ]];
             _win.panelView = _panel;
         }
-        [self wc_setupDimmer];
         _panel.hidden = NO;
-        _dimmer.hidden = NO;
+        _panelBornAt = CACurrentMediaTime();
         [_panel refreshPreferences];
         [_panel startTicker];
     } @catch (NSException *e) {
@@ -671,7 +681,6 @@ static void wc_debug_write(NSString *msg) {
     if (!_panel) return;
     @try {
         _panel.hidden = YES;
-        if (_dimmer) _dimmer.hidden = YES;
         [_panel stopTicker];
     } @catch (NSException *e) { }
 }
@@ -686,8 +695,7 @@ static void wc_debug_write(NSString *msg) {
             }
             [self ensureOverlay];
             if (self->_catcher) self->_catcher.frame = [self wc_zoneRect];
-            BOOL onlyTime = [WCPPrefs boolForKey:kWCOnlyTimeView default:NO];
-            if (self->_win) self->_win.fallbackEnabled = !onlyTime;
+            if (self->_win) self->_win.fallbackEnabled = YES;
             [self wc_rebuildGesture];   // 呼出方式变更后重建手势
             [self wc_attachTimeView];
             if (self->_panel) [self->_panel refreshPreferences];

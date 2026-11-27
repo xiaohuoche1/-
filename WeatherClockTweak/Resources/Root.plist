@@ -56,18 +56,6 @@
 			<key>defaults</key>
 			<string>com.doubao.weatherclock</string>
 			<key>key</key>
-			<string>WCOnlyTimeView</string>
-			<key>label</key>
-			<string>仅时间视图触发</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
-			<key>key</key>
 			<string>WCTapOutsideDismiss</string>
 			<key>label</key>
 			<string>点空白区域关闭卡片</string>
@@ -256,7 +244,7 @@
 			<key>key</key>
 			<string>WCBorderEffect</string>
 			<key>label</key>
-			<string>边框流光转圈</string>
+			<string>边框跑马灯</string>
 		</dict>
 		<dict>
 			<key>cell</key>

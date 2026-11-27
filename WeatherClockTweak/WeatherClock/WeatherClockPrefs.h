@@ -51,13 +51,11 @@ extern NSString *const kWCCardTextColor;
 extern NSString *const kWCEnabled;
 /// 呼出方式：single=单击 / double=双击 / long=长按
 extern NSString *const kWCGestureMode;
-/// 开关：卡片边框流光转圈特效
+/// 开关：卡片边框跑马灯特效
 extern NSString *const kWCBorderEffect;
 /// 边框颜色（hex 字符串，留空跟随字体颜色）
 extern NSString *const kWCBorderColor;
-/// 开关：仅真实时间视图触发呼出，禁用矩形热区兜底（测试用）
-extern NSString *const kWCOnlyTimeView;
-/// 边框样式：flash=爆闪闪烁 / marquee=跑马灯转圈
+/// 边框样式：flash=常亮实线 / marquee=跑马灯转圈
 extern NSString *const kWCBorderStyle;
 /// 边框颜色模式：rainbow=七彩色 / custom=自定义颜色
 extern NSString *const kWCBorderColorMode;
