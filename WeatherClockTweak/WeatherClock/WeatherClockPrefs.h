@@ -55,6 +55,8 @@ extern NSString *const kWCGestureMode;
 extern NSString *const kWCBorderEffect;
 /// 边框颜色（hex 字符串，留空跟随字体颜色）
 extern NSString *const kWCBorderColor;
+/// 开关：仅真实时间视图触发呼出，禁用矩形热区兜底（测试用）
+extern NSString *const kWCOnlyTimeView;
 
 @interface WCPPrefs : NSObject
 

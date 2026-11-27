@@ -79,6 +79,7 @@ static void wc_install_crash_guard(void) {
 @property (nonatomic, weak) UIView *tapRegion;
 @property (nonatomic, weak) UIView *panelView;
 @property (nonatomic, weak) UIView *timeRegion;
+@property (nonatomic, assign) BOOL fallbackEnabled;
 @end
 
 @implementation WCCatcherWindow
@@ -92,10 +93,10 @@ static void wc_install_crash_guard(void) {
     return CGRectContainsPoint(view.bounds, p);
 }
 
-/// 落在真实时间视图内时放行给系统（由其自身手势触发）；其余时间区/卡片才拦截
+/// 落在真实时间视图内时放行给系统（由其自身手势触发）；卡片区域拦截；矩形热区兜底受开关控制
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     if ([self wc_pointInside:self.timeRegion point:point]) return nil;
-    BOOL inTap = [self wc_pointInside:self.tapRegion point:point];
+    BOOL inTap = self.fallbackEnabled && [self wc_pointInside:self.tapRegion point:point];
     BOOL inPanel = [self wc_pointInside:self.panelView point:point];
     if (!inTap && !inPanel) return nil;
     UIView *hit = [super hitTest:point withEvent:event];
@@ -248,6 +249,8 @@ static void wc_install_crash_guard(void) {
         _catcher.userInteractionEnabled = YES;
         [_win addSubview:_catcher];
 
+        BOOL onlyTime = [WCPPrefs boolForKey:kWCOnlyTimeView default:YES];
+        _win.fallbackEnabled = !onlyTime;
         _win.tapRegion = _catcher;
         [self wc_rebuildGesture];
         [self wc_attachTimeView];
@@ -277,11 +280,12 @@ static void wc_install_crash_guard(void) {
     return g;
 }
 
-/// 兜底矩形热区上的手势（真视图缺失/重建期间仍可呼出）
+/// 兜底矩形热区上的手势（真视图缺失/重建期间仍可呼出；仅时间视图模式下不挂）
 - (void)wc_rebuildGesture {
     if (!_catcher) return;
     if (_tap) { [_catcher removeGestureRecognizer:_tap]; _tap = nil; }
     if (_longPress) { [_catcher removeGestureRecognizer:_longPress]; _longPress = nil; }
+    if (!_win.fallbackEnabled) return;
 
     NSArray<UIGestureRecognizer *> *gs = [self wc_gesturesForView:_catcher];
     for (UIGestureRecognizer *g in gs) {
@@ -460,6 +464,8 @@ static void wc_install_crash_guard(void) {
                 return;
             }
             [self ensureOverlay];
+            BOOL onlyTime = [WCPPrefs boolForKey:kWCOnlyTimeView default:YES];
+            if (self->_win) self->_win.fallbackEnabled = !onlyTime;
             [self wc_rebuildGesture];   // 呼出方式变更后重建手势
             [self wc_attachTimeView];
             if (self->_panel) [self->_panel refreshPreferences];

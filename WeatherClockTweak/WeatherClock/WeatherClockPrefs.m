@@ -26,6 +26,7 @@ NSString *const kWCEnabled          = @"WCEnabled";
 NSString *const kWCGestureMode      = @"WCGestureMode";
 NSString *const kWCBorderEffect     = @"WCBorderEffect";
 NSString *const kWCBorderColor      = @"WCBorderColor";
+NSString *const kWCOnlyTimeView     = @"WCOnlyTimeView";
 
 @implementation WCPPrefs
 
