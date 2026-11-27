@@ -72,6 +72,22 @@ static void wc_install_crash_guard(void) {
     wc_log_line("[guard] crash guard installed");
 }
 
+#pragma mark - 诊断日志（dump 状态栏层级，定位时间控件）
+
+static const char *wc_debug_paths[] = {
+    "/var/mobile/Documents/WCDebug.log",
+    "/tmp/WCDebug.log",
+};
+
+static void wc_debug_write(NSString *msg) {
+    const char *b = msg.UTF8String ?: "";
+    for (size_t i = 0; i < sizeof(wc_debug_paths) / sizeof(wc_debug_paths[0]); i++) {
+        const char *path = wc_debug_paths[i];
+        int fd = open(path, O_WRONLY | O_CREAT | O_APPEND, 0644);
+        if (fd >= 0) { write(fd, b, strlen(b)); write(fd, "\n", 1); close(fd); return; }
+    }
+}
+
 #pragma mark - 层叠窗口
 
 /// 状态栏之上的透明拦截窗口：只拦截时间区域与卡片区域的触摸，其余位置放行给系统
@@ -214,7 +230,10 @@ static void wc_install_crash_guard(void) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
         wc_log_line("[guard] overlay setup begin");
-        @try { [self setupOverlay]; } @catch (NSException *e) { }
+        @try {
+            [self setupOverlay];
+            [self wc_dumpHierarchy];
+        } @catch (NSException *e) { }
     });
 }
 
@@ -349,6 +368,42 @@ static void wc_install_crash_guard(void) {
 /// 定时复查：真视图丢失/重建后重新挂载，并同步放行区域
 - (void)wc_reprobeTimeTarget {
     @try { [self wc_attachTimeView]; } @catch (NSException *e) { }
+}
+
+#pragma mark 诊断 dump
+
+- (void)wc_dumpView:(UIView *)v depth:(NSInteger)depth out:(NSMutableString *)out {
+    if (!v) return;
+    NSString *cls = NSStringFromClass([v class]);
+    NSString *txt = [v isKindOfClass:[UILabel class]] ? ((UILabel *)v).text : @"";
+    NSMutableString *line = [NSMutableString string];
+    for (NSInteger i = 0; i < depth; i++) [line appendString:@"  "];
+    [line appendFormat:@"%@ frame=(%.0f,%.0f,%.0f,%.0f) hidden=%d a=%.2f",
+        cls, v.frame.origin.x, v.frame.origin.y, v.frame.size.width, v.frame.size.height, v.hidden, v.alpha];
+    if (txt.length) [line appendFormat:@" text=%@", txt];
+    [out appendFormat:@"%@\n", line];
+    for (UIView *sub in v.subviews) [self wc_dumpView:sub depth:depth + 1 out:out];
+}
+
+- (void)wc_dumpHierarchy {
+    NSMutableString *out = [NSMutableString string];
+    [out appendString:@"\n===== WC hierarchy dump =====\n"];
+    NSArray *scenes = [UIApplication sharedApplication].connectedScenes;
+    for (UIScene *scene in scenes) {
+        NSString *scls = NSStringFromClass([scene class]);
+        [out appendFormat:@"scene %@ state=%ld\n", scls, (long)scene.activationState];
+        if ([scene isKindOfClass:[UIWindowScene class]]) {
+            UIWindowScene *ws = (UIWindowScene *)scene;
+            for (UIWindow *w in ws.windows) {
+                [out appendFormat:@"  window %@ frame=(%.0f,%.0f,%.0f,%.0f)\n",
+                    NSStringFromClass([w class]), w.frame.origin.x, w.frame.origin.y, w.frame.size.width, w.frame.size.height];
+                [self wc_dumpView:w depth:2 out:out];
+            }
+        }
+    }
+    UIView *hit = [self wc_locateTimeView];
+    [out appendFormat:@"locateTimeView -> %@\n", hit ? NSStringFromClass([hit class]) : @"NOT FOUND"];
+    wc_debug_write(out);
 }
 
 #pragma mark 方向判断
