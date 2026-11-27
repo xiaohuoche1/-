@@ -372,6 +372,24 @@ static void wc_debug_write(NSString *msg) {
 
 #pragma mark 诊断 dump
 
+- (void)wc_dumpLayer:(CALayer *)layer depth:(NSInteger)depth out:(NSMutableString *)out {
+    if (!layer) return;
+    NSString *cls = NSStringFromClass([layer class]);
+    NSString *nm = layer.name ?: @"";
+    NSString *txt = @"";
+    if ([layer isKindOfClass:[CATextLayer class]]) {
+        id s = [(CATextLayer *)layer string];
+        if ([s isKindOfClass:[NSString class]]) txt = s;
+    }
+    NSMutableString *line = [NSMutableString string];
+    for (NSInteger i = 0; i < depth; i++) [line appendString:@"  "];
+    [line appendFormat:@"[L]%@%@%@", cls,
+        nm.length ? [NSString stringWithFormat:@" name=%@", nm] : @"",
+        txt.length ? [NSString stringWithFormat:@" text=%@", txt] : @""];
+    [out appendFormat:@"%@\n", line];
+    for (CALayer *sl in layer.sublayers) [self wc_dumpLayer:sl depth:depth + 1 out:out];
+}
+
 - (void)wc_dumpView:(UIView *)v depth:(NSInteger)depth out:(NSMutableString *)out {
     if (!v) return;
     NSString *cls = NSStringFromClass([v class]);
@@ -382,6 +400,7 @@ static void wc_debug_write(NSString *msg) {
         cls, v.frame.origin.x, v.frame.origin.y, v.frame.size.width, v.frame.size.height, v.hidden, v.alpha];
     if (txt.length) [line appendFormat:@" text=%@", txt];
     [out appendFormat:@"%@\n", line];
+    [self wc_dumpLayer:v.layer depth:depth + 1 out:out];
     for (UIView *sub in v.subviews) [self wc_dumpView:sub depth:depth + 1 out:out];
 }
 
@@ -403,6 +422,15 @@ static void wc_debug_write(NSString *msg) {
     }
     UIView *hit = [self wc_locateTimeView];
     [out appendFormat:@"locateTimeView -> %@\n", hit ? NSStringFromClass([hit class]) : @"NOT FOUND"];
+
+    // 探测状态栏私有类是否存在（静态类名探测）
+    NSArray *cands = @[@"SBStatusBar", @"SBStatusBarTimeItemView", @"SBMainDisplaySceneLayoutStatusBarView",
+        @"SBDigitalClockView", @"SBStatusBarTimeItem", @"_UIStatusBarTimeItem", @"UIStatusBar_Modern",
+        @"SBStatusBarContainerView", @"SBStatusBarReusePoolWindow"];
+    for (NSString *cn in cands) {
+        Class c = NSClassFromString(cn);
+        [out appendFormat:@"cand %@ -> %@\n", cn, c ? @"EXISTS" : @"no"];
+    }
     wc_debug_write(out);
 }
 
