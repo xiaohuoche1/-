@@ -40,6 +40,38 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
+			<string>天气</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCShowWeather</string>
+			<key>label</key>
+			<string>天气预报</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCWeatherCity</string>
+			<key>label</key>
+			<string>天气城市</string>
+			<key>placeholder</key>
+			<string>如 北京</string>
+			<key>default</key>
+			<string></string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
 			<string>系统信息</string>
 		</dict>
 		<dict>

@@ -1,11 +1,12 @@
 Package: com.doubao.weatherclock
 Name: 时间卡片
-Version: 2.0.5
+Version: 2.1.0
 Architecture: iphoneos-arm64e
 Section: Tweaks
 Depends: mobilesubstrate, firmware (>= 16.0)
 Maintainer: 季伯腾
 Author: 季伯腾
 Description: 点击状态栏时间弹出时间卡片，展示秒级时钟、实时网速、开机时长、充电功率与电池温度。
- 各信息项可在设置中独立开关，可自定义填写城市名称。
- 提供 rootless(无根) 与 roothide(隐根) 两种安装包，支持 iOS 16。
+  可选开启天气预报：当前天气、未来两天预报与穿衣提醒，按设置填写的天气城市查询。
+  各信息项可在设置中独立开关，可自定义填写个性名称。
+  提供 rootless(无根) 与 roothide(隐根) 两种安装包，支持 iOS 16。

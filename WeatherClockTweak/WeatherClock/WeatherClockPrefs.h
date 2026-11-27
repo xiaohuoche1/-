@@ -23,6 +23,8 @@ extern NSString *const kWCShowPower;
 extern NSString *const kWCShowBattery;
 /// 城市名（手动填写，作为定位显示）
 extern NSString *const kWCCityName;
+/// 天气城市名（用于查询天气，与上方个性名称独立）
+extern NSString *const kWCWeatherCity;
 
 @interface WCPPrefs : NSObject
 

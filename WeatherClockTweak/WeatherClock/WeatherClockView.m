@@ -12,6 +12,15 @@
 @property (nonatomic, strong) UILabel *dateLabel;
 @property (nonatomic, strong) UILabel *clockLabel;
 
+// 天气区块
+@property (nonatomic, strong) UIStackView *weatherContainer;
+@property (nonatomic, strong) UILabel *weatherNowLabel;
+@property (nonatomic, strong) UIStackView *forecastStack;
+@property (nonatomic, strong) NSMutableArray<UILabel *> *forecastWeekLabels;
+@property (nonatomic, strong) NSMutableArray<UILabel *> *forecastCondLabels;
+@property (nonatomic, strong) NSMutableArray<UILabel *> *forecastTempLabels;
+@property (nonatomic, strong) UILabel *dressLabel;
+
 @property (nonatomic, strong) UIStackView *bottomStack;
 @property (nonatomic, strong) UILabel *speedLabel;
 @property (nonatomic, strong) UILabel *uptimeLabel;
@@ -124,6 +133,9 @@
     self.clockLabel.minimumScaleFactor = 0.62;
     [self.mainStack addArrangedSubview:self.clockLabel];
 
+    // 天气区块
+    [self setupWeatherBlock];
+
     // 网速（单独一行）
     self.speedLabel = [self makeLabel];
     self.speedLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
@@ -173,6 +185,69 @@
     [self applyConstraints];
 }
 
+- (void)setupWeatherBlock {
+    self.forecastWeekLabels = [NSMutableArray array];
+    self.forecastCondLabels = [NSMutableArray array];
+    self.forecastTempLabels = [NSMutableArray array];
+
+    self.weatherContainer = [self columnStack];
+    self.weatherContainer.spacing = 5;
+
+    self.weatherNowLabel = [self makeLabel];
+    self.weatherNowLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    self.weatherNowLabel.textColor = [UIColor colorWithWhite:0.25 alpha:1];
+    self.weatherNowLabel.textAlignment = NSTextAlignmentCenter;
+    [self.weatherContainer addArrangedSubview:self.weatherNowLabel];
+
+    self.forecastStack = [[UIStackView alloc] init];
+    self.forecastStack.axis = UILayoutConstraintAxisHorizontal;
+    self.forecastStack.distribution = UIStackViewDistributionFillEqually;
+    self.forecastStack.alignment = UIStackViewAlignmentCenter;
+    self.forecastStack.spacing = 10;
+    self.forecastStack.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.forecastStack addArrangedSubview:[self makeDayColumn]];
+    [self.forecastStack addArrangedSubview:[self makeDayColumn]];
+    [self.weatherContainer addArrangedSubview:self.forecastStack];
+
+    self.dressLabel = [self makeLabel];
+    self.dressLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightRegular];
+    self.dressLabel.textColor = [UIColor colorWithWhite:0.5 alpha:1];
+    self.dressLabel.textAlignment = NSTextAlignmentCenter;
+    self.dressLabel.numberOfLines = 0;
+    self.dressLabel.adjustsFontSizeToFitWidth = NO;
+    [self.weatherContainer addArrangedSubview:self.dressLabel];
+
+    [self.mainStack addArrangedSubview:self.weatherContainer];
+}
+
+- (UIView *)makeDayColumn {
+    UIStackView *col = [self columnStack];
+    col.spacing = 2;
+
+    UILabel *week = [self makeLabel];
+    week.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
+    week.textColor = [UIColor colorWithWhite:0.5 alpha:1];
+    week.textAlignment = NSTextAlignmentCenter;
+    [col addArrangedSubview:week];
+
+    UILabel *cond = [self makeLabel];
+    cond.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
+    cond.textColor = [UIColor colorWithWhite:0.2 alpha:1];
+    cond.textAlignment = NSTextAlignmentCenter;
+    [col addArrangedSubview:cond];
+
+    UILabel *temp = [self makeLabel];
+    temp.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
+    temp.textColor = [UIColor colorWithWhite:0.45 alpha:1];
+    temp.textAlignment = NSTextAlignmentCenter;
+    [col addArrangedSubview:temp];
+
+    [self.forecastWeekLabels addObject:week];
+    [self.forecastCondLabels addObject:cond];
+    [self.forecastTempLabels addObject:temp];
+    return col;
+}
+
 - (void)applyConstraints {
     // 底部行撑满卡片宽度：开机靠左、更新靠右
     [self.bottomStack.leadingAnchor constraintEqualToAnchor:self.layoutMarginsGuide.leadingAnchor].active = YES;
@@ -184,6 +259,46 @@
 - (void)setCurrentCondition:(WCCurrentCondition *)condition {
     _condition = condition;
     [self refreshPreferences];
+}
+
+- (void)refreshWeather {
+    WCCurrentCondition *c = self.condition;
+    if (!c) {
+        self.weatherNowLabel.text = @"天气获取中…";
+        self.forecastStack.hidden = YES;
+        self.dressLabel.hidden = YES;
+        return;
+    }
+
+    BOOL valid = c.conditionText.length && ![c.conditionText isEqualToString:@"--"];
+    if (valid) {
+        NSString *air = c.aqiLevel.length ? c.aqiLevel : @"";
+        NSString *airPart = air.length ? [NSString stringWithFormat:@" · %@", air] : @"";
+        self.weatherNowLabel.text = [NSString stringWithFormat:@"%@  %ld°  %@%@",
+                                     c.locationName, (long)c.tempC, c.conditionText, airPart];
+    } else {
+        self.weatherNowLabel.text = @"天气暂不可用";
+    }
+
+    NSArray<WCDayForecast *> *days = c.forecasts;
+    self.forecastStack.hidden = (days.count == 0);
+    for (NSInteger i = 0; i < self.forecastWeekLabels.count; i++) {
+        UILabel *week = self.forecastWeekLabels[i];
+        UILabel *cond = self.forecastCondLabels[i];
+        UILabel *temp = self.forecastTempLabels[i];
+        if (i < days.count) {
+            WCDayForecast *d = days[i];
+            week.hidden = NO; cond.hidden = NO; temp.hidden = NO;
+            week.text = d.weekday;
+            cond.text = d.conditionText;
+            temp.text = [NSString stringWithFormat:@"%ld~%ld°", (long)d.lowC, (long)d.highC];
+        } else {
+            week.hidden = YES; cond.hidden = YES; temp.hidden = YES;
+        }
+    }
+
+    self.dressLabel.hidden = (c.dressTip.length == 0);
+    self.dressLabel.text = c.dressTip;
 }
 
 - (void)refreshPreferences {
@@ -198,6 +313,14 @@
     self.cityLabel.hidden = (city.length == 0);
 
     [self refreshClockWithSeconds:showSeconds];
+
+    // 天气区块：开关开启且填了天气城市才显示
+    BOOL showWeather = [WCPPrefs boolForKey:kWCShowWeather default:NO];
+    NSString *wCity = [[WCPPrefs stringForKey:kWCWeatherCity default:@""]
+                       stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    BOOL weatherOn = showWeather && (wCity.length > 0);
+    self.weatherContainer.hidden = !weatherOn;
+    if (weatherOn) [self refreshWeather];
 
     self.speedLabel.hidden = !showSpeed;
     self.uptimeLabel.hidden = !showUptime;
@@ -246,6 +369,22 @@
     }];
     [self refreshClockWithSeconds:[WCPPrefs boolForKey:kWCShowSeconds default:YES]];
     [self startSpeedMonitor];
+    [self fetchWeather];
+}
+
+- (void)fetchWeather {
+    BOOL showWeather = [WCPPrefs boolForKey:kWCShowWeather default:NO];
+    NSString *wCity = [[WCPPrefs stringForKey:kWCWeatherCity default:@""]
+                       stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (!showWeather || wCity.length == 0) {
+        self.condition = nil;
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    [[WeatherManager shared] requestLocationAndWeather:^(WCCurrentCondition *c, NSError *e) {
+        weakSelf.condition = c;
+        [weakSelf refreshPreferences];
+    }];
 }
 
 - (void)stopTicker {
