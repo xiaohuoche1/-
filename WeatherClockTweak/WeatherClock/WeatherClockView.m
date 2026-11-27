@@ -494,7 +494,7 @@
     NSDateComponents *todayComp = [cal components:NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay fromDate:[NSDate date]];
     NSDate *today = [cal dateFromComponents:todayComp];
 
-    NSInteger maxCount = [WCPPrefs integerForKey:kWCHolidayCount default:3];
+    NSInteger maxCount = [[WCPPrefs stringForKey:kWCHolidayCount default:@"3"] integerValue];
     maxCount = MAX(1, MIN(3, maxCount));
 
     NSMutableArray<NSString *> *parts = [NSMutableArray array];

@@ -194,26 +194,28 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSMultiValueCell</string>
+			<string>PSLinkListCell</string>
+			<key>label</key>
+			<string>显示节日个数</string>
 			<key>defaults</key>
 			<string>com.doubao.weatherclock</string>
 			<key>key</key>
 			<string>WCHolidayCount</string>
-			<key>label</key>
-			<string>显示节日个数</string>
 			<key>default</key>
-			<integer>3</integer>
-			<key>values</key>
-			<array>
-				<integer>1</integer>
-				<integer>2</integer>
-				<integer>3</integer>
-			</array>
-			<key>titles</key>
+			<string>3</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>validTitles</key>
 			<array>
 				<string>1 个</string>
 				<string>2 个</string>
 				<string>3 个</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>1</string>
+				<string>2</string>
+				<string>3</string>
 			</array>
 		</dict>
 		<dict>
