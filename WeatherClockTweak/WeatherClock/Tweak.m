@@ -264,9 +264,9 @@ static void wc_debug_write(NSString *msg) {
         // 触发热区矩形：位置与尺寸均可在设置里调整（状态栏时间块）
         CGRect zone = [self wc_zoneRect];
         _catcher = [[UIView alloc] initWithFrame:zone];
-        _catcher.backgroundColor = [UIColor colorWithWhite:0.5 alpha:0.001];
         _catcher.userInteractionEnabled = YES;
         [_win addSubview:_catcher];
+        [self wc_refreshZonePreview];
 
         BOOL onlyTime = [WCPPrefs boolForKey:kWCOnlyTimeView default:NO];
         _win.fallbackEnabled = !onlyTime;
@@ -333,6 +333,22 @@ static void wc_debug_write(NSString *msg) {
     w = MAX(20, MIN(w, 400));
     h = MAX(10, MIN(h, 120));
     return CGRectMake(x, y, w, h);
+}
+
+/// 热区预览样式：开启时红色半透明填充 + 红边框便于对齐；关闭后恢复透明
+- (void)wc_refreshZonePreview {
+    if (!_catcher) return;
+    BOOL preview = [WCPPrefs boolForKey:kWCZonePreview default:NO];
+    UIColor *red = [UIColor colorWithRed:1.0 green:0.231 blue:0.188 alpha:1.0];
+    if (preview) {
+        _catcher.backgroundColor = [red colorWithAlphaComponent:0.28];
+        _catcher.layer.borderColor = red.CGColor;
+        _catcher.layer.borderWidth = 2.0;
+    } else {
+        _catcher.backgroundColor = [UIColor colorWithWhite:0.5 alpha:0.001];
+        _catcher.layer.borderColor = nil;
+        _catcher.layer.borderWidth = 0.0;
+    }
 }
 
 /// 候选是否位于顶部状态栏条带内（排除桌面挂件 y=72 与锁屏大时钟 高129）
@@ -663,6 +679,7 @@ static void wc_debug_write(NSString *msg) {
             }
             [self ensureOverlay];
             if (self->_catcher) self->_catcher.frame = [self wc_zoneRect];
+            [self wc_refreshZonePreview];
             BOOL onlyTime = [WCPPrefs boolForKey:kWCOnlyTimeView default:NO];
             if (self->_win) self->_win.fallbackEnabled = !onlyTime;
             [self wc_rebuildGesture];   // 呼出方式变更后重建手势

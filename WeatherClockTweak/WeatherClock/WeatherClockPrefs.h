@@ -62,6 +62,8 @@ extern NSString *const kWCZoneX;
 extern NSString *const kWCZoneY;
 extern NSString *const kWCZoneW;
 extern NSString *const kWCZoneH;
+/// 开关：热区调整预览（开启后热区矩形以红色显示，便于对齐；关闭后恢复透明）
+extern NSString *const kWCZonePreview;
 
 @interface WCPPrefs : NSObject
 
