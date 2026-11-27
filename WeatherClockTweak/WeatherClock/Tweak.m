@@ -268,7 +268,7 @@ static void wc_debug_write(NSString *msg) {
         _catcher.userInteractionEnabled = YES;
         [_win addSubview:_catcher];
 
-        BOOL onlyTime = [WCPPrefs boolForKey:kWCOnlyTimeView default:YES];
+        BOOL onlyTime = [WCPPrefs boolForKey:kWCOnlyTimeView default:NO];
         _win.fallbackEnabled = !onlyTime;
         _win.tapRegion = _catcher;
         [self wc_rebuildGesture];
@@ -322,12 +322,22 @@ static void wc_debug_write(NSString *msg) {
     return [re firstMatchInString:text options:0 range:NSMakeRange(0, text.length)] != nil;
 }
 
+/// 候选是否位于顶部状态栏条带内（排除桌面挂件 y=72 与锁屏大时钟 高129）
+- (BOOL)wc_isStatusBarCandidate:(UIView *)v {
+    if (!v) return NO;
+    CGRect f = v.frame;
+    if (f.origin.y > 54) return NO;
+    if (f.size.height > 40) return NO;
+    return YES;
+}
+
 /// 递归在视图树里找时间显示视图：优先类名含 Time/Clock，其次文本匹配时间的 label
 - (UIView *)wc_searchTimeView:(UIView *)view {
     if (!view) return nil;
     NSString *cls = NSStringFromClass([view class]);
-    if ([cls containsString:@"Time"] || [cls containsString:@"Clock"]) return view;
-    if ([view isKindOfClass:[UILabel class]] && [self wc_textIsTime:[(UILabel *)view text]]) return view;
+    BOOL selfWidget = [cls hasPrefix:@"UnduoClock"];
+    if (!selfWidget && ([cls containsString:@"Time"] || [cls containsString:@"Clock"]) && [self wc_isStatusBarCandidate:view]) return view;
+    if ([view isKindOfClass:[UILabel class]] && [self wc_textIsTime:[(UILabel *)view text]] && [self wc_isStatusBarCandidate:view]) return view;
     for (UIView *sub in view.subviews) {
         UIView *hit = [self wc_searchTimeView:sub];
         if (hit) return hit;
@@ -639,7 +649,7 @@ static void wc_debug_write(NSString *msg) {
                 return;
             }
             [self ensureOverlay];
-            BOOL onlyTime = [WCPPrefs boolForKey:kWCOnlyTimeView default:YES];
+            BOOL onlyTime = [WCPPrefs boolForKey:kWCOnlyTimeView default:NO];
             if (self->_win) self->_win.fallbackEnabled = !onlyTime;
             [self wc_rebuildGesture];   // 呼出方式变更后重建手势
             [self wc_attachTimeView];
