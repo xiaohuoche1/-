@@ -57,13 +57,14 @@ extern NSString *const kWCBorderEffect;
 extern NSString *const kWCBorderColor;
 /// 开关：仅真实时间视图触发呼出，禁用矩形热区兜底（测试用）
 extern NSString *const kWCOnlyTimeView;
-/// 触发热区矩形：左上 x / 上 y / 宽 / 高（状态栏时间块，单位 pt）
-extern NSString *const kWCZoneX;
-extern NSString *const kWCZoneY;
-extern NSString *const kWCZoneW;
-extern NSString *const kWCZoneH;
-/// 开关：热区调整预览（开启后热区矩形以红色显示，便于对齐；关闭后恢复透明）
-extern NSString *const kWCZonePreview;
+/// 边框样式：flash=爆闪闪烁 / marquee=跑马灯转圈
+extern NSString *const kWCBorderStyle;
+/// 边框颜色模式：rainbow=七彩色 / custom=自定义颜色
+extern NSString *const kWCBorderColorMode;
+/// 开关：点击卡片外的空白区域自动关闭卡片
+extern NSString *const kWCTapOutsideDismiss;
+/// 开关：旋转屏幕（转横屏）时自动关闭卡片
+extern NSString *const kWCRotateDismiss;
 
 @interface WCPPrefs : NSObject
 

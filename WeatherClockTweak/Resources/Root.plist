@@ -62,77 +62,27 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSGroupCell</string>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCTapOutsideDismiss</string>
 			<key>label</key>
-			<string>触发热区（状态栏时间块）</string>
+			<string>点空白区域关闭卡片</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>default</key>
-			<false/>
+			<true/>
 			<key>defaults</key>
 			<string>com.doubao.weatherclock</string>
 			<key>key</key>
-			<string>WCZonePreview</string>
+			<string>WCRotateDismiss</string>
 			<key>label</key>
-			<string>热区调整预览（红色显示）</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSEditTextCell</string>
-			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
-			<key>key</key>
-			<string>WCZoneX</string>
-			<key>label</key>
-			<string>左距 x</string>
-			<key>placeholder</key>
-			<string>12</string>
-			<key>default</key>
-			<string>12</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSEditTextCell</string>
-			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
-			<key>key</key>
-			<string>WCZoneY</string>
-			<key>label</key>
-			<string>上距 y</string>
-			<key>placeholder</key>
-			<string>4</string>
-			<key>default</key>
-			<string>4</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSEditTextCell</string>
-			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
-			<key>key</key>
-			<string>WCZoneW</string>
-			<key>label</key>
-			<string>宽度</string>
-			<key>placeholder</key>
-			<string>104</string>
-			<key>default</key>
-			<string>104</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSEditTextCell</string>
-			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
-			<key>key</key>
-			<string>WCZoneH</string>
-			<key>label</key>
-			<string>高度</string>
-			<key>placeholder</key>
-			<string>45</string>
-			<key>default</key>
-			<string>45</string>
+			<string>旋转屏幕自动关闭</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -290,11 +240,11 @@
 			<key>label</key>
 			<string>背景透明度</string>
 			<key>default</key>
-			<real>100</real>
+			<real>100.0</real>
 			<key>min</key>
-			<real>0</real>
+			<real>0.0</real>
 			<key>max</key>
-			<real>100</real>
+			<real>100.0</real>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -307,6 +257,54 @@
 			<string>WCBorderEffect</string>
 			<key>label</key>
 			<string>边框流光转圈</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>label</key>
+			<string>边框样式</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCBorderStyle</string>
+			<key>default</key>
+			<string>marquee</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>validTitles</key>
+			<array>
+				<string>爆闪灯光</string>
+				<string>跑马灯光</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>flash</string>
+				<string>marquee</string>
+			</array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>label</key>
+			<string>边框颜色</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCBorderColorMode</string>
+			<key>default</key>
+			<string>rainbow</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>validTitles</key>
+			<array>
+				<string>七彩色</string>
+				<string>自定义颜色</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>rainbow</string>
+				<string>custom</string>
+			</array>
 		</dict>
 		<dict>
 			<key>cell</key>

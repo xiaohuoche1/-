@@ -387,7 +387,7 @@
     }
 }
 
-/// 边框流光转圈特效：开关控制显隐与动画；颜色可自定义，留空跟随字体颜色
+/// 边框特效：样式爆闪/跑马灯可选；颜色七彩循环或自定义；开关控制显隐
 - (void)applyBorderEffect {
     BOOL on = [WCPPrefs boolForKey:kWCBorderEffect default:NO];
     if (!on) {
@@ -395,19 +395,57 @@
         [self.borderLayer removeAllAnimations];
         return;
     }
-    NSString *hex = [WCPPrefs stringForKey:kWCBorderColor default:@""];
-    UIColor *border = [self wc_colorFromHex:hex default:self.textColor];
-    self.borderLayer.strokeColor = border.CGColor;
-    self.borderLayer.hidden = NO;
+    NSString *style = [WCPPrefs stringForKey:kWCBorderStyle default:@"marquee"];
+    NSString *colorMode = [WCPPrefs stringForKey:kWCBorderColorMode default:@"rainbow"];
+    BOOL rainbow = [colorMode isEqualToString:@"rainbow"];
 
+    if (!rainbow) {
+        NSString *hex = [WCPPrefs stringForKey:kWCBorderColor default:@""];
+        UIColor *border = [self wc_colorFromHex:hex default:self.textColor];
+        self.borderLayer.strokeColor = border.CGColor;
+    } else {
+        self.borderLayer.strokeColor = [UIColor colorWithRed:1.0 green:0.231 blue:0.188 alpha:1.0].CGColor;
+    }
+    self.borderLayer.hidden = NO;
     [self.borderLayer removeAllAnimations];
-    CABasicAnimation *anim = [CABasicAnimation animationWithKeyPath:@"lineDashPhase"];
-    anim.fromValue = @0;
-    anim.toValue = @(-self.borderPerimeter);
-    anim.duration = 2.4;
-    anim.repeatCount = INFINITY;
-    anim.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
-    [self.borderLayer addAnimation:anim forKey:@"borderSpin"];
+
+    if ([style isEqualToString:@"flash"]) {
+        // 爆闪：实线描边，整体一亮一灭闪烁
+        self.borderLayer.lineDashPattern = nil;
+        CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"opacity"];
+        a.fromValue = @1.0;
+        a.toValue = @0.12;
+        a.duration = 0.55;
+        a.repeatCount = INFINITY;
+        a.autoreverses = YES;
+        [self.borderLayer addAnimation:a forKey:@"borderFlash"];
+    } else {
+        // 跑马灯：dash 段沿边框循环转圈
+        CGFloat arc = self.borderPerimeter * 0.25;
+        self.borderLayer.lineDashPattern = @[@(arc), @(self.borderPerimeter - arc)];
+        CABasicAnimation *anim = [CABasicAnimation animationWithKeyPath:@"lineDashPhase"];
+        anim.fromValue = @0;
+        anim.toValue = @(-self.borderPerimeter);
+        anim.duration = 2.4;
+        anim.repeatCount = INFINITY;
+        anim.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
+        [self.borderLayer addAnimation:anim forKey:@"borderSpin"];
+    }
+
+    // 七彩：边框颜色按红橙黄绿青蓝紫循环
+    if (rainbow) {
+        NSArray *rainbowHex = @[@"FF3B30", @"FF9500", @"FFCC00", @"34C759", @"5AC8FA", @"007AFF", @"AF52DE"];
+        NSMutableArray *colors = [NSMutableArray array];
+        for (NSString *h in rainbowHex) {
+            UIColor *c = [self wc_colorFromHex:h default:self.textColor];
+            [colors addObject:(id)c.CGColor];
+        }
+        CAKeyframeAnimation *ca = [CAKeyframeAnimation animationWithKeyPath:@"strokeColor"];
+        ca.values = colors;
+        ca.duration = 4.0;
+        ca.repeatCount = INFINITY;
+        [self.borderLayer addAnimation:ca forKey:@"borderRainbow"];
+    }
 }
 
 #pragma mark - 数据刷新

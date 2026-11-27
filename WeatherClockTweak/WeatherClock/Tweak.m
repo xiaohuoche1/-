@@ -95,6 +95,7 @@ static void wc_debug_write(NSString *msg) {
 @property (nonatomic, weak) UIView *tapRegion;
 @property (nonatomic, weak) UIView *panelView;
 @property (nonatomic, weak) UIView *timeRegion;
+@property (nonatomic, weak) UIView *blankView;
 @property (nonatomic, assign) BOOL fallbackEnabled;
 @end
 
@@ -109,15 +110,22 @@ static void wc_debug_write(NSString *msg) {
     return CGRectContainsPoint(view.bounds, p);
 }
 
-/// 落在真实时间视图内时放行给系统（由其自身手势触发）；卡片区域拦截；矩形热区兜底受开关控制
+/// 落在真实时间视图内时放行给系统；卡片区域、热区拦截；卡片展开后空白区域捕获用于点击关闭
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     if ([self wc_pointInside:self.timeRegion point:point]) return nil;
-    BOOL inTap = self.fallbackEnabled && [self wc_pointInside:self.tapRegion point:point];
     BOOL inPanel = [self wc_pointInside:self.panelView point:point];
-    if (!inTap && !inPanel) return nil;
-    UIView *hit = [super hitTest:point withEvent:event];
-    if (hit == self || !hit) return nil;
-    return hit;
+    if (inPanel) {
+        UIView *hit = [super hitTest:point withEvent:event];
+        return (hit == self || !hit) ? nil : hit;
+    }
+    BOOL inTap = self.fallbackEnabled && [self wc_pointInside:self.tapRegion point:point];
+    if (inTap) {
+        UIView *hit = [super hitTest:point withEvent:event];
+        return (hit == self || !hit) ? nil : hit;
+    }
+    // 卡片展开时：空白区域交给 blankView 捕获点击以关闭卡片；未展开则放行系统
+    if (self.panelView && !self.panelView.hidden && self.blankView) return self.blankView;
+    return nil;
 }
 
 @end
@@ -138,6 +146,8 @@ static void wc_debug_write(NSString *msg) {
     NSArray<UIGestureRecognizer *> *_timeGestures;
     dispatch_source_t _reprobeTimer;
     WeatherClockView *_panel;
+    UIView *_dimmer;
+    UITapGestureRecognizer *_dimmerTap;
 }
 
 + (instancetype)shared {
@@ -214,6 +224,8 @@ static void wc_debug_write(NSString *msg) {
         }
         _win = nil;
         _catcher = nil;
+        _dimmer = nil;
+        _dimmerTap = nil;
         _tap = nil;
         _longPress = nil;
     } @catch (NSException *e) { }
@@ -261,12 +273,12 @@ static void wc_debug_write(NSString *msg) {
         _win.windowLevel = UIWindowLevelStatusBar + 2;
         _win.backgroundColor = [UIColor clearColor];
 
-        // 触发热区矩形：位置与尺寸均可在设置里调整（状态栏时间块）
+        // 触发热区矩形：固定状态栏时间块位置
         CGRect zone = [self wc_zoneRect];
         _catcher = [[UIView alloc] initWithFrame:zone];
+        _catcher.backgroundColor = [UIColor colorWithWhite:0.5 alpha:0.001];
         _catcher.userInteractionEnabled = YES;
         [_win addSubview:_catcher];
-        [self wc_refreshZonePreview];
 
         BOOL onlyTime = [WCPPrefs boolForKey:kWCOnlyTimeView default:NO];
         _win.fallbackEnabled = !onlyTime;
@@ -322,33 +334,9 @@ static void wc_debug_write(NSString *msg) {
     return [re firstMatchInString:text options:0 range:NSMakeRange(0, text.length)] != nil;
 }
 
-/// 读取可自定义的触发热区矩形（x/y/宽/高），并夹到合理范围
+/// 触发热区矩形（固定为状态栏时间块位置，pt）
 - (CGRect)wc_zoneRect {
-    NSInteger x = [WCPPrefs integerForKey:kWCZoneX default:12];
-    NSInteger y = [WCPPrefs integerForKey:kWCZoneY default:4];
-    NSInteger w = [WCPPrefs integerForKey:kWCZoneW default:104];
-    NSInteger h = [WCPPrefs integerForKey:kWCZoneH default:45];
-    x = MAX(0, MIN(x, 400));
-    y = MAX(0, MIN(y, 90));
-    w = MAX(20, MIN(w, 400));
-    h = MAX(10, MIN(h, 120));
-    return CGRectMake(x, y, w, h);
-}
-
-/// 热区预览样式：开启时红色半透明填充 + 红边框便于对齐；关闭后恢复透明
-- (void)wc_refreshZonePreview {
-    if (!_catcher) return;
-    BOOL preview = [WCPPrefs boolForKey:kWCZonePreview default:NO];
-    UIColor *red = [UIColor colorWithRed:1.0 green:0.231 blue:0.188 alpha:1.0];
-    if (preview) {
-        _catcher.backgroundColor = [red colorWithAlphaComponent:0.28];
-        _catcher.layer.borderColor = red.CGColor;
-        _catcher.layer.borderWidth = 2.0;
-    } else {
-        _catcher.backgroundColor = [UIColor colorWithWhite:0.5 alpha:0.001];
-        _catcher.layer.borderColor = nil;
-        _catcher.layer.borderWidth = 0.0;
-    }
+    return CGRectMake(40, 18, 70, 25);
 }
 
 /// 候选是否位于顶部状态栏条带内（排除桌面挂件 y=72 与锁屏大时钟 高129）
@@ -597,11 +585,11 @@ static void wc_debug_write(NSString *msg) {
     } @catch (NSException *e) { return NO; }
 }
 
-/// 按横屏状态启用/禁用时间区触摸：横屏时直接让命中测试放行，双保险
+/// 按横屏状态启用/禁用时间区触摸；横屏时按开关收起已展开卡片
 - (void)wc_refreshCatchable {
     BOOL land = [self wc_isLandscape];
     if (_catcher) _catcher.userInteractionEnabled = !land;
-    if (land) [self hidePanel];
+    if (land && [WCPPrefs boolForKey:kWCRotateDismiss default:YES]) [self hidePanel];
 }
 
 /// 方向发生变化：转横屏时收起已展开卡片并屏蔽触摸
@@ -635,6 +623,22 @@ static void wc_debug_write(NSString *msg) {
     else [self showPanel];
 }
 
+/// 空白遮罩层：卡片展开时捕获点击以关闭卡片（透明，不显示）
+- (void)wc_setupDimmer {
+    if (_dimmer || !_win) return;
+    _dimmer = [[UIView alloc] initWithFrame:_win.bounds];
+    _dimmer.backgroundColor = [UIColor clearColor];
+    _dimmer.userInteractionEnabled = YES;
+    _dimmerTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleDismissTap:)];
+    [_dimmer addGestureRecognizer:_dimmerTap];
+    [_win insertSubview:_dimmer atIndex:0];
+    _win.blankView = _dimmer;
+}
+
+- (void)handleDismissTap:(UITapGestureRecognizer *)g {
+    if ([WCPPrefs boolForKey:kWCTapOutsideDismiss default:YES]) [self hidePanel];
+}
+
 - (void)showPanel {
     @try {
         if ([self wc_isLandscape]) return;  // 横屏不弹出卡片
@@ -653,7 +657,9 @@ static void wc_debug_write(NSString *msg) {
             ]];
             _win.panelView = _panel;
         }
+        [self wc_setupDimmer];
         _panel.hidden = NO;
+        _dimmer.hidden = NO;
         [_panel refreshPreferences];
         [_panel startTicker];
     } @catch (NSException *e) {
@@ -665,6 +671,7 @@ static void wc_debug_write(NSString *msg) {
     if (!_panel) return;
     @try {
         _panel.hidden = YES;
+        if (_dimmer) _dimmer.hidden = YES;
         [_panel stopTicker];
     } @catch (NSException *e) { }
 }
@@ -679,7 +686,6 @@ static void wc_debug_write(NSString *msg) {
             }
             [self ensureOverlay];
             if (self->_catcher) self->_catcher.frame = [self wc_zoneRect];
-            [self wc_refreshZonePreview];
             BOOL onlyTime = [WCPPrefs boolForKey:kWCOnlyTimeView default:NO];
             if (self->_win) self->_win.fallbackEnabled = !onlyTime;
             [self wc_rebuildGesture];   // 呼出方式变更后重建手势
