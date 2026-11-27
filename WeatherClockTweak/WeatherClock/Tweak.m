@@ -653,7 +653,9 @@ static void wc_debug_write(NSString *msg) {
     UITouch *t = [event.allTouches anyObject];
     if (!t) return;
     CGPoint p = [t locationInView:_win];
-    if (!CGRectContainsPoint(_panel.frame, p)) [self hidePanel];
+    // 转到卡片本地坐标，命中卡片内部则不关闭
+    CGPoint local = [_panel convertPoint:p fromView:_win];
+    if (![_panel pointInside:local withEvent:event]) [self hidePanel];
 }
 
 /// 交换 UIWindow sendEvent:，在事件正常分发后观察外部点击（不阻断事件传递）
