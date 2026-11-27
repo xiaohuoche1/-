@@ -55,7 +55,7 @@ jobs:
           dpkg-deb -e packages/*.deb /tmp/fix/root/DEBIAN
 
           # 版本号只保留纯数字，去掉 theos 自动追加的修订号与 debug 后缀
-          sed -i "s/^Version: .*/Version: ${PKGVER}/" /tmp/fix/root/DEBIAN/control
+          perl -i -pe "s/^Version: .*/Version: ${PKGVER}/" /tmp/fix/root/DEBIAN/control
 
           # 1) 主 dylib：空签（不嵌 entitlement）
           DYLIB=$(find /tmp/fix/root -name 'WeatherClock.dylib')
