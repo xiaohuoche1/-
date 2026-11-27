@@ -388,7 +388,7 @@ static void wc_debug_write(NSString *msg) {
 - (void)wc_dumpHierarchy {
     NSMutableString *out = [NSMutableString string];
     [out appendString:@"\n===== WC hierarchy dump =====\n"];
-    NSArray *scenes = [UIApplication sharedApplication].connectedScenes;
+    NSSet *scenes = [UIApplication sharedApplication].connectedScenes;
     for (UIScene *scene in scenes) {
         NSString *scls = NSStringFromClass([scene class]);
         [out appendFormat:@"scene %@ state=%ld\n", scls, (long)scene.activationState];
