@@ -119,7 +119,7 @@ static void wc_install_crash_guard(void) {
     UILongPressGestureRecognizer *_longPress;
     __weak UIView *_timeView;
     NSArray<UIGestureRecognizer *> *_timeGestures;
-    NSTimer *_reprobeTimer;
+    dispatch_source_t _reprobeTimer;
     WeatherClockView *_panel;
 }
 
@@ -165,10 +165,11 @@ static void wc_install_crash_guard(void) {
                    name:UIDeviceOrientationDidChangeNotification
                  object:nil];
         // 低频定时复查：系统时间视图可能在主屏/锁屏/切 App 时重建，重新挂载真视图手势
-        _reprobeTimer = [NSTimer scheduledTimerWithTimeInterval:2.0 repeats:YES
-                                                          target:self
-                                                        selector:@selector(wc_reprobeTimeTarget)
-                                                        userInfo:nil];
+        __weak typeof(self) weakSelf = self;
+        _reprobeTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+        dispatch_source_set_timer(_reprobeTimer, dispatch_time(DISPATCH_TIME_NOW, 2.0 * NSEC_PER_SEC), 2.0 * NSEC_PER_SEC, 0);
+        dispatch_source_set_event_handler(_reprobeTimer, ^{ [weakSelf wc_reprobeTimeTarget]; });
+        dispatch_resume(_reprobeTimer);
     }
     return self;
 }
@@ -180,7 +181,7 @@ static void wc_install_crash_guard(void) {
 /// 场景退出/断开/失活：隐藏并释放窗口与面板，避免层级切换后残留野指针
 - (void)teardown {
     @try {
-        if (_reprobeTimer) { [_reprobeTimer invalidate]; _reprobeTimer = nil; }
+        if (_reprobeTimer) { dispatch_source_cancel(_reprobeTimer); _reprobeTimer = nil; }
         [self wc_detachTimeGestures];
         if (_panel) {
             [_panel stopTicker];
@@ -282,7 +283,6 @@ static void wc_install_crash_guard(void) {
     if (_tap) { [_catcher removeGestureRecognizer:_tap]; _tap = nil; }
     if (_longPress) { [_catcher removeGestureRecognizer:_longPress]; _longPress = nil; }
 
-    NSString *mode = [WCPPrefs stringForKey:kWCGestureMode default:@"single"];
     NSArray<UIGestureRecognizer *> *gs = [self wc_gesturesForView:_catcher];
     for (UIGestureRecognizer *g in gs) {
         if ([g isKindOfClass:[UITapGestureRecognizer class]]) _tap = (UITapGestureRecognizer *)g;
