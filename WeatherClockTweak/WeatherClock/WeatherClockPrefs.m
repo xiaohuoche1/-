@@ -10,6 +10,7 @@ NSString *const kWCShowUptime       = @"WCShowUptime";
 NSString *const kWCShowPower        = @"WCShowPower";
 NSString *const kWCShowBattery      = @"WCShowBattery";
 NSString *const kWCShowHoliday      = @"WCShowHoliday";
+NSString *const kWCHolidayCount    = @"WCHolidayCount";
 NSString *const kWCCityName         = @"WCCityName";
 NSString *const kWCWeatherCity      = @"WCWeatherCity";
 NSString *const kWCCustomColor      = @"WCCustomColor";

@@ -494,6 +494,9 @@
     NSDateComponents *todayComp = [cal components:NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay fromDate:[NSDate date]];
     NSDate *today = [cal dateFromComponents:todayComp];
 
+    NSInteger maxCount = [WCPPrefs integerForKey:kWCHolidayCount default:3];
+    maxCount = MAX(1, MIN(3, maxCount));
+
     NSMutableArray<NSString *> *parts = [NSMutableArray array];
     for (NSDictionary *h in holidays) {
         NSDateComponents *comp = [[NSDateComponents alloc] init];
@@ -509,7 +512,7 @@
         } else {
             [parts addObject:[NSString stringWithFormat:@"%@ %ld 天", h[@"name"], (long)days]];
         }
-        if (parts.count >= 3) break;
+        if (parts.count >= maxCount) break;
     }
     return [parts componentsJoinedByString:@" · "];
 }

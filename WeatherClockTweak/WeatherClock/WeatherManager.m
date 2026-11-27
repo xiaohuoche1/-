@@ -256,11 +256,20 @@ static const NSTimeInterval WCCacheTTL = 600;
     return [text substringWithRange:m.range];
 }
 
-/// 体感温度（本地粗略估算：低温大风加风寒、高温高湿加闷热）
+/// 体感温度（本地粗略估算：偏凉有风加风寒、偏暖高湿加闷热；分段修正避免与实际温度恒等）
 - (NSInteger)feelsLikeWithTemp:(double)t humidity:(NSInteger)rh windLevel:(NSInteger)wl {
     double feel = t;
-    if (wl >= 3 && t < 15) feel -= (wl - 2) * 1.5;
-    if (rh >= 60 && t >= 20) feel += (rh - 60) / 12.0;
+    // 风寒：气温偏凉时，风力越大体感越低；低于 10℃ 修正更明显
+    if (t < 20) {
+        double factor = t < 10 ? 1.6 : 0.8;
+        feel -= wl * 1.0 * factor;
+    }
+    // 闷热：气温偏暖时，湿度越大体感越高；28℃ 以上修正更明显
+    if (t >= 20) {
+        double humidity = MAX(0, rh - 50);
+        double factor = t >= 28 ? 1.4 : 0.8;
+        feel += humidity / 10.0 * factor;
+    }
     return (NSInteger)round(feel);
 }
 
