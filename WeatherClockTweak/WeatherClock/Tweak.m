@@ -389,34 +389,11 @@ static void wc_debug_write(NSString *msg) {
     if (_win) _win.timeRegion = tv;
 }
 
-/// 定时复查：真视图丢失/重建后重新挂载，并同步放行区域；普通 App 前台时收起卡片
+/// 定时复查：真视图丢失/重建后重新挂载，并同步放行区域
 - (void)wc_reprobeTimeTarget {
     @try {
         [self wc_attachTimeView];
-        if (_panel && !_panel.hidden && [self wc_isAppForeground]) [self hidePanel];
     } @catch (NSException *e) { }
-}
-
-/// 判断当前前台是否为普通第三方 App（而非桌面/锁屏/系统界面）
-- (BOOL)wc_isAppForeground {
-    @try {
-        for (UIScene *s in [UIApplication sharedApplication].connectedScenes) {
-            if (![s isKindOfClass:[UIWindowScene class]]) continue;
-            if (s.activationState != UISceneActivationStateForegroundActive) continue;
-            UIWindowScene *ws = (UIWindowScene *)s;
-            for (UIWindow *w in ws.windows) {
-                UIViewController *vc = w.rootViewController;
-                if (!vc) continue;
-                NSString *cls = NSStringFromClass([vc class]);
-                // SpringBoard 自身根 VC 为 SB/SA/ST/SP 前缀私有类；普通 App 根 VC 为系统通用控制器
-                if (![cls hasPrefix:@"SB"] && ![cls hasPrefix:@"SA"] &&
-                    ![cls hasPrefix:@"ST"] && ![cls hasPrefix:@"SP"]) {
-                    return YES;
-                }
-            }
-        }
-    } @catch (NSException *e) { }
-    return NO;
 }
 
 #pragma mark 诊断 dump
@@ -652,10 +629,13 @@ static void wc_debug_write(NSString *msg) {
     if (CACurrentMediaTime() - _panelBornAt < 0.25) return;
     UITouch *t = [event.allTouches anyObject];
     if (!t) return;
+    // 仅在手指抬起（轻点结束）时判定关闭，避免按下/拖动误触发
+    if (t.phase != UITouchPhaseEnded) return;
     CGPoint p = [t locationInView:_win];
-    // 转到卡片本地坐标，命中卡片内部则不关闭
+    // 转到卡片本地坐标：命中卡片本体或其子视图则不关闭
     CGPoint local = [_panel convertPoint:p fromView:_win];
-    if (![_panel pointInside:local withEvent:event]) [self hidePanel];
+    UIView *hit = [_panel hitTest:local withEvent:event];
+    if (!hit) [self hidePanel];
 }
 
 /// 交换 UIWindow sendEvent:，在事件正常分发后观察外部点击（不阻断事件传递）
