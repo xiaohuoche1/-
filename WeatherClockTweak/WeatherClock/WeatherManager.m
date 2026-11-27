@@ -45,19 +45,55 @@ static const NSTimeInterval WCCacheTTL = 600;
         return;
     }
 
-    [self fetchCityCode:city completion:^(NSString * _Nullable code) {
-        if (code.length == 0) {
+    [self fetchCityCodes:city completion:^(NSArray<NSString *> *codes) {
+        if (codes.count == 0) {
             [self finish:[self placeholderWithCity:city] error:nil];
             return;
         }
-        [self fetchWeatherCode:code city:city];
+        [self fetchWeatherCodes:codes city:city];
     }];
 }
 
-#pragma mark - 城市名 → 天气网城市码
+#pragma mark - 城市名 → 天气网城市码候选
 
-- (void)fetchCityCode:(NSString *)city completion:(void (^)(NSString * _Nullable code))done {
-    NSString *enc = [city stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
+/// 去掉行政区划后缀（区/县/市/旗/盟/地区…），保留“州”等地名
+- (NSString *)stripAdminSuffix:(NSString *)name {
+    NSArray *suffixes = @[@"自治区", @"地区", @"盟", @"区", @"县", @"市", @"旗"];
+    for (NSString *suf in suffixes) {
+        if (name.length > suf.length && [name hasSuffix:suf]) {
+            return [name substringToIndex:name.length - suf.length];
+        }
+    }
+    return name;
+}
+
+/// 把 toy1 候选码展开：街道/区县码长度大于 9 时，额外取前 9 位地级市码
+- (NSArray<NSString *> *)expandCandidates:(NSArray<NSString *> *)codes {
+    NSMutableOrderedSet<NSString *> *set = [NSMutableOrderedSet orderedSet];
+    for (NSString *code in codes) {
+        if (![code isKindOfClass:[NSString class]] || code.length == 0) continue;
+        [set addObject:code];
+        if (code.length > 9) [set addObject:[code substringToIndex:9]];
+    }
+    return [set array];
+}
+
+/// 先按原名搜；为空再按去后缀名搜，返回去重保序的城市码列表
+- (void)fetchCityCodes:(NSString *)city completion:(void (^)(NSArray<NSString *> *codes))done {
+    [self queryToy1:city completion:^(NSArray<NSString *> *codes) {
+        if (codes.count) { done(codes); return; }
+        NSString *stripped = [self stripAdminSuffix:city];
+        if (stripped.length && ![stripped isEqualToString:city]) {
+            [self queryToy1:stripped completion:done];
+        } else {
+            done(@[]);
+        }
+    }];
+}
+
+/// 直接请求 toy1 城市搜索，解析 ref 首段城市码
+- (void)queryToy1:(NSString *)name completion:(void (^)(NSArray<NSString *> *codes))done {
+    NSString *enc = [name stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
     NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"https://toy1.weather.com.cn/search?cityname=%@", enc]];
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
     [req setValue:@"https://www.weather.com.cn/" forHTTPHeaderField:@"Referer"];
@@ -65,7 +101,7 @@ static const NSTimeInterval WCCacheTTL = 600;
 
     NSURLSessionDataTask *t = [[NSURLSession sharedSession] dataTaskWithRequest:req
         completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err) {
-        NSString *code = nil;
+        NSArray<NSString *> *codes = @[];
         @try {
             if (data) {
                 NSString *jsonp = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
@@ -75,74 +111,109 @@ static const NSTimeInterval WCCacheTTL = 600;
                     [s replaceOccurrencesOfString:@")" withString:@"" options:0 range:NSMakeRange(0, s.length)];
                     NSArray *arr = [NSJSONSerialization JSONObjectWithData:[s dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
                     if ([arr isKindOfClass:[NSArray class]] && arr.count) {
-                        NSString *ref = [arr[0] isKindOfClass:[NSDictionary class]] ? arr[0][@"ref"] : nil;
-                        if ([ref isKindOfClass:[NSString class]] && ref.length) {
-                            code = [ref componentsSeparatedByString:@"~"].firstObject;
+                        NSMutableOrderedSet<NSString *> *set = [NSMutableOrderedSet orderedSet];
+                        for (id item in arr) {
+                            if (![item isKindOfClass:[NSDictionary class]]) continue;
+                            NSString *ref = item[@"ref"];
+                            if ([ref isKindOfClass:[NSString class]] && ref.length) {
+                                NSString *code = [ref componentsSeparatedByString:@"~"].firstObject;
+                                if (code.length) [set addObject:code];
+                            }
                         }
+                        codes = [set array];
                     }
                 }
             }
         } @catch (NSException *e) { }
-        dispatch_async(dispatch_get_main_queue(), ^{ done(code); });
+        dispatch_async(dispatch_get_main_queue(), ^{ done(codes); });
     }];
     [t resume];
 }
 
-#pragma mark - 城市码 → 天气
+#pragma mark - 城市码 → 天气（逐个候选尝试）
 
-- (void)fetchWeatherCode:(NSString *)code city:(NSString *)city {
+- (void)fetchWeatherCodes:(NSArray<NSString *> *)codes city:(NSString *)city {
+    NSMutableArray<NSString *> *mut = [NSMutableArray arrayWithArray:[self expandCandidates:codes]];
+    [self tryNextCode:mut city:city];
+}
+
+- (void)tryNextCode:(NSMutableArray<NSString *> *)codes city:(NSString *)city {
+    NSString *code = codes.firstObject;
+    if (!code) {
+        [self finish:[self placeholderWithCity:city] error:nil];
+        return;
+    }
+    [codes removeObjectAtIndex:0];
+
     NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"http://t.weather.itboy.net/api/weather/city/%@", code]];
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
     req.timeoutInterval = 12;
 
     NSURLSessionDataTask *t = [[NSURLSession sharedSession] dataTaskWithRequest:req
         completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err) {
-        WCCurrentCondition *cond = [self placeholderWithCity:city];
+        BOOL ok = NO;
+        WCCurrentCondition *cond = nil;
         @try {
             if (data) {
                 NSDictionary *json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-                NSDictionary *d = json[@"data"];
-                if ([d isKindOfClass:[NSDictionary class]]) {
-                    double nowTemp = [[self numberFromText:[d[@"wendu"] description]] doubleValue];
-                    NSInteger humidity = [self extractInt:[d[@"shidu"] description]];
-                    cond.tempC = (NSInteger)round(nowTemp);
-                    cond.aqiLevel = [d[@"quality"] description].length ? d[@"quality"] : @"--";
-
-                    NSArray *forecast = d[@"forecast"];
-                    if ([forecast isKindOfClass:[NSArray class]] && forecast.count) {
-                        NSDictionary *today = forecast[0];
-                        cond.conditionText = [today[@"type"] description];
-                        cond.lowC  = [self extractInt:[today[@"low"] description]];
-                        cond.highC = [self extractInt:[today[@"high"] description]];
-                        NSInteger windLevel = [self extractInt:[today[@"fl"] description]];
-                        cond.windText = [NSString stringWithFormat:@"%@ %@",
-                                         [today[@"fx"] description], [today[@"fl"] description]];
-                        cond.aqi = [today[@"aqi"] integerValue];
-                        cond.feelsLikeC = [self feelsLikeWithTemp:nowTemp humidity:humidity windLevel:windLevel];
-
-                        // 未来三天预报：今天、明天、后天
-                        NSMutableArray<WCDayForecast *> *days = [NSMutableArray array];
-                        for (NSInteger i = 0; i < forecast.count && days.count < 3; i++) {
-                            NSDictionary *f = forecast[i];
-                            WCDayForecast *day = [[WCDayForecast alloc] init];
-                            day.weekday = [f[@"week"] description];
-                            day.conditionText = [f[@"type"] description];
-                            day.iconName = [self iconNameForText:day.conditionText];
-                            day.lowC  = [self extractInt:[f[@"low"] description]];
-                            day.highC = [self extractInt:[f[@"high"] description]];
-                            [days addObject:day];
-                        }
-                        cond.forecasts = days;
-                        cond.dressTip = [self dressTipForLow:cond.lowC condition:cond.conditionText];
-                    }
+                if ([json[@"status"] integerValue] == 200 && [json[@"data"] isKindOfClass:[NSDictionary class]]) {
+                    cond = [self parseWeather:json city:city];
+                    ok = (cond.forecasts.count > 0);
                 }
             }
         } @catch (NSException *e) { }
-        self.cached = cond;
-        self.cachedAt = [[NSDate date] timeIntervalSince1970];
-        dispatch_async(dispatch_get_main_queue(), ^{ [self finish:cond error:nil]; });
+
+        if (ok && cond) {
+            self.cached = cond;
+            self.cachedAt = [[NSDate date] timeIntervalSince1970];
+            dispatch_async(dispatch_get_main_queue(), ^{ [self finish:cond error:nil]; });
+        } else {
+            dispatch_async(dispatch_get_main_queue(), ^{ [self tryNextCode:codes city:city]; });
+        }
     }];
     [t resume];
+}
+
+/// 解析 itboy 响应为天气条件；返回 nil 表示数据不完整
+- (nullable WCCurrentCondition *)parseWeather:(NSDictionary *)json city:(NSString *)city {
+    NSDictionary *d = json[@"data"];
+    NSDictionary *cityInfo = json[@"cityInfo"];
+    NSString *cityName = [cityInfo isKindOfClass:[NSDictionary class]] ? [cityInfo[@"city"] description] : nil;
+    WCCurrentCondition *cond = [self placeholderWithCity:cityName.length ? cityName : city];
+    if (![d isKindOfClass:[NSDictionary class]]) return nil;
+
+    double nowTemp = [[self numberFromText:[d[@"wendu"] description]] doubleValue];
+    NSInteger humidity = [self extractInt:[d[@"shidu"] description]];
+    cond.tempC = (NSInteger)round(nowTemp);
+    cond.aqiLevel = [d[@"quality"] description].length ? d[@"quality"] : @"--";
+
+    NSArray *forecast = d[@"forecast"];
+    if (!([forecast isKindOfClass:[NSArray class]] && forecast.count)) return nil;
+
+    NSDictionary *today = forecast[0];
+    cond.conditionText = [today[@"type"] description];
+    cond.lowC  = [self extractInt:[today[@"low"] description]];
+    cond.highC = [self extractInt:[today[@"high"] description]];
+    NSInteger windLevel = [self extractInt:[today[@"fl"] description]];
+    cond.windText = [NSString stringWithFormat:@"%@ %@",
+                     [today[@"fx"] description], [today[@"fl"] description]];
+    cond.aqi = [today[@"aqi"] integerValue];
+    cond.feelsLikeC = [self feelsLikeWithTemp:nowTemp humidity:humidity windLevel:windLevel];
+
+    NSMutableArray<WCDayForecast *> *days = [NSMutableArray array];
+    for (NSInteger i = 0; i < forecast.count && days.count < 3; i++) {
+        NSDictionary *f = forecast[i];
+        WCDayForecast *day = [[WCDayForecast alloc] init];
+        day.weekday = [f[@"week"] description];
+        day.conditionText = [f[@"type"] description];
+        day.iconName = [self iconNameForText:day.conditionText];
+        day.lowC  = [self extractInt:[f[@"low"] description]];
+        day.highC = [self extractInt:[f[@"high"] description]];
+        [days addObject:day];
+    }
+    cond.forecasts = days;
+    cond.dressTip = [self dressTipForLow:cond.lowC condition:cond.conditionText];
+    return cond;
 }
 
 #pragma mark - 占位
