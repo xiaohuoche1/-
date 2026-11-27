@@ -18,7 +18,10 @@ NSString *const kWCCardTextColor    = @"WCCardTextColor";
 @implementation WCPPrefs
 
 + (NSUserDefaults *)defaults {
-    return [[NSUserDefaults alloc] initWithSuiteName:kWCPreferenceSuite];
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCPreferenceSuite];
+    // 设置在 Preferences 进程写入，注入 SpringBoard 的本进程需先与磁盘对齐，避免读到内存里的旧值
+    [d synchronize];
+    return d;
 }
 
 + (BOOL)boolForKey:(NSString *)key default:(BOOL)def {

@@ -8,6 +8,7 @@ static const NSTimeInterval WCCacheTTL = 600;
 @interface WeatherManager ()
 @property (nonatomic, copy)   WCWeatherCompletion pending;
 @property (nonatomic, strong, nullable) WCCurrentCondition *cached;
+@property (nonatomic, copy)   NSString *cachedCity;
 @property (nonatomic, assign) NSTimeInterval cachedAt;
 @end
 
@@ -34,8 +35,11 @@ static const NSTimeInterval WCCacheTTL = 600;
     NSString *city = [[WCPPrefs stringForKey:kWCWeatherCity default:@""]
                       stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 
-    // 缓存有效期内直接复用
-    if (self.cached && ([[NSDate date] timeIntervalSince1970] - self.cachedAt) < WCCacheTTL) {
+    // 缓存有效期内、且对应同一城市才复用；改城市后丢弃旧缓存重新请求
+    BOOL cacheHit = self.cached
+        && ([[NSDate date] timeIntervalSince1970] - self.cachedAt) < WCCacheTTL
+        && [self.cachedCity isEqualToString:city];
+    if (cacheHit) {
         [self finish:self.cached error:nil];
         return;
     }
@@ -165,6 +169,7 @@ static const NSTimeInterval WCCacheTTL = 600;
 
         if (ok && cond) {
             self.cached = cond;
+            self.cachedCity = city;
             self.cachedAt = [[NSDate date] timeIntervalSince1970];
             dispatch_async(dispatch_get_main_queue(), ^{ [self finish:cond error:nil]; });
         } else {
