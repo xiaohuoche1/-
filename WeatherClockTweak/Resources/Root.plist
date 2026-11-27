@@ -70,6 +70,18 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCShowForecast</string>
+			<key>label</key>
+			<string>三天预报</string>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
 			<string>配色</string>
@@ -167,6 +179,18 @@
 			<string>WCShowBattery</string>
 			<key>label</key>
 			<string>电池温度</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCShowHoliday</string>
+			<key>label</key>
+			<string>节假日倒计时</string>
 		</dict>
 		<dict>
 			<key>cell</key>

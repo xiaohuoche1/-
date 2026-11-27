@@ -20,6 +20,7 @@
 @property (nonatomic, strong) NSMutableArray<UILabel *> *forecastCondLabels;
 @property (nonatomic, strong) NSMutableArray<UILabel *> *forecastTempLabels;
 @property (nonatomic, strong) UILabel *dressLabel;
+@property (nonatomic, strong) UILabel *holidayLabel;
 
 @property (nonatomic, strong) UIStackView *bottomStack;
 @property (nonatomic, strong) UILabel *speedLabel;
@@ -135,6 +136,14 @@
 
     // 天气区块
     [self setupWeatherBlock];
+
+    // 节假日倒计时（单独一行）
+    self.holidayLabel = [self makeLabel];
+    self.holidayLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.holidayLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
+    self.holidayLabel.textAlignment = NSTextAlignmentCenter;
+    self.holidayLabel.numberOfLines = 0;
+    [self.mainStack addArrangedSubview:self.holidayLabel];
 
     // 网速（单独一行）
     self.speedLabel = [self makeLabel];
@@ -270,6 +279,7 @@
     self.dateLabel.textColor = sub;
     self.cityLabel.textColor = weak;
     self.speedLabel.textColor = sub;
+    self.holidayLabel.textColor = sub;
     self.powerLabel.textColor = sub;
     self.batteryLabel.textColor = sub;
     self.uptimeLabel.textColor = sub;
@@ -324,7 +334,8 @@
     }
 
     NSArray<WCDayForecast *> *days = c.forecasts;
-    self.forecastStack.hidden = (days.count == 0);
+    BOOL showForecast = [WCPPrefs boolForKey:kWCShowForecast default:YES];
+    self.forecastStack.hidden = !showForecast || (days.count == 0);
     NSArray *dayPrefix = @[@"今天", @"明天", @"后天"];
     for (NSInteger i = 0; i < self.forecastWeekLabels.count; i++) {
         UILabel *week = self.forecastWeekLabels[i];
@@ -371,6 +382,15 @@
     self.uptimeLabel.hidden = !showUptime;
     self.powerLabel.hidden = !showPower;
     self.batteryLabel.hidden = !showBattery;
+
+    BOOL showHoliday = [WCPPrefs boolForKey:kWCShowHoliday default:YES];
+    if (showHoliday) {
+        NSString *ht = [self holidayCountdownText];
+        self.holidayLabel.text = ht;
+        self.holidayLabel.hidden = (ht.length == 0);
+    } else {
+        self.holidayLabel.hidden = YES;
+    }
 
     self.uptimeLabel.text = [self uptimeText];
     self.powerLabel.text = [self powerText];
@@ -454,6 +474,44 @@
 
 - (void)stopSpeedMonitor {
     [self.speedMonitor stop];
+}
+
+#pragma mark - 节假日倒计时
+
+/// 本地内置法定节日（公历日期；农历节日按当年公历日期写入），返回未来最近 3 个节日及剩余天数
+- (NSString *)holidayCountdownText {
+    NSArray<NSDictionary *> *holidays = @[
+        @{@"name": @"元旦",     @"y": @2027, @"m": @1,  @"d": @1},
+        @{@"name": @"春节",     @"y": @2027, @"m": @2,  @"d": @6},
+        @{@"name": @"清明",     @"y": @2027, @"m": @4,  @"d": @5},
+        @{@"name": @"劳动节",   @"y": @2027, @"m": @5,  @"d": @1},
+        @{@"name": @"端午",     @"y": @2027, @"m": @6,  @"d": @9},
+        @{@"name": @"中秋",     @"y": @2027, @"m": @9,  @"d": @15},
+        @{@"name": @"国庆",     @"y": @2027, @"m": @10, @"d": @1},
+    ];
+
+    NSCalendar *cal = [NSCalendar currentCalendar];
+    NSDateComponents *todayComp = [cal components:NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay fromDate:[NSDate date]];
+    NSDate *today = [cal dateFromComponents:todayComp];
+
+    NSMutableArray<NSString *> *parts = [NSMutableArray array];
+    for (NSDictionary *h in holidays) {
+        NSDateComponents *comp = [[NSDateComponents alloc] init];
+        comp.year = [h[@"y"] integerValue];
+        comp.month = [h[@"m"] integerValue];
+        comp.day = [h[@"d"] integerValue];
+        NSDate *hd = [cal dateFromComponents:comp];
+        if (!hd) continue;
+        NSInteger days = [cal components:NSCalendarUnitDay fromDate:today toDate:hd options:0].day;
+        if (days < 0) continue;
+        if (days == 0) {
+            [parts addObject:[NSString stringWithFormat:@"%@ 今天", h[@"name"]]];
+        } else {
+            [parts addObject:[NSString stringWithFormat:@"%@ %ld 天", h[@"name"], (long)days]];
+        }
+        if (parts.count >= 3) break;
+    }
+    return [parts componentsJoinedByString:@" · "];
 }
 
 #pragma mark - 开机时长
