@@ -41,6 +41,12 @@ static const NSTimeInterval WCLocateTimeout = 8;
                       stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     self.fallbackCity = city;
 
+    // 缓存有效期内直接复用
+    if (self.cached && ([[NSDate date] timeIntervalSince1970] - self.cachedAt) < WCCacheTTL) {
+        [self finish:self.cached error:nil];
+        return;
+    }
+
     // 既没授权定位、又没填手动城市：返回空占位
     if (city.length == 0 && ![self locationAuthorized]) {
         [self finish:[self placeholderWithCity:@""] error:nil];
