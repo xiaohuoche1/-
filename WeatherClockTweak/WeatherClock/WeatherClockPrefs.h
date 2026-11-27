@@ -47,6 +47,14 @@ extern NSString *const kWCCardBgColor;
 extern NSString *const kWCCardBgAlpha;
 /// 字体颜色（hex 字符串，如 #1A1A1A）
 extern NSString *const kWCCardTextColor;
+/// 总开关：关闭后插件不拦截状态栏触摸、不呼出卡片
+extern NSString *const kWCEnabled;
+/// 呼出方式：single=单击 / double=双击 / long=长按
+extern NSString *const kWCGestureMode;
+/// 开关：卡片边框流光转圈特效
+extern NSString *const kWCBorderEffect;
+/// 边框颜色（hex 字符串，留空跟随字体颜色）
+extern NSString *const kWCBorderColor;
 
 @interface WCPPrefs : NSObject
 

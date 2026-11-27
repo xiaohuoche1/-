@@ -6,6 +6,7 @@ static NSString *const kWCCityKey   = @"WCCityName";
 static NSString *const kWCWeatherCityKey = @"WCWeatherCity";
 static NSString *const kWCCardBgKey = @"WCCardBgColor";
 static NSString *const kWCCardTextKey = @"WCCardTextColor";
+static NSString *const kWCBorderColorKey = @"WCBorderColor";
 static NSString *const kWCCustomHolidayNameKey = @"WCCustomHolidayName";
 static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
 
@@ -68,6 +69,19 @@ static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
 - (void)setWCCardTextColor:(NSString *)value {
     NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
     [d setObject:value ?: @"" forKey:kWCCardTextKey];
+}
+
+/// 边框颜色：读取
+- (NSString *)WCBorderColor {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSString *s = [d stringForKey:kWCBorderColorKey];
+    return s.length ? s : @"";
+}
+
+/// 边框颜色：写入
+- (void)setWCBorderColor:(NSString *)value {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setObject:value ?: @"" forKey:kWCBorderColorKey];
 }
 
 /// 自定义节日名称：读取

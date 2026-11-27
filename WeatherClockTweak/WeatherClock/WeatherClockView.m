@@ -37,6 +37,9 @@
 @property (nonatomic, strong) CAShapeLayer *arrowLayer;
 @property (nonatomic, strong) NSMutableArray<UIView *> *dividers;
 @property (nonatomic, strong) NSMutableArray<UIView *> *dividerOwners;
+@property (nonatomic, strong) CAShapeLayer *borderLayer;
+@property (nonatomic, assign) CGFloat borderPerimeter;
+@property (nonatomic, strong) UIColor *textColor;
 @end
 
 @implementation WeatherClockView
@@ -61,11 +64,30 @@
     self.arrowLayer = [CAShapeLayer layer];
     self.arrowLayer.fillColor = self.backgroundColor.CGColor;
     [self.layer addSublayer:self.arrowLayer];
+
+    // 边框流光层：圆角矩形描边，dash 段沿边框循环转动（开关控制显隐与动画）
+    self.borderLayer = [CAShapeLayer layer];
+    self.borderLayer.fillColor = [UIColor clearColor].CGColor;
+    self.borderLayer.lineWidth = 2;
+    self.borderLayer.lineJoin = kCALineJoinRound;
+    self.borderLayer.hidden = YES;
+    [self.layer addSublayer:self.borderLayer];
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
     [self layoutArrow];
+    [self layoutBorder];
+}
+
+- (void)layoutBorder {
+    CGRect inset = CGRectInset(self.bounds, 1, 1);
+    if (inset.size.width <= 0 || inset.size.height <= 0) return;
+    UIBezierPath *p = [UIBezierPath bezierPathWithRoundedRect:inset cornerRadius:23];
+    self.borderLayer.path = p.CGPath;
+    self.borderPerimeter = 2 * (inset.size.width + inset.size.height);
+    CGFloat arc = self.borderPerimeter * 0.25;
+    self.borderLayer.lineDashPattern = @[@(arc), @(self.borderPerimeter - arc)];
 }
 
 - (void)layoutArrow {
@@ -291,6 +313,7 @@
     }
     self.backgroundColor = [bg colorWithAlphaComponent:[self bgAlpha]];
     self.arrowLayer.fillColor = self.backgroundColor.CGColor;
+    self.textColor = txt;
 
     self.clockLabel.textColor = txt;
     self.weatherNowLabel.textColor = txt;
@@ -362,6 +385,29 @@
         [self.dividers addObject:d];
         [self.dividerOwners addObject:v];
     }
+}
+
+/// 边框流光转圈特效：开关控制显隐与动画；颜色可自定义，留空跟随字体颜色
+- (void)applyBorderEffect {
+    BOOL on = [WCPPrefs boolForKey:kWCBorderEffect default:NO];
+    if (!on) {
+        self.borderLayer.hidden = YES;
+        [self.borderLayer removeAllAnimations];
+        return;
+    }
+    NSString *hex = [WCPPrefs stringForKey:kWCBorderColor default:@""];
+    UIColor *border = [self wc_colorFromHex:hex default:self.textColor];
+    self.borderLayer.strokeColor = border.CGColor;
+    self.borderLayer.hidden = NO;
+
+    [self.borderLayer removeAllAnimations];
+    CABasicAnimation *anim = [CABasicAnimation animationWithKeyPath:@"lineDashPhase"];
+    anim.fromValue = @0;
+    anim.toValue = @(-self.borderPerimeter);
+    anim.duration = 2.4;
+    anim.repeatCount = INFINITY;
+    anim.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
+    [self.borderLayer addAnimation:anim forKey:@"borderSpin"];
 }
 
 #pragma mark - 数据刷新
@@ -470,6 +516,7 @@
         self.dividers[i].hidden = !showDivider || owner.hidden;
     }
 
+    [self applyBorderEffect];
     [self setNeedsLayout];
 }
 

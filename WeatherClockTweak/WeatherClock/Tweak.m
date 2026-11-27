@@ -115,6 +115,7 @@ static void wc_install_crash_guard(void) {
     WCCatcherWindow *_win;
     UIView *_catcher;
     UITapGestureRecognizer *_tap;
+    UILongPressGestureRecognizer *_longPress;
     WeatherClockView *_panel;
 }
 
@@ -184,6 +185,7 @@ static void wc_install_crash_guard(void) {
         _win = nil;
         _catcher = nil;
         _tap = nil;
+        _longPress = nil;
     } @catch (NSException *e) { }
 }
 
@@ -204,6 +206,8 @@ static void wc_install_crash_guard(void) {
 
 - (void)setupOverlay {
     if (_win) return;
+    // 总开关关闭：不建拦截窗口，状态栏触摸完全放行给系统
+    if (![WCPPrefs boolForKey:kWCEnabled default:YES]) return;
 
     @try {
         // 优先挂到当前活跃的 UIWindowScene，否则退回 initWithFrame
@@ -229,17 +233,33 @@ static void wc_install_crash_guard(void) {
         _catcher = [[UIView alloc] initWithFrame:CGRectMake(12, 4, 104, 45)];
         _catcher.backgroundColor = [UIColor colorWithWhite:0.5 alpha:0.001];
         _catcher.userInteractionEnabled = YES;
-        _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
-        _tap.numberOfTapsRequired = 1;
-        [_catcher addGestureRecognizer:_tap];
         [_win addSubview:_catcher];
 
         _win.tapRegion = _catcher;
+        [self wc_rebuildGesture];
         [self wc_refreshCatchable];
         _win.hidden = NO;
     } @catch (NSException *e) {
         _win = nil;
         _catcher = nil;
+    }
+}
+
+/// 按设置的呼出方式重建状态栏触摸手势：单击 / 双击 / 长按
+- (void)wc_rebuildGesture {
+    if (!_catcher) return;
+    if (_tap) { [_catcher removeGestureRecognizer:_tap]; _tap = nil; }
+    if (_longPress) { [_catcher removeGestureRecognizer:_longPress]; _longPress = nil; }
+
+    NSString *mode = [WCPPrefs stringForKey:kWCGestureMode default:@"single"];
+    if ([mode isEqualToString:@"long"]) {
+        _longPress = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleLongPress:)];
+        _longPress.minimumPressDuration = 0.35;
+        [_catcher addGestureRecognizer:_longPress];
+    } else {
+        _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
+        _tap.numberOfTapsRequired = [mode isEqualToString:@"double"] ? 2 : 1;
+        [_catcher addGestureRecognizer:_tap];
     }
 }
 
@@ -291,7 +311,16 @@ static void wc_install_crash_guard(void) {
 
 - (void)handleTap:(UITapGestureRecognizer *)g {
     if (g.state != UIGestureRecognizerStateEnded) return;
+    if (![WCPPrefs boolForKey:kWCEnabled default:YES]) return;
     if ([self wc_isLandscape]) return;   // 横屏屏蔽呼出
+    [self ensureOverlay];
+    [self togglePanel];
+}
+
+- (void)handleLongPress:(UILongPressGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateBegan) return;
+    if (![WCPPrefs boolForKey:kWCEnabled default:YES]) return;
+    if ([self wc_isLandscape]) return;
     [self ensureOverlay];
     [self togglePanel];
 }
@@ -338,12 +367,16 @@ static void wc_install_crash_guard(void) {
 }
 
 - (void)preferencesChanged {
-    if (!_win) return;
-    if (!_panel) return;
-    // 偏好通知可能在 dispatch 工作线程投递，必须切回主线程再刷新 UI，否则 QuartzCore 在后台线程操作 layer 会 abort
+    BOOL enabled = [WCPPrefs boolForKey:kWCEnabled default:YES];
     dispatch_async(dispatch_get_main_queue(), ^{
         @try {
-            [self->_panel refreshPreferences];
+            if (!enabled) {
+                [self teardown];   // 总开关关闭：释放拦截窗口与面板
+                return;
+            }
+            [self ensureOverlay];
+            [self wc_rebuildGesture];   // 呼出方式变更后重建手势
+            if (self->_panel) [self->_panel refreshPreferences];
         } @catch (NSException *e) { }
     });
 }

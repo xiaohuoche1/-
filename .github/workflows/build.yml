@@ -19,7 +19,7 @@ jobs:
 
     env:
       SCHEME: ${{ matrix.scheme }}
-      PKGVER: 2.2.2
+      PKGVER: 2.2.3
 
     steps:
       - name: Checkout 源码
@@ -44,7 +44,7 @@ jobs:
 
       - name: 编译 ${{ matrix.scheme }} 包
         working-directory: WeatherClockTweak
-        run: make clean package THEOS_PACKAGE_SCHEME=${{ matrix.scheme }}
+        run: make clean package THEOS_PACKAGE_SCHEME=${{ matrix.scheme }} THEOS_PACKAGE_DEBUG=0
 
       - name: 解包重签 dylib 与偏好 bundle 二进制
         working-directory: WeatherClockTweak
@@ -53,6 +53,9 @@ jobs:
           rm -rf /tmp/fix && mkdir -p /tmp/fix/root/DEBIAN
           dpkg-deb -x packages/*.deb /tmp/fix/root
           dpkg-deb -e packages/*.deb /tmp/fix/root/DEBIAN
+
+          # 版本号只保留纯数字，去掉 theos 自动追加的修订号与 debug 后缀
+          sed -i "s/^Version: .*/Version: ${PKGVER}/" /tmp/fix/root/DEBIAN/control
 
           # 1) 主 dylib：空签（不嵌 entitlement）
           DYLIB=$(find /tmp/fix/root -name 'WeatherClock.dylib')

@@ -8,6 +8,50 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
+			<string>通用</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCEnabled</string>
+			<key>label</key>
+			<string>启用插件</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>label</key>
+			<string>呼出方式</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCGestureMode</string>
+			<key>default</key>
+			<string>single</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>validTitles</key>
+			<array>
+				<string>单击打开</string>
+				<string>双击打开</string>
+				<string>长按打开</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>single</string>
+				<string>double</string>
+				<string>long</string>
+			</array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
 			<string>时钟</string>
 		</dict>
 		<dict>
@@ -165,6 +209,32 @@
 			<real>0</real>
 			<key>max</key>
 			<real>100</real>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCBorderEffect</string>
+			<key>label</key>
+			<string>边框流光转圈</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCBorderColor</string>
+			<key>label</key>
+			<string>边框颜色</string>
+			<key>placeholder</key>
+			<string>#1A1A1A</string>
+			<key>default</key>
+			<string></string>
 		</dict>
 		<dict>
 			<key>cell</key>
