@@ -78,6 +78,7 @@ static void wc_install_crash_guard(void) {
 @interface WCCatcherWindow : UIWindow
 @property (nonatomic, weak) UIView *tapRegion;
 @property (nonatomic, weak) UIView *panelView;
+@property (nonatomic, weak) UIView *timeRegion;
 @end
 
 @implementation WCCatcherWindow
@@ -91,9 +92,9 @@ static void wc_install_crash_guard(void) {
     return CGRectContainsPoint(view.bounds, p);
 }
 
-/// 只有落在时间区或卡片上才拦截，其他触摸交给下层窗口
+/// 落在真实时间视图内时放行给系统（由其自身手势触发）；其余时间区/卡片才拦截
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
-    if (!self.tapRegion && !self.panelView) return nil;
+    if ([self wc_pointInside:self.timeRegion point:point]) return nil;
     BOOL inTap = [self wc_pointInside:self.tapRegion point:point];
     BOOL inPanel = [self wc_pointInside:self.panelView point:point];
     if (!inTap && !inPanel) return nil;
@@ -116,6 +117,9 @@ static void wc_install_crash_guard(void) {
     UIView *_catcher;
     UITapGestureRecognizer *_tap;
     UILongPressGestureRecognizer *_longPress;
+    __weak UIView *_timeView;
+    NSArray<UIGestureRecognizer *> *_timeGestures;
+    NSTimer *_reprobeTimer;
     WeatherClockView *_panel;
 }
 
@@ -160,6 +164,11 @@ static void wc_install_crash_guard(void) {
                selector:@selector(orientationChanged)
                    name:UIDeviceOrientationDidChangeNotification
                  object:nil];
+        // 低频定时复查：系统时间视图可能在主屏/锁屏/切 App 时重建，重新挂载真视图手势
+        _reprobeTimer = [NSTimer scheduledTimerWithTimeInterval:2.0 repeats:YES
+                                                          target:self
+                                                        selector:@selector(wc_reprobeTimeTarget)
+                                                        userInfo:nil];
     }
     return self;
 }
@@ -171,6 +180,8 @@ static void wc_install_crash_guard(void) {
 /// 场景退出/断开/失活：隐藏并释放窗口与面板，避免层级切换后残留野指针
 - (void)teardown {
     @try {
+        if (_reprobeTimer) { [_reprobeTimer invalidate]; _reprobeTimer = nil; }
+        [self wc_detachTimeGestures];
         if (_panel) {
             [_panel stopTicker];
             [_panel removeFromSuperview];
@@ -179,6 +190,7 @@ static void wc_install_crash_guard(void) {
         if (_win) {
             _win.panelView = nil;
             _win.tapRegion = nil;
+            _win.timeRegion = nil;
             [_win.subviews makeObjectsPerformSelector:@selector(removeFromSuperview)];
             _win.hidden = YES;
         }
@@ -237,6 +249,7 @@ static void wc_install_crash_guard(void) {
 
         _win.tapRegion = _catcher;
         [self wc_rebuildGesture];
+        [self wc_attachTimeView];
         [self wc_refreshCatchable];
         _win.hidden = NO;
     } @catch (NSException *e) {
@@ -245,22 +258,93 @@ static void wc_install_crash_guard(void) {
     }
 }
 
-/// 按设置的呼出方式重建状态栏触摸手势：单击 / 双击 / 长按
+/// 按设置的呼出方式在指定视图上安装手势：单击 / 双击 / 长按，返回装好的手势
+- (NSArray<UIGestureRecognizer *> *)wc_gesturesForView:(UIView *)v {
+    NSMutableArray<UIGestureRecognizer *> *g = [NSMutableArray array];
+    NSString *mode = [WCPPrefs stringForKey:kWCGestureMode default:@"single"];
+    if ([mode isEqualToString:@"long"]) {
+        UILongPressGestureRecognizer *lp = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleLongPress:)];
+        lp.minimumPressDuration = 0.35;
+        [v addGestureRecognizer:lp];
+        [g addObject:lp];
+    } else {
+        UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
+        tap.numberOfTapsRequired = [mode isEqualToString:@"double"] ? 2 : 1;
+        [v addGestureRecognizer:tap];
+        [g addObject:tap];
+    }
+    return g;
+}
+
+/// 兜底矩形热区上的手势（真视图缺失/重建期间仍可呼出）
 - (void)wc_rebuildGesture {
     if (!_catcher) return;
     if (_tap) { [_catcher removeGestureRecognizer:_tap]; _tap = nil; }
     if (_longPress) { [_catcher removeGestureRecognizer:_longPress]; _longPress = nil; }
 
     NSString *mode = [WCPPrefs stringForKey:kWCGestureMode default:@"single"];
-    if ([mode isEqualToString:@"long"]) {
-        _longPress = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleLongPress:)];
-        _longPress.minimumPressDuration = 0.35;
-        [_catcher addGestureRecognizer:_longPress];
-    } else {
-        _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
-        _tap.numberOfTapsRequired = [mode isEqualToString:@"double"] ? 2 : 1;
-        [_catcher addGestureRecognizer:_tap];
+    NSArray<UIGestureRecognizer *> *gs = [self wc_gesturesForView:_catcher];
+    for (UIGestureRecognizer *g in gs) {
+        if ([g isKindOfClass:[UITapGestureRecognizer class]]) _tap = (UITapGestureRecognizer *)g;
+        else if ([g isKindOfClass:[UILongPressGestureRecognizer class]]) _longPress = (UILongPressGestureRecognizer *)g;
     }
+}
+
+#pragma mark 真实时间视图定位（优先）+ 热区兜底
+
+/// 判断文本是否为状态栏时间（24h "14:05" / 12h "2:05 PM"）
+- (BOOL)wc_textIsTime:(NSString *)text {
+    if (text.length == 0) return NO;
+    NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"^\\s*\\d{1,2}:\\d{2}" options:0 error:nil];
+    return [re firstMatchInString:text options:0 range:NSMakeRange(0, text.length)] != nil;
+}
+
+/// 递归在视图树里找时间显示视图：优先类名含 Time/Clock，其次文本匹配时间的 label
+- (UIView *)wc_searchTimeView:(UIView *)view {
+    if (!view) return nil;
+    NSString *cls = NSStringFromClass([view class]);
+    if ([cls containsString:@"Time"] || [cls containsString:@"Clock"]) return view;
+    if ([view isKindOfClass:[UILabel class]] && [self wc_textIsTime:[(UILabel *)view text]]) return view;
+    for (UIView *sub in view.subviews) {
+        UIView *hit = [self wc_searchTimeView:sub];
+        if (hit) return hit;
+    }
+    return nil;
+}
+
+/// 遍历所有窗口定位真实时间视图（状态栏层级可能随主屏/锁屏/App 切换重建）
+- (UIView *)wc_locateTimeView {
+    NSArray<UIWindow *> *windows = [UIApplication sharedApplication].windows;
+    for (UIWindow *w in windows) {
+        UIView *hit = [self wc_searchTimeView:w];
+        if (hit) return hit;
+    }
+    return nil;
+}
+
+- (void)wc_detachTimeGestures {
+    for (UIGestureRecognizer *g in _timeGestures) {
+        [g.view removeGestureRecognizer:g];
+    }
+    _timeGestures = nil;
+    _timeView = nil;
+}
+
+/// 给真实时间视图挂手势；挂不上则保留兜底矩形热区
+- (void)wc_attachTimeView {
+    UIView *tv = [self wc_locateTimeView];
+    if (!tv) { [self wc_detachTimeGestures]; if (_win) _win.timeRegion = nil; return; }
+    if (_timeView == tv) { if (_win) _win.timeRegion = tv; return; }
+    [self wc_detachTimeGestures];
+    _timeView = tv;
+    _timeGestures = [self wc_gesturesForView:tv];
+    tv.userInteractionEnabled = YES;
+    if (_win) _win.timeRegion = tv;
+}
+
+/// 定时复查：真视图丢失/重建后重新挂载，并同步放行区域
+- (void)wc_reprobeTimeTarget {
+    @try { [self wc_attachTimeView]; } @catch (NSException *e) { }
 }
 
 #pragma mark 方向判断
@@ -305,6 +389,7 @@ static void wc_install_crash_guard(void) {
 /// 方向发生变化：转横屏时收起已展开卡片并屏蔽触摸
 - (void)orientationChanged {
     [self wc_refreshCatchable];
+    [self wc_reprobeTimeTarget];
 }
 
 #pragma mark 点击
@@ -376,6 +461,7 @@ static void wc_install_crash_guard(void) {
             }
             [self ensureOverlay];
             [self wc_rebuildGesture];   // 呼出方式变更后重建手势
+            [self wc_attachTimeView];
             if (self->_panel) [self->_panel refreshPreferences];
         } @catch (NSException *e) { }
     });
