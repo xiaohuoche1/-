@@ -44,7 +44,9 @@ jobs:
 
       - name: 编译 ${{ matrix.scheme }} 包
         working-directory: WeatherClockTweak
-        run: make clean package THEOS_PACKAGE_SCHEME=${{ matrix.scheme }} THEOS_PACKAGE_DEBUG=0
+        run: |
+          find . -name '.DS_Store' -delete
+          make clean package THEOS_PACKAGE_SCHEME=${{ matrix.scheme }} THEOS_PACKAGE_DEBUG=0
 
       - name: 解包重签 dylib 与偏好 bundle 二进制
         working-directory: WeatherClockTweak
@@ -76,7 +78,8 @@ jobs:
           echo "== convert plist to binary: $INJPLIST =="
           plutil -convert binary1 "$INJPLIST"
 
-          # 3) 文件属主统一 root:wheel
+          # 3) 文件属主统一 root:wheel，并剔除 macOS 隐藏文件 .DS_Store
+          find /tmp/fix/root -name '.DS_Store' -delete
           sudo chown -R 0:0 /tmp/fix/root || chown -R 0:0 /tmp/fix/root
 
           # 4) 重新打包 deb，文件名区分安装方案
