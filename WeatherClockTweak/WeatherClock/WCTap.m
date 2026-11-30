@@ -116,12 +116,14 @@ static void wc_sendEvent(id self, SEL _cmd, id event) {
 }
 
 static void wc_install(void *ctx) {
-    Class winCls = objc_getClass("UIWindow");
-    if (!winCls || gOrigSendEvent) return;
-    Method m = class_getInstanceMethod(winCls, sel_registerName("sendEvent:"));
-    if (!m) return;
-    gOrigSendEvent = method_getImplementation(m);
-    method_setImplementation(m, (IMP)wc_sendEvent);
+    @try {
+        Class winCls = objc_getClass("UIWindow");
+        if (!winCls || gOrigSendEvent) return;
+        Method m = class_getInstanceMethod(winCls, sel_registerName("sendEvent:"));
+        if (!m) return;
+        gOrigSendEvent = method_getImplementation(m);
+        method_setImplementation(m, (IMP)wc_sendEvent);
+    } @catch (id e) { gOrigSendEvent = NULL; }
 }
 
 __attribute__((constructor))
@@ -130,8 +132,11 @@ static void wc_tap_enter(void) {
     if (!objc_getClass("UIApplication")) return;
     if (!objc_getClass("UIWindow")) return;
 
+    // 只服务第三方 App：所有 com.apple.* 系统进程（含 SpringBoard、设置）一律不装，
+    // 这类进程本来就不需要「点空白收卡片」，还能避开与系统插件互相 swizzle 的高危面。
     CFStringRef bid = CFBundleGetIdentifier(CFBundleGetMainBundle());
-    if (bid && CFStringCompare(bid, CFSTR("com.apple.springboard"), 0) == kCFCompareEqualTo) return;
+    if (!bid) return;
+    if (CFStringHasPrefix(bid, CFSTR("com.apple."))) return;
 
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),
         NULL, wc_state_cb, CFSTR("com.doubao.weatherclock.CardShown"), NULL,
