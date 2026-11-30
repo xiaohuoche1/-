@@ -111,3 +111,5 @@ jobs:
           name: WeatherClock-${{ matrix.scheme }}-deb
           path: WeatherClockTweak/packages/*.deb
           retention-days: 7
+
+# 2.3.4 构建：双引擎 rootless/roothide
