@@ -137,6 +137,7 @@ static void wc_debug_write(NSString *msg) {
 - (void)wc_handleOutsideTouch:(UIEvent *)event window:(UIWindow *)window;
 - (void)wc_handleRemoteTapBlank;
 - (void)wc_handleRemoteIslandTap;
+- (void)wc_playIslandPop;
 @end
 
 @implementation WeatherClockController {
@@ -149,6 +150,7 @@ static void wc_debug_write(NSString *msg) {
     dispatch_source_t _reprobeTimer;
     WeatherClockView *_panel;
     NSTimeInterval _panelBornAt;
+    BOOL _popOnShow;   // 灵动岛触发时播放弹出动画
 }
 
 + (instancetype)shared {
@@ -660,7 +662,7 @@ static void wc_debug_write(NSString *msg) {
     if (!CGRectContainsPoint([self wc_islandRect], p)) return NO;
     if (t.tapCount > 1) return NO;
     if (_panel && !_panel.hidden) [self hidePanel];
-    else { [self ensureOverlay]; [self showPanel]; }
+    else { [self ensureOverlay]; _popOnShow = YES; [self showPanel]; }
     return YES;
 }
 
@@ -696,7 +698,7 @@ static void wc_debug_write(NSString *msg) {
     if (![WCPPrefs boolForKey:kWCDynamicIsland default:NO]) return;
     if ([self wc_isLandscape]) return;
     if (_panel && !_panel.hidden) [self hidePanel];
-    else { [self ensureOverlay]; [self showPanel]; }
+    else { [self ensureOverlay]; _popOnShow = YES; [self showPanel]; }
 }
 
 /// 交换 UIWindow sendEvent:，在事件正常分发后观察外部点击（不阻断事件传递）
@@ -725,6 +727,48 @@ static void wc_broadcast_card(BOOL shown) {
         NULL, NULL, true);
 }
 
+/// 灵动岛式弹出：从灵动岛位置以小尺寸+胶囊圆角弹开，弹性放大到卡片原尺寸
+- (void)wc_playIslandPop {
+    if (!_panel || !_panel.superview) return;
+    @try {
+        [_panel.superview layoutIfNeeded];
+        CGRect island = [self wc_islandRect];
+        CGPoint cScreen = CGPointMake(CGRectGetMidX(island), CGRectGetMidY(island));
+        CGPoint cWin = [_win convertPoint:cScreen fromWindow:nil];
+        CGPoint cHost = [_panel.superview convertPoint:cWin fromView:_win];
+        CGFloat dx = cHost.x - _panel.center.x;
+        CGFloat dy = cHost.y - _panel.center.y;
+
+        CALayer *layer = _panel.layer;
+        layer.cornerRadius = 18.0;                       // 起手是胶囊形
+        _panel.alpha = 0.0;
+        _panel.transform = CGAffineTransformConcat(CGAffineTransformMakeTranslation(dx, dy),
+                                                   CGAffineTransformMakeScale(0.12, 0.12));
+
+        CABasicAnimation *radius = [CABasicAnimation animationWithKeyPath:@"cornerRadius"];
+        radius.fromValue = @18.0;
+        radius.toValue = @24.0;
+        radius.duration = 0.55;
+        radius.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        [layer addAnimation:radius forKey:@"wc.pop.radius"];
+
+        [UIView animateWithDuration:0.55 delay:0
+             usingSpringWithDamping:0.62 initialSpringVelocity:0.6
+                              options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionBeginFromCurrentState
+                          animations:^{
+            self->_panel.transform = CGAffineTransformIdentity;
+            self->_panel.alpha = 1.0;
+        } completion:^(BOOL finished) {
+            layer.cornerRadius = 24.0;
+            self->_panel.transform = CGAffineTransformIdentity;
+        }];
+    } @catch (NSException *e) {
+        _panel.alpha = 1.0;
+        _panel.transform = CGAffineTransformIdentity;
+        _panel.layer.cornerRadius = 24.0;
+    }
+}
+
 - (void)showPanel {
     @try {
         if ([self wc_isLandscape]) return;  // 横屏不弹出卡片
@@ -747,6 +791,7 @@ static void wc_broadcast_card(BOOL shown) {
         _panelBornAt = CACurrentMediaTime();
         [_panel refreshPreferences];
         [_panel startTicker];
+        if (_popOnShow) { _popOnShow = NO; [self wc_playIslandPop]; }
         wc_broadcast_card(YES);   // 通知 App 进程：卡片已显示，可上报点空白
     } @catch (NSException *e) {
         if (_panel) { [_panel stopTicker]; [_panel removeFromSuperview]; _panel = nil; }
