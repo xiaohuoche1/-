@@ -33,6 +33,7 @@
 @property (nonatomic, strong) UILabel *amperageLabel;
 @property (nonatomic, strong) UIStackView *cycleRowStack;
 @property (nonatomic, strong) UIStackView *powerRowStack;
+@property (nonatomic, strong) UIStackView *deviceRowStack;
 @property (nonatomic, strong) UILabel *deviceModelLabel;
 @property (nonatomic, strong) UILabel *deviceiOSLabel;
 @property (nonatomic, strong) UILabel *updateLabel;
@@ -247,20 +248,6 @@
     self.powerRowStack = [self pairRowWithLeft:self.powerLabel right:self.batteryLabel];
     [self.mainStack addArrangedSubview:self.powerRowStack];
 
-    // 机型名称（单独一行，留空不显示）
-    self.deviceModelLabel = [self makeLabel];
-    self.deviceModelLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
-    self.deviceModelLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
-    self.deviceModelLabel.textAlignment = NSTextAlignmentCenter;
-    [self.mainStack addArrangedSubview:self.deviceModelLabel];
-
-    // iOS 版本（单独一行，留空不显示）
-    self.deviceiOSLabel = [self makeLabel];
-    self.deviceiOSLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
-    self.deviceiOSLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
-    self.deviceiOSLabel.textAlignment = NSTextAlignmentCenter;
-    [self.mainStack addArrangedSubview:self.deviceiOSLabel];
-
     // 底部行：开机时长靠左、更新时间靠右
     self.bottomStack = [[UIStackView alloc] init];
     self.bottomStack.axis = UILayoutConstraintAxisHorizontal;
@@ -285,6 +272,20 @@
     self.updateLabel.textColor = [UIColor colorWithWhite:0.55 alpha:1];
     self.updateLabel.textAlignment = NSTextAlignmentRight;
     [self.bottomStack addArrangedSubview:self.updateLabel];
+
+    // 机型名称 / iOS 版本：置于卡片最下方，同一行两列居中（留空不显示）
+    self.deviceModelLabel = [self makeLabel];
+    self.deviceModelLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.deviceModelLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
+    self.deviceModelLabel.textAlignment = NSTextAlignmentCenter;
+
+    self.deviceiOSLabel = [self makeLabel];
+    self.deviceiOSLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.deviceiOSLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
+    self.deviceiOSLabel.textAlignment = NSTextAlignmentCenter;
+
+    self.deviceRowStack = [self pairRowWithLeft:self.deviceModelLabel right:self.deviceiOSLabel];
+    [self.mainStack addArrangedSubview:self.deviceRowStack];
 
     [self setupDividers];
     [self applyConstraints];
@@ -599,6 +600,10 @@
                          stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     self.deviceiOSLabel.text = iosVer;
     self.deviceiOSLabel.hidden = (iosVer.length == 0);
+    // 机型与版本都留空时，整行收起
+    self.deviceRowStack.hidden = (model.length == 0 && iosVer.length == 0);
+    // 两项都留空时整行收起
+    self.deviceRowStack.hidden = (model.length == 0 && iosVer.length == 0);
 
     BOOL showHoliday = [WCPPrefs boolForKey:kWCShowHoliday default:YES];
     if (showHoliday) {
