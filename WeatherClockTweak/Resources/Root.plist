@@ -65,6 +65,8 @@
 			<string>PSGroupCell</string>
 			<key>label</key>
 			<string>触发热区（状态栏时间块）</string>
+			<key>footerText</key>
+			<string>开启后需先上滑一下 App 才能呼出卡片，随后切回设置页即可。</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -571,6 +573,12 @@
 			<string>PSStaticTextCell</string>
 			<key>label</key>
 			<string>作者：季伯腾</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>label</key>
+			<string>QQ 交流群：934601686</string>
 		</dict>
 	</array>
 	<key>title</key>
