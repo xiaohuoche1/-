@@ -140,6 +140,26 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
+			<string>灵动岛</string>
+			<key>footerText</key>
+			<string>开启后点状态栏中间的灵动岛即可呼出／收起卡片。适合 iPhone 14 Pro 及以上机型；没有灵动岛或系统版本较老时请用上面的热区方式。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>灵动岛呼出</string>
+			<key>key</key>
+			<string>WCDynamicIsland</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
 			<string>时钟</string>
 		</dict>
 		<dict>

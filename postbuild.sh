@@ -15,10 +15,11 @@ mkdir -p "$ROOT/DEBIAN"
 dpkg-deb -x "$IN" "$ROOT"
 dpkg-deb -e "$IN" "$ROOT/DEBIAN"
 
-# 1) dylib 空签（不嵌 entitlement）
-DYLIB=$(find "$ROOT" -name 'WeatherClock.dylib')
-echo "== resign dylib: $DYLIB"
-"$TC/ldid" -s "$DYLIB"
+# 1) dylib 空签（不嵌 entitlement）；主包 + 全局点按监听各一份
+for DYLIB in $(find "$ROOT" -path '*DynamicLibraries*' -name '*.dylib'); do
+  echo "== resign dylib: $DYLIB"
+  "$TC/ldid" -s "$DYLIB"
+done
 
 # 2) bundle 控制器二进制重签（嵌 entitlements）
 PREFBIN=$(find "$ROOT" -path '*PreferenceBundles*' -type f -name 'WeatherClockPrefs')
@@ -27,9 +28,8 @@ if [ -n "$PREFBIN" ]; then
   "$TC/ldid" -S"$ENT" "$PREFBIN"
 fi
 
-# 3) 注入配置 plist 转 binary1
-INJPLIST=$(find "$ROOT" -path '*DynamicLibraries*' -name 'WeatherClock.plist')
-if [ -n "$INJPLIST" ]; then
+# 3) 注入配置 plist 转 binary1（主包 + 全局点按监听）
+for INJPLIST in $(find "$ROOT" -path '*DynamicLibraries*' -name '*.plist'); do
   echo "== bplist: $INJPLIST"
   python3 - "$INJPLIST" <<'PY'
 import sys, plistlib
@@ -39,7 +39,7 @@ with open(p, 'rb') as f:
 with open(p, 'wb') as f:
     plistlib.dump(d, f, fmt=plistlib.FMT_BINARY)
 PY
-fi
+done
 
 # 4) 剔除 macOS 隐藏文件
 find "$ROOT" -name '.DS_Store' -delete

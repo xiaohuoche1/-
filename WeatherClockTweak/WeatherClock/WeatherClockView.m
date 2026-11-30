@@ -33,9 +33,7 @@
 @property (nonatomic, strong) UILabel *amperageLabel;
 @property (nonatomic, strong) UIStackView *cycleRowStack;
 @property (nonatomic, strong) UIStackView *powerRowStack;
-@property (nonatomic, strong) UIStackView *deviceRowStack;
 @property (nonatomic, strong) UILabel *deviceModelLabel;
-@property (nonatomic, strong) UILabel *deviceiOSLabel;
 @property (nonatomic, strong) UILabel *updateLabel;
 
 @property (nonatomic, strong) SpeedMonitor *speedMonitor;
@@ -273,19 +271,12 @@
     self.updateLabel.textAlignment = NSTextAlignmentRight;
     [self.bottomStack addArrangedSubview:self.updateLabel];
 
-    // 机型名称 / iOS 版本：置于卡片最下方，同一行两列居中（留空不显示）
+    // 机型 · 系统版本：置于卡片最下方，合并成一行居中（留空不显示）
     self.deviceModelLabel = [self makeLabel];
     self.deviceModelLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
     self.deviceModelLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
     self.deviceModelLabel.textAlignment = NSTextAlignmentCenter;
-
-    self.deviceiOSLabel = [self makeLabel];
-    self.deviceiOSLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
-    self.deviceiOSLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
-    self.deviceiOSLabel.textAlignment = NSTextAlignmentCenter;
-
-    self.deviceRowStack = [self pairRowWithLeft:self.deviceModelLabel right:self.deviceiOSLabel];
-    [self.mainStack addArrangedSubview:self.deviceRowStack];
+    [self.mainStack addArrangedSubview:self.deviceModelLabel];
 
     [self setupDividers];
     [self applyConstraints];
@@ -385,7 +376,6 @@
     self.cycleCountLabel.textColor = sub;
     self.amperageLabel.textColor = sub;
     self.deviceModelLabel.textColor = sub;
-    self.deviceiOSLabel.textColor = sub;
     self.uptimeLabel.textColor = sub;
     self.updateLabel.textColor = weak;
     self.dressLabel.textColor = weak;
@@ -591,19 +581,17 @@
     self.powerRowStack.hidden = (!showPower && !showBattery);
     self.cycleRowStack.hidden = (!showCycle && !showAmperage);
 
-    // 设备信息：手填，留空不显示该行
+    // 设备信息：手填，合并成「机型 · 系统版本」一行；只填一项时不带分隔点，全空则整行收起
     NSString *model = [[WCPPrefs stringForKey:kWCDeviceModel default:@""]
                         stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    self.deviceModelLabel.text = model;
-    self.deviceModelLabel.hidden = (model.length == 0);
     NSString *iosVer = [[WCPPrefs stringForKey:kWCDeviceiOS default:@""]
                          stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    self.deviceiOSLabel.text = iosVer;
-    self.deviceiOSLabel.hidden = (iosVer.length == 0);
-    // 机型与版本都留空时，整行收起
-    self.deviceRowStack.hidden = (model.length == 0 && iosVer.length == 0);
-    // 两项都留空时整行收起
-    self.deviceRowStack.hidden = (model.length == 0 && iosVer.length == 0);
+    NSString *deviceText = nil;
+    if (model.length && iosVer.length) deviceText = [NSString stringWithFormat:@"%@ · %@", model, iosVer];
+    else if (model.length) deviceText = model;
+    else if (iosVer.length) deviceText = iosVer;
+    self.deviceModelLabel.text = deviceText ?: @"";
+    self.deviceModelLabel.hidden = (deviceText.length == 0);
 
     BOOL showHoliday = [WCPPrefs boolForKey:kWCShowHoliday default:YES];
     if (showHoliday) {

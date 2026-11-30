@@ -38,6 +38,7 @@ NSString *const kWCShowCycleCount  = @"WCShowCycleCount";
 NSString *const kWCShowAmperage    = @"WCShowAmperage";
 NSString *const kWCDeviceModel     = @"WCDeviceModel";
 NSString *const kWCDeviceiOS       = @"WCDeviceiOS";
+NSString *const kWCDynamicIsland   = @"WCDynamicIsland";
 
 @implementation WCPPrefs
 

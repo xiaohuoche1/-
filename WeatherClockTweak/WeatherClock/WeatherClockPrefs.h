@@ -82,6 +82,8 @@ extern NSString *const kWCShowAmperage;
 extern NSString *const kWCDeviceModel;
 /// 设备分组：iOS 版本（手填，留空不显示）
 extern NSString *const kWCDeviceiOS;
+/// 开关：点状态栏灵动岛呼出卡片（iPhone 14 Pro 及以上）
+extern NSString *const kWCDynamicIsland;
 
 @interface WCPPrefs : NSObject
 

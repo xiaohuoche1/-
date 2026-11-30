@@ -134,7 +134,9 @@ static void wc_debug_write(NSString *msg) {
 + (instancetype)shared;
 + (void)wc_installSendEventHook;
 - (void)startup;
-- (void)wc_handleOutsideTouch:(UIEvent *)event;
+- (void)wc_handleOutsideTouch:(UIEvent *)event window:(UIWindow *)window;
+- (void)wc_handleRemoteTapBlank;
+- (void)wc_handleRemoteIslandTap;
 @end
 
 @implementation WeatherClockController {
@@ -636,14 +638,42 @@ static void wc_debug_write(NSString *msg) {
     else [self showPanel];
 }
 
+/// 灵动岛热区（屏幕坐标）：居中、贴顶，按屏幕尺寸等比换算，四边各放宽 6pt 便于点中
+- (CGRect)wc_islandRect {
+    CGRect b = [UIScreen mainScreen].bounds;
+    CGFloat W = b.size.width, H = b.size.height;
+    if (W <= 0 || H <= 0) return CGRectZero;
+    CGFloat iw = MIN(126.0, W * 0.30);
+    CGFloat ih = 37.0;
+    CGRect r = CGRectMake(b.origin.x + (W - iw) / 2.0, b.origin.y + 11.0, iw, ih);
+    return CGRectInset(r, -6.0, -6.0);
+}
+
+/// 点灵动岛呼出卡片（需在设置里打开「灵动岛呼出」）
+- (BOOL)wc_handleIslandTap:(UITouch *)t window:(UIWindow *)window {
+    if (![WCPPrefs boolForKey:kWCDynamicIsland default:NO]) return NO;
+    if ([self wc_isLandscape]) return NO;
+    if (t.phase != UITouchPhaseEnded) return NO;
+    if (!window) return NO;
+    CGPoint inWin = [t locationInView:window];
+    CGPoint p = [window convertPoint:inWin toWindow:nil];   // 转到屏幕坐标
+    if (!CGRectContainsPoint([self wc_islandRect], p)) return NO;
+    if (t.tapCount > 1) return NO;
+    if (_panel && !_panel.hidden) [self hidePanel];
+    else { [self ensureOverlay]; [self showPanel]; }
+    return YES;
+}
+
 /// 点空白关闭：观察 sendEvent 触摸事件，不拦截事件，桌面滑动照常放行
-- (void)wc_handleOutsideTouch:(UIEvent *)event {
+- (void)wc_handleOutsideTouch:(UIEvent *)event window:(UIWindow *)window {
+    UITouch *t = [event.allTouches anyObject];
+    if (!t) return;
+    // 灵动岛优先：点中即呼出/收起，不再走「点空白关闭」
+    if ([self wc_handleIslandTap:t window:window]) return;
     if (!_panel || _panel.hidden) return;
     if (![WCPPrefs boolForKey:kWCTapOutsideDismiss default:YES]) return;
     // 呼出后短时间内不响应外部关闭，避免与呼出点击误冲突
     if (CACurrentMediaTime() - _panelBornAt < 0.25) return;
-    UITouch *t = [event.allTouches anyObject];
-    if (!t) return;
     // 仅在手指抬起（轻点结束）时判定关闭，避免按下/拖动误触发
     if (t.phase != UITouchPhaseEnded) return;
     CGPoint p = [t locationInView:_win];
@@ -653,12 +683,28 @@ static void wc_debug_write(NSString *msg) {
     if (!hit) [self hidePanel];
 }
 
+/// App 进程里的「空白轻点」经 Darwin 通知回到这里：条件满足就收起卡片
+- (void)wc_handleRemoteTapBlank {
+    if (!_panel || _panel.hidden) return;
+    if (![WCPPrefs boolForKey:kWCTapOutsideDismiss default:YES]) return;
+    if (CACurrentMediaTime() - _panelBornAt < 0.25) return;   // 与呼出点击错开
+    [self hidePanel];
+}
+
+/// App 侧点灵动岛：开关打开时呼出/收起卡片
+- (void)wc_handleRemoteIslandTap {
+    if (![WCPPrefs boolForKey:kWCDynamicIsland default:NO]) return;
+    if ([self wc_isLandscape]) return;
+    if (_panel && !_panel.hidden) [self hidePanel];
+    else { [self ensureOverlay]; [self showPanel]; }
+}
+
 /// 交换 UIWindow sendEvent:，在事件正常分发后观察外部点击（不阻断事件传递）
 static IMP _origSendEvent = NULL;
 static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
     if (_origSendEvent) ((void (*)(id, SEL, UIEvent *))_origSendEvent)(self, _cmd, event);
     @try {
-        [[WeatherClockController shared] wc_handleOutsideTouch:event];
+        [[WeatherClockController shared] wc_handleOutsideTouch:event window:(UIWindow *)self];
     } @catch (NSException *e) { }
 }
 
@@ -669,6 +715,14 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
         _origSendEvent = method_getImplementation(m);
         method_setImplementation(m, (IMP)_wc_sendEvent);
     });
+}
+
+// 卡片可见状态广播：App 内的点按监听据此决定是否上报「点空白」
+static void wc_broadcast_card(BOOL shown) {
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+        shown ? CFSTR("com.doubao.weatherclock.CardShown")
+              : CFSTR("com.doubao.weatherclock.CardHidden"),
+        NULL, NULL, true);
 }
 
 - (void)showPanel {
@@ -693,6 +747,7 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
         _panelBornAt = CACurrentMediaTime();
         [_panel refreshPreferences];
         [_panel startTicker];
+        wc_broadcast_card(YES);   // 通知 App 进程：卡片已显示，可上报点空白
     } @catch (NSException *e) {
         if (_panel) { [_panel stopTicker]; [_panel removeFromSuperview]; _panel = nil; }
     }
@@ -701,6 +756,7 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
 - (void)hidePanel {
     if (!_panel) return;
     @try {
+        if (!_panel.hidden) wc_broadcast_card(NO);   // 通知 App 进程：卡片已收起
         _panel.hidden = YES;
         [_panel stopTicker];
     } @catch (NSException *e) { }
@@ -729,9 +785,35 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
 
 #pragma mark - 入口
 
+/// App 进程（WCTap）上报的「空白轻点」回调
+static void wc_remote_tap_cb(CFNotificationCenterRef center, void *observer,
+                             CFStringRef name, const void *object, CFDictionaryRef info) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        @try {
+            [[WeatherClockController shared] wc_handleRemoteTapBlank];
+        } @catch (NSException *e) { }
+    });
+}
+
+/// App 进程（WCTap）上报的「点灵动岛」回调：开关打开时呼出/收起卡片
+static void wc_remote_island_cb(CFNotificationCenterRef center, void *observer,
+                                CFStringRef name, const void *object, CFDictionaryRef info) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        @try {
+            [[WeatherClockController shared] wc_handleRemoteIslandTap];
+        } @catch (NSException *e) { }
+    });
+}
+
 __attribute__((constructor))
 static void wc_tweak_enter(void) {
     wc_install_crash_guard();
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),
+        NULL, wc_remote_tap_cb, CFSTR("com.doubao.weatherclock.tapBlank"), NULL,
+        CFNotificationSuspensionBehaviorDeliverImmediately);
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),
+        NULL, wc_remote_island_cb, CFSTR("com.doubao.weatherclock.IslandTap"), NULL,
+        CFNotificationSuspensionBehaviorDeliverImmediately);
     dispatch_async(dispatch_get_main_queue(), ^{
         [[WeatherClockController shared] startup];
     });
