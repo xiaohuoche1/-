@@ -31,6 +31,8 @@
 @property (nonatomic, strong) UILabel *batteryLabel;
 @property (nonatomic, strong) UILabel *cycleCountLabel;
 @property (nonatomic, strong) UILabel *amperageLabel;
+@property (nonatomic, strong) UIStackView *cycleRowStack;
+@property (nonatomic, strong) UIStackView *powerRowStack;
 @property (nonatomic, strong) UILabel *deviceModelLabel;
 @property (nonatomic, strong) UILabel *deviceiOSLabel;
 @property (nonatomic, strong) UILabel *updateLabel;
@@ -131,6 +133,19 @@
     return s;
 }
 
+/// 一行两列：两列等宽、各自居中，中间留出固定间隔
+- (UIStackView *)pairRowWithLeft:(UILabel *)left right:(UILabel *)right {
+    UIStackView *s = [[UIStackView alloc] init];
+    s.axis = UILayoutConstraintAxisHorizontal;
+    s.alignment = UIStackViewAlignmentCenter;
+    s.distribution = UIStackViewDistributionFillEqually;
+    s.spacing = 12;
+    s.translatesAutoresizingMaskIntoConstraints = NO;
+    [s addArrangedSubview:left];
+    [s addArrangedSubview:right];
+    return s;
+}
+
 - (void)setupSubviews {
     self.mainStack = [self columnStack];
     self.mainStack.spacing = 7;
@@ -204,33 +219,33 @@
     self.speedLabel.textAlignment = NSTextAlignmentCenter;
     [self.mainStack addArrangedSubview:self.speedLabel];
 
-    // 充电功率（单独一行）
-    self.powerLabel = [self makeLabel];
-    self.powerLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
-    self.powerLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
-    self.powerLabel.textAlignment = NSTextAlignmentCenter;
-    [self.mainStack addArrangedSubview:self.powerLabel];
-
-    // 电池温度（单独一行）
-    self.batteryLabel = [self makeLabel];
-    self.batteryLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
-    self.batteryLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
-    self.batteryLabel.textAlignment = NSTextAlignmentCenter;
-    [self.mainStack addArrangedSubview:self.batteryLabel];
-
-    // 循环次数（单独一行）
+    // 循环次数 / 充电电流（同一行，两列居中，中间隔开）
     self.cycleCountLabel = [self makeLabel];
     self.cycleCountLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
     self.cycleCountLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
     self.cycleCountLabel.textAlignment = NSTextAlignmentCenter;
-    [self.mainStack addArrangedSubview:self.cycleCountLabel];
 
-    // 充电电流（单独一行）
     self.amperageLabel = [self makeLabel];
     self.amperageLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
     self.amperageLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
     self.amperageLabel.textAlignment = NSTextAlignmentCenter;
-    [self.mainStack addArrangedSubview:self.amperageLabel];
+
+    self.cycleRowStack = [self pairRowWithLeft:self.cycleCountLabel right:self.amperageLabel];
+    [self.mainStack addArrangedSubview:self.cycleRowStack];
+
+    // 充电功率 / 手机温度（同一行，两列居中，中间隔开）
+    self.powerLabel = [self makeLabel];
+    self.powerLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.powerLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
+    self.powerLabel.textAlignment = NSTextAlignmentCenter;
+
+    self.batteryLabel = [self makeLabel];
+    self.batteryLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.batteryLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
+    self.batteryLabel.textAlignment = NSTextAlignmentCenter;
+
+    self.powerRowStack = [self pairRowWithLeft:self.powerLabel right:self.batteryLabel];
+    [self.mainStack addArrangedSubview:self.powerRowStack];
 
     // 机型名称（单独一行，留空不显示）
     self.deviceModelLabel = [self makeLabel];
@@ -366,6 +381,10 @@
     self.customHolidayLabel.textColor = sub;
     self.powerLabel.textColor = sub;
     self.batteryLabel.textColor = sub;
+    self.cycleCountLabel.textColor = sub;
+    self.amperageLabel.textColor = sub;
+    self.deviceModelLabel.textColor = sub;
+    self.deviceiOSLabel.textColor = sub;
     self.uptimeLabel.textColor = sub;
     self.updateLabel.textColor = weak;
     self.dressLabel.textColor = weak;
@@ -567,6 +586,9 @@
     self.batteryLabel.hidden = !showBattery;
     self.cycleCountLabel.hidden = !showCycle;
     self.amperageLabel.hidden = !showAmperage;
+    // 两列都关闭时整行收起，避免留下空行与多余分隔线
+    self.powerRowStack.hidden = (!showPower && !showBattery);
+    self.cycleRowStack.hidden = (!showCycle && !showAmperage);
 
     // 设备信息：手填，留空不显示该行
     NSString *model = [[WCPPrefs stringForKey:kWCDeviceModel default:@""]
