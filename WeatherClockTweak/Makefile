@@ -1,10 +1,8 @@
 # WeatherClock —— RootHide(roothide) 越狱 tweak
 # 在装有 roothide/theos 的环境执行：make clean package THEOS_PACKAGE_SCHEME=roothide
 
-ARCHS = arm64
-# 设置面板二进制被系统「设置」App（arm64e 进程）直接 dlopen，必须带 arm64e 切片；
-# tweak dylib 走注入器，arm64 即可（arm64e ABI v0 切片会让部分设备在 readClass 崩溃）
-WeatherClockPrefs_ARCHS = arm64 arm64e
+# SpringBoard / 设置 App 都是 arm64e 进程，dylib 与面板二进制都必须带 arm64e 切片
+ARCHS = arm64 arm64e
 TARGET = iphone:clang:16.0:16.0
 
 include $(THEOS)/makefiles/common.mk

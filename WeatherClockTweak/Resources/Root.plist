@@ -140,15 +140,15 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>灵动岛</string>
+			<string>灵动岛位置</string>
 			<key>footerText</key>
-			<string>开启后点状态栏中间的灵动岛即可呼出／收起卡片。适合 iPhone 14 Pro 及以上机型；没有灵动岛或系统版本较老时请用上面的热区方式。</string>
+			<string>开启后卡片改为在灵动岛正下方居中弹出（呼出仍用上面的热区／时间点击，不点灵动岛）。关闭则恢复贴在时间区下方左侧。</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>label</key>
-			<string>灵动岛呼出</string>
+			<string>卡片在灵动岛下方弹出</string>
 			<key>key</key>
 			<string>WCDynamicIsland</string>
 			<key>default</key>

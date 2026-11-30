@@ -15,8 +15,6 @@
 
 // 与 CGPoint 布局一致（两个 double），避免链接 CoreGraphics
 typedef struct { double x, y; } WCPointT;
-// 与 CGRect 布局一致（四个 double）
-typedef struct { double x, y, w, h; } WCRectT;
 
 static BOOL gCardVisible = NO;      // SpringBoard 广播的卡片可见状态
 static IMP gOrigSendEvent = NULL;
@@ -68,19 +66,6 @@ static BOOL wc_is_interactive(id view) {
     return NO;
 }
 
-/// 点是否落在灵动岛区域（以窗口 bounds 为准，全屏窗口下与屏幕坐标一致）
-static BOOL wc_in_island(id window, WCPointT p) {
-    if (!window) return NO;
-    WCRectT b = ((WCRectT (*)(id, SEL))objc_msgSend)(window, sel_registerName("bounds"));
-    if (b.w <= 0 || b.h <= 0) return NO;
-    double iw = 126.0;
-    if (b.w * 0.30 < iw) iw = b.w * 0.30;
-    double ih = 37.0;
-    double ix = b.x + (b.w - iw) / 2.0 - 6.0;
-    double iy = b.y + 11.0 - 6.0;
-    return (p.x >= ix && p.x <= ix + iw + 12.0 && p.y >= iy && p.y <= iy + ih + 12.0);
-}
-
 static void wc_handle_event(id window, id event) {
     if (!event) return;
     id touches = ((id (*)(id, SEL))objc_msgSend)(event, sel_registerName("allTouches"));
@@ -109,13 +94,6 @@ static void wc_handle_event(id window, id event) {
     double dx = p.x - gTouchStart.x, dy = p.y - gTouchStart.y;
     BOOL isTap = (dx * dx + dy * dy <= 12.0 * 12.0);
     long taps = ((long (*)(id, SEL))objc_msgSend)(touch, sel_registerName("tapCount"));
-
-    // 灵动岛：卡片显示与否都要上报，由 SpringBoard 按开关决定呼出/收起
-    if (tracked && isTap && taps <= 1 && wc_in_island(window, p)) {
-        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
-            CFSTR("com.doubao.weatherclock.IslandTap"), NULL, NULL, true);
-        return;
-    }
 
     if (!gCardVisible) return;
     if (!tracked || !isTap) return;

@@ -136,8 +136,10 @@ static void wc_debug_write(NSString *msg) {
 - (void)startup;
 - (void)wc_handleOutsideTouch:(UIEvent *)event window:(UIWindow *)window;
 - (void)wc_handleRemoteTapBlank;
-- (void)wc_handleRemoteIslandTap;
 - (void)wc_playIslandPop;
+- (void)wc_applyCardPosition;
+- (void)wc_playFadeIn;
+- (BOOL)wc_islandMode;
 @end
 
 @implementation WeatherClockController {
@@ -150,7 +152,9 @@ static void wc_debug_write(NSString *msg) {
     dispatch_source_t _reprobeTimer;
     WeatherClockView *_panel;
     NSTimeInterval _panelBornAt;
-    BOOL _popOnShow;   // 灵动岛触发时播放弹出动画
+    BOOL _popOnShow;   // 灵动岛模式下播放弹出动画
+    NSLayoutConstraint *_cardLeading;   // 左缘定位（两种模式共用，仅改 constant）
+    NSLayoutConstraint *_cardTop;
 }
 
 + (instancetype)shared {
@@ -651,27 +655,10 @@ static void wc_debug_write(NSString *msg) {
     return CGRectInset(r, -6.0, -6.0);
 }
 
-/// 点灵动岛呼出卡片（需在设置里打开「灵动岛呼出」）
-- (BOOL)wc_handleIslandTap:(UITouch *)t window:(UIWindow *)window {
-    if (![WCPPrefs boolForKey:kWCDynamicIsland default:NO]) return NO;
-    if ([self wc_isLandscape]) return NO;
-    if (t.phase != UITouchPhaseEnded) return NO;
-    if (!window) return NO;
-    CGPoint inWin = [t locationInView:window];
-    CGPoint p = [window convertPoint:inWin toWindow:nil];   // 转到屏幕坐标
-    if (!CGRectContainsPoint([self wc_islandRect], p)) return NO;
-    if (t.tapCount > 1) return NO;
-    if (_panel && !_panel.hidden) [self hidePanel];
-    else { [self ensureOverlay]; _popOnShow = YES; [self showPanel]; }
-    return YES;
-}
-
 /// 点空白关闭：观察 sendEvent 触摸事件，不拦截事件，桌面滑动照常放行
 - (void)wc_handleOutsideTouch:(UIEvent *)event window:(UIWindow *)window {
     UITouch *t = [event.allTouches anyObject];
     if (!t) return;
-    // 灵动岛优先：点中即呼出/收起，不再走「点空白关闭」
-    if ([self wc_handleIslandTap:t window:window]) return;
     if (!_panel || _panel.hidden) return;
     if (![WCPPrefs boolForKey:kWCTapOutsideDismiss default:YES]) return;
     // 呼出后短时间内不响应外部关闭，避免与呼出点击误冲突
@@ -691,14 +678,6 @@ static void wc_debug_write(NSString *msg) {
     if (![WCPPrefs boolForKey:kWCTapOutsideDismiss default:YES]) return;
     if (CACurrentMediaTime() - _panelBornAt < 0.25) return;   // 与呼出点击错开
     [self hidePanel];
-}
-
-/// App 侧点灵动岛：开关打开时呼出/收起卡片
-- (void)wc_handleRemoteIslandTap {
-    if (![WCPPrefs boolForKey:kWCDynamicIsland default:NO]) return;
-    if ([self wc_isLandscape]) return;
-    if (_panel && !_panel.hidden) [self hidePanel];
-    else { [self ensureOverlay]; _popOnShow = YES; [self showPanel]; }
 }
 
 /// 交换 UIWindow sendEvent:，在事件正常分发后观察外部点击（不阻断事件传递）
@@ -725,6 +704,25 @@ static void wc_broadcast_card(BOOL shown) {
         shown ? CFSTR("com.doubao.weatherclock.CardShown")
               : CFSTR("com.doubao.weatherclock.CardHidden"),
         NULL, NULL, true);
+}
+
+/// 灵动岛模式判定
+- (BOOL)wc_islandMode {
+    return [WCPPrefs boolForKey:kWCDynamicIsland default:NO] && ![self wc_isLandscape];
+}
+
+/// 常规位置：轻微放大淡入，不打扰
+- (void)wc_playFadeIn {
+    if (!_panel) return;
+    _panel.transform = CGAffineTransformMakeScale(0.94, 0.94);
+    _panel.alpha = 0.0;
+    [UIView animateWithDuration:0.18 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
+        self->_panel.transform = CGAffineTransformIdentity;
+        self->_panel.alpha = 1.0;
+    } completion:^(BOOL finished) {
+        self->_panel.transform = CGAffineTransformIdentity;
+        self->_panel.alpha = 1.0;
+    }];
 }
 
 /// 灵动岛式弹出：从灵动岛位置以小尺寸+胶囊圆角弹开，弹性放大到卡片原尺寸
@@ -769,6 +767,24 @@ static void wc_broadcast_card(BOOL shown) {
     }
 }
 
+/// 按「灵动岛」开关决定卡片位置：开＝灵动岛正下方水平居中；关＝贴左侧时间区下方
+- (void)wc_applyCardPosition {
+    if (!_panel || !_cardLeading || !_cardTop) return;
+    BOOL island = [WCPPrefs boolForKey:kWCDynamicIsland default:NO] && ![self wc_isLandscape];
+    CGRect screen = [UIScreen mainScreen].bounds;
+    CGFloat cardW = 190.0;
+    CGFloat safeTop = _win.safeAreaInsets.top;
+    if (island) {
+        // 灵动岛下沿（11+37=48）再留 8pt
+        _cardLeading.constant = MAX(8.0, (screen.size.width - cardW) / 2.0);
+        _cardTop.constant = 56.0 - safeTop;
+    } else {
+        _cardLeading.constant = 12.0;
+        _cardTop.constant = 6.0;
+    }
+    [_win layoutIfNeeded];
+}
+
 - (void)showPanel {
     @try {
         if ([self wc_isLandscape]) return;  // 横屏不弹出卡片
@@ -779,19 +795,22 @@ static void wc_broadcast_card(BOOL shown) {
             _panel = [[WeatherClockView alloc] initWithFrame:CGRectZero];
             _panel.translatesAutoresizingMaskIntoConstraints = NO;
             [root addSubview:_panel];
+            _cardLeading = [_panel.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:12];
+            _cardTop = [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:6];
             [NSLayoutConstraint activateConstraints:@[
-                // 卡片左缘与时间区左缘对齐，挂在时间正下方，窄幅并上移紧贴时间
-                [_panel.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:12],
-                [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:6],
+                _cardLeading, _cardTop,
                 [_panel.widthAnchor constraintEqualToConstant:190],
             ]];
+            [self wc_applyCardPosition];
             _win.panelView = _panel;
         }
+        [self wc_applyCardPosition];
         _panel.hidden = NO;
         _panelBornAt = CACurrentMediaTime();
         [_panel refreshPreferences];
         [_panel startTicker];
-        if (_popOnShow) { _popOnShow = NO; [self wc_playIslandPop]; }
+        if ([self wc_islandMode]) [self wc_playIslandPop];
+        else [self wc_playFadeIn];
         wc_broadcast_card(YES);   // 通知 App 进程：卡片已显示，可上报点空白
     } @catch (NSException *e) {
         if (_panel) { [_panel stopTicker]; [_panel removeFromSuperview]; _panel = nil; }
@@ -821,7 +840,7 @@ static void wc_broadcast_card(BOOL shown) {
             if (self->_win) self->_win.fallbackEnabled = YES;
             [self wc_rebuildGesture];   // 呼出方式变更后重建手势
             [self wc_attachTimeView];
-            if (self->_panel) [self->_panel refreshPreferences];
+            if (self->_panel) { [self wc_applyCardPosition]; [self->_panel refreshPreferences]; }
         } @catch (NSException *e) { }
     });
 }
@@ -840,24 +859,11 @@ static void wc_remote_tap_cb(CFNotificationCenterRef center, void *observer,
     });
 }
 
-/// App 进程（WCTap）上报的「点灵动岛」回调：开关打开时呼出/收起卡片
-static void wc_remote_island_cb(CFNotificationCenterRef center, void *observer,
-                                CFStringRef name, const void *object, CFDictionaryRef info) {
-    dispatch_async(dispatch_get_main_queue(), ^{
-        @try {
-            [[WeatherClockController shared] wc_handleRemoteIslandTap];
-        } @catch (NSException *e) { }
-    });
-}
-
 __attribute__((constructor))
 static void wc_tweak_enter(void) {
     wc_install_crash_guard();
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),
         NULL, wc_remote_tap_cb, CFSTR("com.doubao.weatherclock.tapBlank"), NULL,
-        CFNotificationSuspensionBehaviorDeliverImmediately);
-    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),
-        NULL, wc_remote_island_cb, CFSTR("com.doubao.weatherclock.IslandTap"), NULL,
         CFNotificationSuspensionBehaviorDeliverImmediately);
     dispatch_async(dispatch_get_main_queue(), ^{
         [[WeatherClockController shared] startup];
