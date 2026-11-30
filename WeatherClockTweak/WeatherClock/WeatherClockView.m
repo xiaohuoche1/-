@@ -29,6 +29,10 @@
 @property (nonatomic, strong) UILabel *uptimeLabel;
 @property (nonatomic, strong) UILabel *powerLabel;
 @property (nonatomic, strong) UILabel *batteryLabel;
+@property (nonatomic, strong) UILabel *cycleCountLabel;
+@property (nonatomic, strong) UILabel *amperageLabel;
+@property (nonatomic, strong) UILabel *deviceModelLabel;
+@property (nonatomic, strong) UILabel *deviceiOSLabel;
 @property (nonatomic, strong) UILabel *updateLabel;
 
 @property (nonatomic, strong) SpeedMonitor *speedMonitor;
@@ -213,6 +217,34 @@
     self.batteryLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
     self.batteryLabel.textAlignment = NSTextAlignmentCenter;
     [self.mainStack addArrangedSubview:self.batteryLabel];
+
+    // 循环次数（单独一行）
+    self.cycleCountLabel = [self makeLabel];
+    self.cycleCountLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.cycleCountLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
+    self.cycleCountLabel.textAlignment = NSTextAlignmentCenter;
+    [self.mainStack addArrangedSubview:self.cycleCountLabel];
+
+    // 充电电流（单独一行）
+    self.amperageLabel = [self makeLabel];
+    self.amperageLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.amperageLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
+    self.amperageLabel.textAlignment = NSTextAlignmentCenter;
+    [self.mainStack addArrangedSubview:self.amperageLabel];
+
+    // 机型名称（单独一行，留空不显示）
+    self.deviceModelLabel = [self makeLabel];
+    self.deviceModelLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.deviceModelLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
+    self.deviceModelLabel.textAlignment = NSTextAlignmentCenter;
+    [self.mainStack addArrangedSubview:self.deviceModelLabel];
+
+    // iOS 版本（单独一行，留空不显示）
+    self.deviceiOSLabel = [self makeLabel];
+    self.deviceiOSLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.deviceiOSLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
+    self.deviceiOSLabel.textAlignment = NSTextAlignmentCenter;
+    [self.mainStack addArrangedSubview:self.deviceiOSLabel];
 
     // 底部行：开机时长靠左、更新时间靠右
     self.bottomStack = [[UIStackView alloc] init];
@@ -509,6 +541,8 @@
     BOOL showUptime = [WCPPrefs boolForKey:kWCShowUptime default:YES];
     BOOL showPower = [WCPPrefs boolForKey:kWCShowPower default:YES];
     BOOL showBattery = [WCPPrefs boolForKey:kWCShowBattery default:YES];
+    BOOL showCycle = [WCPPrefs boolForKey:kWCShowCycleCount default:NO];
+    BOOL showAmperage = [WCPPrefs boolForKey:kWCShowAmperage default:NO];
 
     NSString *city = [WCPPrefs stringForKey:kWCCityName default:@""];
     self.cityLabel.text = city;
@@ -531,6 +565,18 @@
     self.uptimeLabel.hidden = !showUptime;
     self.powerLabel.hidden = !showPower;
     self.batteryLabel.hidden = !showBattery;
+    self.cycleCountLabel.hidden = !showCycle;
+    self.amperageLabel.hidden = !showAmperage;
+
+    // 设备信息：手填，留空不显示该行
+    NSString *model = [[WCPPrefs stringForKey:kWCDeviceModel default:@""]
+                        stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    self.deviceModelLabel.text = model;
+    self.deviceModelLabel.hidden = (model.length == 0);
+    NSString *iosVer = [[WCPPrefs stringForKey:kWCDeviceiOS default:@""]
+                         stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    self.deviceiOSLabel.text = iosVer;
+    self.deviceiOSLabel.hidden = (iosVer.length == 0);
 
     BOOL showHoliday = [WCPPrefs boolForKey:kWCShowHoliday default:YES];
     if (showHoliday) {
@@ -553,6 +599,8 @@
     self.uptimeLabel.text = [self uptimeText];
     self.powerLabel.text = [self powerText];
     self.batteryLabel.text = [self batteryText];
+    self.cycleCountLabel.text = [self cycleCountText];
+    self.amperageLabel.text = [self amperageText];
 
     // 分隔线：总开关开启，且所属行未隐藏时才显示
     BOOL showDivider = [WCPPrefs boolForKey:kWCShowDivider default:NO];
@@ -588,20 +636,30 @@
     self.updateLabel.text = [NSString stringWithFormat:@"%@ 更新", [uf stringFromDate:[NSDate date]]];
 }
 
-/// 农历年月日：月日取内置农历历法，干支年按公历年份推算（春节前后几天可能有一天偏差）
+/// 1–30 转中文数字（一~三十）
+static NSString *wc_cnNum(NSInteger n) {
+    NSArray<NSString *> *d = @[@"一",@"二",@"三",@"四",@"五",@"六",@"七",@"八",@"九"];
+    if (n < 1) return @"";
+    if (n <= 9) return d[n - 1];
+    if (n == 10) return @"十";
+    if (n < 20) return [NSString stringWithFormat:@"十%@", d[n - 11]];
+    if (n == 20) return @"二十";
+    if (n < 30) return [NSString stringWithFormat:@"二十%@", d[n - 21]];
+    return @"三十";
+}
+
+/// 农历年月日：去掉「农历」前缀，月日改中文数字（如「癸卯年 十月二十二」）
 - (NSString *)lunarTextForDate:(NSDate *)date {
     NSCalendar *lunar = [NSCalendar calendarWithIdentifier:NSCalendarIdentifierChinese];
-    NSDateFormatter *lf = [[NSDateFormatter alloc] init];
-    lf.calendar = lunar;
-    lf.locale = [[NSLocale alloc] initWithLocaleIdentifier:@"zh_CN"];
-    lf.dateFormat = @"M月d日";
-    NSString *lunarMD = [lf stringFromDate:date];
+    NSDateComponents *c = [lunar components:NSCalendarUnitMonth | NSCalendarUnitDay fromDate:date];
+    NSString *mo = [NSString stringWithFormat:@"%@月", wc_cnNum(c.month)];
+    NSString *da = wc_cnNum(c.day);
 
     NSInteger gYear = [[NSCalendar currentCalendar] components:NSCalendarUnitYear fromDate:date].year;
     NSArray<NSString *> *tg = @[@"甲", @"乙", @"丙", @"丁", @"戊", @"己", @"庚", @"辛", @"壬", @"癸"];
     NSArray<NSString *> *dz = @[@"子", @"丑", @"寅", @"卯", @"辰", @"巳", @"午", @"未", @"申", @"酉", @"戌", @"亥"];
     NSString *gz = [NSString stringWithFormat:@"%@%@", tg[(gYear - 4) % 10], dz[(gYear - 4) % 12]];
-    return [NSString stringWithFormat:@"农历 %@年 %@", gz, lunarMD];
+    return [NSString stringWithFormat:@"%@年 %@%@", gz, mo, da];
 }
 
 - (void)startTicker {
@@ -615,6 +673,8 @@
         s.uptimeLabel.text = [s uptimeText];
         if (!s.powerLabel.hidden) s.powerLabel.text = [s powerText];
         if (!s.batteryLabel.hidden) s.batteryLabel.text = [s batteryText];
+        if (!s.cycleCountLabel.hidden) s.cycleCountLabel.text = [s cycleCountText];
+        if (!s.amperageLabel.hidden) s.amperageLabel.text = [s amperageText];
     }];
     [self refreshClockWithSeconds:[WCPPrefs boolForKey:kWCShowSeconds default:YES]];
     [self startSpeedMonitor];
@@ -769,6 +829,18 @@
     double t = [BatteryInfo shared].temperatureCelsius;
     if (isnan(t)) return @"手机温度：--°";
     return [NSString stringWithFormat:@"手机温度：%.1f°", t];
+}
+
+- (NSString *)cycleCountText {
+    NSInteger c = [BatteryInfo shared].cycleCount;
+    if (c < 0) return @"循环次数：--";
+    return [NSString stringWithFormat:@"循环次数：%ld 次", (long)c];
+}
+
+- (NSString *)amperageText {
+    double ma = [BatteryInfo shared].amperageMA;
+    if (isnan(ma)) return @"充电电流：--";
+    return [NSString stringWithFormat:@"充电电流：%.0f mA", ma];
 }
 
 - (void)dealloc {

@@ -62,6 +62,27 @@ extern NSString *const kWCBorderColorMode;
 /// 开关：点击卡片外的空白区域自动关闭卡片
 extern NSString *const kWCTapOutsideDismiss;
 
+/// 触发热区：预览开关（红色显示）
+extern NSString *const kWCZonePreview;
+/// 触发热区：左距 x（pt）
+extern NSString *const kWCZoneX;
+/// 触发热区：上距 y（pt）
+extern NSString *const kWCZoneY;
+/// 触发热区：宽度（pt）
+extern NSString *const kWCZoneW;
+/// 触发热区：高度（pt）
+extern NSString *const kWCZoneH;
+
+/// 开关：系统信息-电池循环次数
+extern NSString *const kWCShowCycleCount;
+/// 开关：系统信息-充电电流
+extern NSString *const kWCShowAmperage;
+
+/// 设备分组：机型名称（手填，留空不显示）
+extern NSString *const kWCDeviceModel;
+/// 设备分组：iOS 版本（手填，留空不显示）
+extern NSString *const kWCDeviceiOS;
+
 @interface WCPPrefs : NSObject
 
 + (NSUserDefaults *)defaults;

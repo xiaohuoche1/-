@@ -64,6 +64,80 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
+			<string>触发热区（状态栏时间块）</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCZonePreview</string>
+			<key>label</key>
+			<string>热区调整预览（红色显示）</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCZoneX</string>
+			<key>label</key>
+			<string>左距 x</string>
+			<key>placeholder</key>
+			<string>40</string>
+			<key>default</key>
+			<string>40</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCZoneY</string>
+			<key>label</key>
+			<string>上距 y</string>
+			<key>placeholder</key>
+			<string>18</string>
+			<key>default</key>
+			<string>18</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCZoneW</string>
+			<key>label</key>
+			<string>宽度</string>
+			<key>placeholder</key>
+			<string>55</string>
+			<key>default</key>
+			<string>55</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCZoneH</string>
+			<key>label</key>
+			<string>高度</string>
+			<key>placeholder</key>
+			<string>25</string>
+			<key>default</key>
+			<string>25</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
 			<string>时钟</string>
 		</dict>
 		<dict>
@@ -354,6 +428,30 @@
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCShowCycleCount</string>
+			<key>label</key>
+			<string>循环次数</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCShowAmperage</string>
+			<key>label</key>
+			<string>充电电流</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
 			<true/>
 			<key>defaults</key>
 			<string>com.doubao.weatherclock</string>
@@ -425,6 +523,40 @@
 			<string>节日日期</string>
 			<key>placeholder</key>
 			<string>YYYY-MM-DD，如 2027-01-01</string>
+			<key>default</key>
+			<string></string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>设备</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCDeviceModel</string>
+			<key>label</key>
+			<string>机型名称</string>
+			<key>placeholder</key>
+			<string>留空不显示</string>
+			<key>default</key>
+			<string></string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCDeviceiOS</string>
+			<key>label</key>
+			<string>iOS 版本</string>
+			<key>placeholder</key>
+			<string>留空不显示</string>
 			<key>default</key>
 			<string></string>
 		</dict>

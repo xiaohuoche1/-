@@ -162,4 +162,27 @@
     return NAN;
 }
 
+- (NSInteger)cycleCount {
+    @try {
+        NSDictionary *src = [self currentBatterySource];
+        NSNumber *n = [self valueForKey:src keys:@[@"CycleCount", @"CycleCountAvg", @"BatteryCycleCount", @"Cycle Count"]];
+        return n ? n.integerValue : -1;
+    } @catch (NSException *e) { }
+    return -1;
+}
+
+- (double)amperageMA {
+    @try {
+        NSDictionary *src = [self currentBatterySource];
+        if (![self isCharging]) return NAN;  // 未充电显示 --
+        NSNumber *a = [self valueForKey:src keys:@[@"Amperage", @"Current", @"AmperageNow", @"CurrentAmperage"]];
+        if (!a) return NAN;
+        double raw = fabs(a.doubleValue);
+        if (raw <= 0.001) return NAN;
+        // 与充电功率同一口径，raw 视为毫安（mA）
+        return raw;
+    } @catch (NSException *e) { }
+    return NAN;
+}
+
 @end

@@ -9,6 +9,12 @@ static NSString *const kWCCardTextKey = @"WCCardTextColor";
 static NSString *const kWCBorderColorKey = @"WCBorderColor";
 static NSString *const kWCCustomHolidayNameKey = @"WCCustomHolidayName";
 static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
+static NSString *const kWCZoneXKey   = @"WCZoneX";
+static NSString *const kWCZoneYKey   = @"WCZoneY";
+static NSString *const kWCZoneWKey   = @"WCZoneW";
+static NSString *const kWCZoneHKey   = @"WCZoneH";
+static NSString *const kWCDeviceModelKey = @"WCDeviceModel";
+static NSString *const kWCDeviceiOSKey    = @"WCDeviceiOS";
 
 @implementation WeatherClockPrefListController
 
@@ -108,6 +114,72 @@ static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
 - (void)setWCCustomHolidayDate:(NSString *)value {
     NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
     [d setObject:value ?: @"" forKey:kWCCustomHolidayDateKey];
+}
+
+/// 热区左距 x：读取
+- (NSString *)WCZoneX {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSString *s = [d stringForKey:kWCZoneXKey];
+    return s.length ? s : @"40";
+}
+- (void)setWCZoneX:(NSString *)value {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setObject:value ?: @"" forKey:kWCZoneXKey];
+}
+
+/// 热区上距 y：读取
+- (NSString *)WCZoneY {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSString *s = [d stringForKey:kWCZoneYKey];
+    return s.length ? s : @"18";
+}
+- (void)setWCZoneY:(NSString *)value {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setObject:value ?: @"" forKey:kWCZoneYKey];
+}
+
+/// 热区宽度：读取
+- (NSString *)WCZoneW {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSString *s = [d stringForKey:kWCZoneWKey];
+    return s.length ? s : @"55";
+}
+- (void)setWCZoneW:(NSString *)value {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setObject:value ?: @"" forKey:kWCZoneWKey];
+}
+
+/// 热区高度：读取
+- (NSString *)WCZoneH {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSString *s = [d stringForKey:kWCZoneHKey];
+    return s.length ? s : @"25";
+}
+- (void)setWCZoneH:(NSString *)value {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setObject:value ?: @"" forKey:kWCZoneHKey];
+}
+
+/// 机型名称：读取
+- (NSString *)WCDeviceModel {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSString *s = [d stringForKey:kWCDeviceModelKey];
+    return s.length ? s : @"";
+}
+- (void)setWCDeviceModel:(NSString *)value {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setObject:value ?: @"" forKey:kWCDeviceModelKey];
+}
+
+/// iOS 版本：读取
+- (NSString *)WCDeviceiOS {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSString *s = [d stringForKey:kWCDeviceiOSKey];
+    return s.length ? s : @"";
+}
+- (void)setWCDeviceiOS:(NSString *)value {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setObject:value ?: @"" forKey:kWCDeviceiOSKey];
 }
 
 - (void)viewDidLoad {

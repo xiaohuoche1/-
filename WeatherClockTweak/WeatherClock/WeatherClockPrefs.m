@@ -29,6 +29,15 @@ NSString *const kWCBorderColor      = @"WCBorderColor";
 NSString *const kWCBorderStyle     = @"WCBorderStyle";
 NSString *const kWCBorderColorMode  = @"WCBorderColorMode";
 NSString *const kWCTapOutsideDismiss = @"WCTapOutsideDismiss";
+NSString *const kWCZonePreview     = @"WCZonePreview";
+NSString *const kWCZoneX           = @"WCZoneX";
+NSString *const kWCZoneY           = @"WCZoneY";
+NSString *const kWCZoneW           = @"WCZoneW";
+NSString *const kWCZoneH           = @"WCZoneH";
+NSString *const kWCShowCycleCount  = @"WCShowCycleCount";
+NSString *const kWCShowAmperage    = @"WCShowAmperage";
+NSString *const kWCDeviceModel     = @"WCDeviceModel";
+NSString *const kWCDeviceiOS       = @"WCDeviceiOS";
 
 @implementation WCPPrefs
 

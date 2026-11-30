@@ -11,4 +11,10 @@
 /// 充电功率（瓦）；未充电或读不到返回 NAN
 - (double)chargingPowerW;
 
+/// 电池循环次数；读不到返回 -1
+- (NSInteger)cycleCount;
+
+/// 充电电流（毫安 mA）；未充电或读不到返回 NAN
+- (double)amperageMA;
+
 @end
