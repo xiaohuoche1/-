@@ -3,7 +3,8 @@
 
 # SpringBoard / 设置 App 都是 arm64e 进程，dylib 与面板二进制都必须带 arm64e 切片
 ARCHS = arm64 arm64e
-TARGET = iphone:clang:16.0:16.0
+TARGET = iphone:clang:16.5:15.0
+SDKROOT_PATCH = 1
 
 include $(THEOS)/makefiles/common.mk
 
@@ -17,6 +18,7 @@ WeatherClock_FILES = \
 	WeatherClock/SpeedMonitor.m \
 	WeatherClock/BatteryInfo.m
 WeatherClock_FRAMEWORKS = UIKit Foundation CoreFoundation QuartzCore IOKit
+WeatherClock_LDFLAGS = -Wl,-fixup_chains
 WeatherClock_CFLAGS = -fobjc-arc -fno-exceptions -fno-rtti -Wno-unused-parameter -Wno-deprecated-declarations
 
 include $(THEOS_MAKE_PATH)/tweak.mk
