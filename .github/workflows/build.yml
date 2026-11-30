@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         scheme: [ rootless, roothide ]
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
 
     env:
       SCHEME: ${{ matrix.scheme }}
