@@ -174,16 +174,42 @@ static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
 
 #pragma mark - 赞助
 
-/// 点一下直接跳微信付款页（收款码里编码的 wxp:// 链接）；微信打不开再退回显示收款码
+/// 点一下直接跳微信付款页；系统拦下时改用 LaunchServices 打开；仍失败则复制链接并打开微信
 - (void)showSponsor {
     NSURL *wxp = [NSURL URLWithString:@"wxp://f2f0WnVHiohsVTW9ZYRp63RtucPbTM4RA6mlmzZk3cMfgeM"];
-    if (wxp) {
-        [[UIApplication sharedApplication] openURL:wxp options:@{} completionHandler:^(BOOL ok) {
-            if (!ok) [self presentSponsorQR];
-        }];
-        return;
-    }
-    [self presentSponsorQR];
+    if (!wxp) return;
+    [[UIApplication sharedApplication] openURL:wxp options:@{} completionHandler:^(BOOL ok) {
+        if (ok) return;
+        if ([self openViaLaunchServices:wxp]) return;
+        [self fallbackCopyAndOpenWeChat:wxp];
+    }];
+}
+
+/// 私有 LSApplicationWorkspace 兜底（Settings 进程里可用，不需要白名单）
+- (BOOL)openViaLaunchServices:(NSURL *)url {
+    @try {
+        Class cls = NSClassFromString(@"LSApplicationWorkspace");
+        if (!cls) return NO;
+        id ws = [cls performSelector:NSSelectorFromString(@"defaultWorkspace")];
+        SEL sel = NSSelectorFromString(@"openSensitiveURL:withOptions:");
+        if (!ws || ![ws respondsToSelector:sel]) return NO;
+        BOOL (*fn)(id, SEL, NSURL *, NSDictionary *) =
+            (BOOL (*)(id, SEL, NSURL *, NSDictionary *))[ws methodForSelector:sel];
+        return fn(ws, sel, url, @{});
+    } @catch (NSException *e) { return NO; }
+}
+
+/// 最后兜底：复制付款链接并打开微信，提示粘贴到聊天框点开
+- (void)fallbackCopyAndOpenWeChat:(NSURL *)url {
+    [UIPasteboard generalPasteboard].string = url.absoluteString ?: @"";
+    NSURL *wx = [NSURL URLWithString:@"weixin://"];
+    if (wx) [[UIApplication sharedApplication] openURL:wx options:@{} completionHandler:nil];
+
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"打开微信付款"
+                                                              message:@"已复制付款链接：进入微信 → 粘贴到聊天框 → 点链接即可付款。"
+                                                       preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"知道了" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:a animated:YES completion:nil];
 }
 
 /// 加入 QQ 群：优先 QQ 群名片深链，失败退回网页
@@ -198,62 +224,6 @@ static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
         }];
         return;
     }
-}
-
-/// 收款码兜底显示（微信不在或 scheme 失效时）
-- (void)presentSponsorQR {
-    NSBundle *b = [NSBundle bundleForClass:[self class]];
-    UIImage *qr = [UIImage imageNamed:@"SponsorQR" inBundle:b compatibleWithTraitCollection:nil];
-    if (!qr) {
-        UIAlertController *a = [UIAlertController alertControllerWithTitle:@"赞助一下"
-                                                                  message:@"收款码图片缺失，请重新安装插件。"
-                                                           preferredStyle:UIAlertControllerStyleAlert];
-        [a addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleCancel handler:nil]];
-        [self presentViewController:a animated:YES completion:nil];
-        return;
-    }
-
-    UIViewController *vc = [[UIViewController alloc] init];
-    vc.title = @"微信扫码赞助";
-    vc.view.backgroundColor = [UIColor systemBackgroundColor];
-
-    UIImageView *iv = [[UIImageView alloc] initWithImage:qr];
-    iv.contentMode = UIViewContentModeScaleAspectFit;
-    iv.translatesAutoresizingMaskIntoConstraints = NO;
-    [vc.view addSubview:iv];
-
-    UILabel *tip = [[UILabel alloc] init];
-    tip.text = @"感谢支持，赞助完全自愿";
-    tip.font = [UIFont systemFontOfSize:13];
-    tip.textColor = [UIColor secondaryLabelColor];
-    tip.textAlignment = NSTextAlignmentCenter;
-    tip.translatesAutoresizingMaskIntoConstraints = NO;
-    [vc.view addSubview:tip];
-
-    [vc.view addConstraints:@[
-        [NSLayoutConstraint constraintWithItem:iv attribute:NSLayoutAttributeTop relatedBy:NSLayoutRelationEqual toItem:vc.view attribute:NSLayoutAttributeTop multiplier:1 constant:16],
-        [NSLayoutConstraint constraintWithItem:iv attribute:NSLayoutAttributeCenterX relatedBy:NSLayoutRelationEqual toItem:vc.view attribute:NSLayoutAttributeCenterX multiplier:1 constant:0],
-        [NSLayoutConstraint constraintWithItem:iv attribute:NSLayoutAttributeWidth relatedBy:NSLayoutRelationEqual toItem:vc.view attribute:NSLayoutAttributeWidth multiplier:1 constant:-32],
-        [NSLayoutConstraint constraintWithItem:iv attribute:NSLayoutAttributeHeight relatedBy:NSLayoutRelationEqual toItem:vc.view attribute:NSLayoutAttributeHeight multiplier:1 constant:-72],
-        [NSLayoutConstraint constraintWithItem:tip attribute:NSLayoutAttributeTop relatedBy:NSLayoutRelationEqual toItem:iv attribute:NSLayoutAttributeBottom multiplier:1 constant:10],
-        [NSLayoutConstraint constraintWithItem:tip attribute:NSLayoutAttributeLeft relatedBy:NSLayoutRelationEqual toItem:vc.view attribute:NSLayoutAttributeLeft multiplier:1 constant:16],
-        [NSLayoutConstraint constraintWithItem:tip attribute:NSLayoutAttributeRight relatedBy:NSLayoutRelationEqual toItem:vc.view attribute:NSLayoutAttributeRight multiplier:1 constant:-16],
-        [NSLayoutConstraint constraintWithItem:tip attribute:NSLayoutAttributeBottom relatedBy:NSLayoutRelationEqual toItem:vc.view attribute:NSLayoutAttributeBottom multiplier:1 constant:-12]
-    ]];
-    [iv release];
-    [tip release];
-
-    UIBarButtonItem *done = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
-                                                                          target:self
-                                                                          action:@selector(dismissSponsor)];
-    vc.navigationItem.rightBarButtonItem = done;
-    [done release];
-
-    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
-    nav.modalPresentationStyle = UIModalPresentationFormSheet;
-    [self presentViewController:nav animated:YES completion:nil];
-    [nav release];
-    [vc release];
 }
 
 - (void)dismissSponsor {
