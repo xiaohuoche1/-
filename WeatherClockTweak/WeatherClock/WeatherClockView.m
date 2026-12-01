@@ -842,7 +842,7 @@ static NSString *wc_cnNum(NSInteger n) {
 
 - (NSString *)powerText {
     double w = [BatteryInfo shared].chargingPowerW;
-    if (isnan(w)) return @"充电功率：--";
+    if (isnan(w)) return @"充电功率：0.0W";
     return [NSString stringWithFormat:@"充电功率：%.1fW", w];
 }
 

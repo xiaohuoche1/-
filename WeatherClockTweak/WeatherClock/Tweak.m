@@ -734,6 +734,11 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
                                                 initWithTarget:self action:@selector(handlePanelLongPress:)];
             lp.minimumPressDuration = 0.6;
             lp.cancelsTouchesInView = NO;
+            // 轻点卡片本体直接收起
+            UITapGestureRecognizer *tp = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handlePanelTap:)];
+            tp.cancelsTouchesInView = NO;
+            [tp requireGestureRecognizerToFail:lp];   // 长按优先（跳设置）
+            [_panel addGestureRecognizer:tp];
             [_panel addGestureRecognizer:lp];
             _win.panelView = _panel;
         }
@@ -746,13 +751,20 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
         }
         _panel.hidden = NO;
         _panelBornAt = CACurrentMediaTime();
-        _win.captureOutside = [self wc_isAppForeground];
+        // 卡片显示期间：卡片外的触摸由本窗口吞下，抬手即收起卡片（桌面/App 内一致）
+        _win.captureOutside = YES;
         [_panel refreshPreferences];
         [_panel startTicker];
         if (island) [self wc_animateIslandAppear];
     } @catch (NSException *e) {
         if (_panel) { [_panel stopTicker]; [_panel removeFromSuperview]; _panel = nil; }
     }
+}
+
+/// 轻点卡片：收起卡片
+- (void)handlePanelTap:(UITapGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateRecognized) return;
+    [self hidePanel];
 }
 
 /// 长按卡片跳设置页：依次尝试几个候选深链，前一个打不开就换下一个
