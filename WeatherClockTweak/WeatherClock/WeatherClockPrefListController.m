@@ -1,4 +1,13 @@
 #import "WeatherClockPrefListController.h"
+#import <CoreFoundation/CoreFoundation.h>
+
+/// SpringBoard 那边的 dylib 监听这个名字，收到就重新读偏好并重绘卡片
+static NSString *const kWCReloadNotify = @"com.jiboteng.weatherclock.reload";
+
+static void WCPostReloadNotify(void) {
+    CFNotificationCenterRef c = CFNotificationCenterGetDarwinNotifyCenter();
+    CFNotificationCenterPostNotification(c, (__bridge CFStringRef)kWCReloadNotify, NULL, NULL, true);
+}
 #import <spawn.h>
 
 /// 与主 dylib 同一套偏好 suite（不引用主 dylib 里的 WCPPrefs 类，避免 bundle 载入时符号缺失）
@@ -12,6 +21,28 @@ static NSString *const kWCCustomHolidayNameKey = @"WCCustomHolidayName";
 static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
 
 @implementation WeatherClockPrefListController
+
+/// 每个格子改完立刻通知 SpringBoard 重读，滑块/开关不用退出去才生效
+- (void)setPreferenceValue:(id)value specifier:(id)specifier {
+    @try {
+        [super setPreferenceValue:value specifier:specifier];
+    } @catch (NSException *e) { }
+    WCPostReloadNotify();
+}
+
+/// 右上角「生效」：手动兜底触发一次刷新
+- (void)applyChangesNow:(id)sender {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setObject:@([[NSDate date] timeIntervalSince1970]) forKey:@"WCReloadToken"];
+    [d synchronize];
+    WCPostReloadNotify();
+
+    UIBarButtonItem *item = (UIBarButtonItem *)sender;
+    item.title = @"已生效";
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        item.title = @"生效";
+    });
+}
 
 - (id)specifiers {
     if (_specifiers == nil) {

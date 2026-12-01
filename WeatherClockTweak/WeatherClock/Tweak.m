@@ -1,4 +1,5 @@
 #import <UIKit/UIKit.h>
+#import <CoreFoundation/CoreFoundation.h>
 #import <objc/runtime.h>
 #import "WeatherClockView.h"
 #import "WeatherClockPrefs.h"
@@ -138,11 +139,19 @@ static void wc_debug_write(NSString *msg) {
 @interface WeatherClockController : NSObject
 + (instancetype)shared;
 + (void)wc_installSendEventHook;
+- (void)preferencesChanged;
 - (void)startup;
 - (void)wc_handleOutsideTouch:(UIEvent *)event;
 - (CGRect)wc_zoneRect;
 - (void)wc_refreshZonePreview;
 @end
+
+/// 设置页每次改动（或点右上角「生效」）都会发这个 Darwin 通知；
+/// 跨进程的 NSUserDefaultsDidChangeNotification 在 SpringBoard 里不可靠，才走这条路
+static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
+                               CFNotificationName name, const void *object, CFDictionaryRef info) {
+    [[WeatherClockController shared] preferencesChanged];
+}
 
 @implementation WeatherClockController {
     WCCatcherWindow *_win;
@@ -173,6 +182,12 @@ static void wc_debug_write(NSString *msg) {
     if (self) {
         // 开启设备朝向上报，UIDevice.orientation 才会随横竖握更新
         [[UIDevice currentDevice] beginGeneratingDeviceOrientationNotifications];
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),
+                                        (__bridge const void *)(self),
+                                        wc_prefs_darwin_cb,
+                                        CFSTR("com.jiboteng.weatherclock.reload"),
+                                        NULL,
+                                        CFNotificationSuspensionBehaviorDeliverImmediately);
         NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
         [nc addObserver:self
                selector:@selector(preferencesChanged)
@@ -859,6 +874,11 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
 }
 
 - (void)preferencesChanged {
+    static NSTimeInterval lastAt = 0;
+    NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
+    if (now - lastAt < 0.12) return;   // 拖滑块会连发，合并成一次
+    lastAt = now;
+
     BOOL enabled = [WCPPrefs boolForKey:kWCEnabled default:YES];
     dispatch_async(dispatch_get_main_queue(), ^{
         @try {
