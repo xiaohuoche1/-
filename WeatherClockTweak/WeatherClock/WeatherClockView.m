@@ -847,40 +847,97 @@ static NSString *wc_cnNum(NSInteger n) {
     return [parts componentsJoinedByString:@" · "];
 }
 
-/// 自定义节日/纪念日倒计时：名称 + 日期；日期已过或格式不正确则返回空串（隐藏该行）
+/// 自定义节日/纪念日倒计时：名称 + 日期
+/// 兼容 2027-01-01 / 2027/1/1 / 2027.1.1 / 2027年1月1日 / 1-1 / 1月1日 等写法
+/// 只写月日、或年份已过（生日、纪念日）时自动顺延到下一次
 - (NSString *)customHolidayText {
     NSString *name = [[WCPPrefs stringForKey:kWCCustomHolidayName default:@""]
                       stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     NSString *dateStr = [[WCPPrefs stringForKey:kWCCustomHolidayDate default:@""]
                          stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if (name.length == 0 || dateStr.length == 0) return @"";
+    if (name.length == 0 && dateStr.length == 0) return @"";
+    if (dateStr.length == 0) {
+        return name.length ? [NSString stringWithFormat:@"%@ · 未填日期", name] : @"";
+    }
 
-    NSDate *target = [self parseHolidayDate:dateStr];
-    if (!target) return @"";
+    NSInteger y = 0, m = 0, d = 0;
+    NSInteger fields = [self parseHolidayFields:dateStr year:&y month:&m day:&d];
+    if (fields < 0 || m < 1 || m > 12 || d < 1 || d > 31) {
+        NSString *shown = name.length ? name : @"自定义节日";
+        return [NSString stringWithFormat:@"%@ · 日期无效", shown];
+    }
 
     NSCalendar *cal = [NSCalendar currentCalendar];
-    target = [cal startOfDayForDate:target];
+    NSDateComponents *nowComp = [cal components:(NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay)
+                                        fromDate:[NSDate date]];
     NSDate *today = [cal startOfDayForDate:[NSDate date]];
-    NSInteger days = [cal components:NSCalendarUnitDay fromDate:today toDate:target options:0].day;
-    if (days < 0) return @"";
 
-    if (days == 0) return [NSString stringWithFormat:@"%@ · 今天", name];
-    return [NSString stringWithFormat:@"%@ · 还剩 %ld 天", name, (long)days];
+    NSInteger year = (fields >= 3 && y > 0) ? y : nowComp.year;
+    NSDate *target = nil;
+    // 最多往后顺延 3 年，覆盖“只填月日”和“年份已过”的生日/纪念日
+    for (NSInteger i = 0; i < 4 && !target; i++) {
+        NSDateComponents *c = [[NSDateComponents alloc] init];
+        c.year = year + i;
+        c.month = m;
+        c.day = d;
+        NSDate *dt = [cal dateFromComponents:c];
+        if (!dt) break;
+        dt = [cal startOfDayForDate:dt];
+        // dateFromComponents 会把 2 月 30 日这类非法日期滚动到 3 月，这里校验回读的月日是否一致
+        NSDateComponents *back = [cal components:(NSCalendarUnitMonth | NSCalendarUnitDay) fromDate:dt];
+        if (back.month != m || back.day != d) break;
+        if ([cal compareDate:dt toDate:today toUnitGranularity:NSCalendarUnitDay] != NSOrderedAscending) {
+            target = dt;
+        }
+    }
+    if (!target) {
+        NSString *shown = name.length ? name : @"自定义节日";
+        return [NSString stringWithFormat:@"%@ · 日期无效", shown];
+    }
+
+    NSInteger days = [cal components:NSCalendarUnitDay fromDate:today toDate:target options:0].day;
+    if (days <= 0) return [NSString stringWithFormat:@"%@ · 今天", name.length ? name : @"自定义节日"];
+    return [NSString stringWithFormat:@"%@ · 还剩 %ld 天", name.length ? name : @"自定义节日", (long)days];
 }
 
-/// 解析 YYYY-MM-DD / YYYY/M/d / YYYY.M.d 等常见写法
-- (NSDate *)parseHolidayDate:(NSString *)text {
-    NSArray<NSString *> *formats = @[@"yyyy-MM-dd", @"yyyy-M-d", @"yyyy/M/d", @"yyyy/M", @"yyyy.M.d"];
-    NSLocale *posix = [[NSLocale alloc] initWithLocaleIdentifier:@"en_US_POSIX"];
-    for (NSString *fmt in formats) {
-        NSDateFormatter *f = [[NSDateFormatter alloc] init];
-        f.locale = posix;
-        f.timeZone = [NSTimeZone localTimeZone];
-        f.dateFormat = fmt;
-        NSDate *d = [f dateFromString:text];
-        if (d) return d;
+/// 从日期字符串里抽数字：3 段按年月日，2 段按月日，段数写进返回值（<0 表示无法识别）
+- (NSInteger)parseHolidayFields:(NSString *)text year:(NSInteger *)year month:(NSInteger *)month day:(NSInteger *)day {
+    if (year) *year = 0;
+    if (month) *month = 0;
+    if (day) *day = 0;
+
+    NSMutableArray<NSNumber *> *nums = [NSMutableArray array];
+    NSMutableString *digits = [NSMutableString string];
+    for (NSUInteger i = 0; i < text.length; i++) {
+        unichar ch = [text characterAtIndex:i];
+        if (ch >= '0' && ch <= '9') {
+            [digits appendFormat:@"%C", ch];
+        } else if (digits.length) {
+            [nums addObject:@([digits integerValue])];
+            [digits setString:@""];
+        }
     }
-    return nil;
+    if (digits.length) [nums addObject:@([digits integerValue])];
+
+    if (nums.count >= 3) {
+        NSInteger a = nums[0].integerValue, b = nums[1].integerValue, c = nums[2].integerValue;
+        if (a >= 100) {          // 2027-1-1
+            if (year) *year = a;
+            if (month) *month = b;
+            if (day) *day = c;
+        } else {                  // 1-1-2027
+            if (year) *year = c;
+            if (month) *month = a;
+            if (day) *day = b;
+        }
+        return 3;
+    }
+    if (nums.count == 2) {        // 1-1 / 1月1日
+        if (month) *month = nums[0].integerValue;
+        if (day) *day = nums[1].integerValue;
+        return 2;
+    }
+    return -1;
 }
 
 #pragma mark - 开机时长
