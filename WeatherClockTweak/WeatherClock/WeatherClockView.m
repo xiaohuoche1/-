@@ -283,6 +283,8 @@
     }
 
     self.powerCell = [self infoCellWithLabel:self.powerLabel value:self.powerValue];
+    // 充电功率整体左移一格（约一个字宽），右侧「当前电流」保持不动
+    self.powerCell.transform = CGAffineTransformMakeTranslation(-11, 0);
     self.currentCell = [self infoCellWithLabel:self.currentLabel value:self.currentValue];
     self.cycleCell = [self infoCellWithLabel:self.cycleLabel value:self.cycleValue];
     self.batteryCell = [self infoCellWithLabel:self.batteryLabel value:self.batteryValue];
