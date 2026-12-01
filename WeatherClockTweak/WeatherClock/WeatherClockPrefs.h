@@ -74,6 +74,13 @@ extern NSString *const kWCZoneW;
 /// 触发热区：高度（pt）
 extern NSString *const kWCZoneH;
 
+/// 开关：卡片最底部显示「机型 · iOS 版本」
+extern NSString *const kWCShowDevice;
+/// 手填机型名称（留空自动读取硬件型号，如 iPhone14,3）
+extern NSString *const kWCDeviceModel;
+/// 手填 iOS 版本（留空自动读取系统版本，如 16.5）
+extern NSString *const kWCDeviceiOS;
+
 @interface WCPPrefs : NSObject
 
 + (NSUserDefaults *)defaults;

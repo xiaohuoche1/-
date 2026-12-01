@@ -36,6 +36,10 @@ NSString *const kWCZoneY           = @"WCZoneY";
 NSString *const kWCZoneW           = @"WCZoneW";
 NSString *const kWCZoneH           = @"WCZoneH";
 
+NSString *const kWCShowDevice      = @"WCShowDevice";
+NSString *const kWCDeviceModel     = @"WCDeviceModel";
+NSString *const kWCDeviceiOS       = @"WCDeviceiOS";
+
 @implementation WCPPrefs
 
 + (NSUserDefaults *)defaults {

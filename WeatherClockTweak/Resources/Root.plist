@@ -507,6 +507,54 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>留空则自动读取：机型取硬件型号（如 iPhone14,3），iOS 取系统版本。</string>
+			<key>label</key>
+			<string>设备信息（卡片最底部一行）</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCShowDevice</string>
+			<key>label</key>
+			<string>显示机型与 iOS 版本</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCDeviceModel</string>
+			<key>label</key>
+			<string>机型（可手填，如 iPhone 14 Pro Max）</string>
+			<key>placeholder</key>
+			<string>留空自动读取</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCDeviceiOS</string>
+			<key>label</key>
+			<string>iOS 版本（可手填，如 16.5）</string>
+			<key>placeholder</key>
+			<string>留空自动读取</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
 			<key>label</key>
 			<string>关于</string>
 		</dict>

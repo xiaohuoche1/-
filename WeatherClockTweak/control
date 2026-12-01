@@ -1,6 +1,6 @@
 Package: com.doubao.weatherclock
 Name: 时间卡片
-Version: 2.2.6
+Version: 2.2.7
 Architecture: iphoneos-arm64e
 Section: Tweaks
 Depends: mobilesubstrate, firmware (>= 15.0)

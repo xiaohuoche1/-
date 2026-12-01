@@ -30,6 +30,7 @@
 @property (nonatomic, strong) UILabel *powerLabel;
 @property (nonatomic, strong) UILabel *batteryLabel;
 @property (nonatomic, strong) UILabel *updateLabel;
+@property (nonatomic, strong) UILabel *deviceInfoLabel;
 
 @property (nonatomic, strong) SpeedMonitor *speedMonitor;
 @property (nonatomic, strong) NSTimer *ticker;
@@ -239,6 +240,14 @@
     self.updateLabel.textAlignment = NSTextAlignmentRight;
     [self.bottomStack addArrangedSubview:self.updateLabel];
 
+    // 最底部一行：机型 · iOS 版本（设置里可手填，留空自动读取）
+    self.deviceInfoLabel = [self makeLabel];
+    self.deviceInfoLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
+    self.deviceInfoLabel.textColor = [UIColor colorWithWhite:0.45 alpha:1];
+    self.deviceInfoLabel.textAlignment = NSTextAlignmentCenter;
+    self.deviceInfoLabel.hidden = YES;
+    [self.mainStack addArrangedSubview:self.deviceInfoLabel];
+
     [self setupDividers];
     [self applyConstraints];
 }
@@ -336,6 +345,7 @@
     self.batteryLabel.textColor = sub;
     self.uptimeLabel.textColor = sub;
     self.updateLabel.textColor = weak;
+    self.deviceInfoLabel.textColor = weak;
     self.dressLabel.textColor = weak;
     for (UILabel *l in self.forecastWeekLabels) l.textColor = weak;
     for (UILabel *l in self.forecastCondLabels) l.textColor = txt;
@@ -551,6 +561,11 @@
     }
 
     self.uptimeLabel.text = [self uptimeText];
+
+    BOOL showDevice = [WCPPrefs boolForKey:kWCShowDevice default:YES];
+    NSString *deviceText = showDevice ? [self deviceInfoText] : @"";
+    self.deviceInfoLabel.text = deviceText;
+    self.deviceInfoLabel.hidden = (deviceText.length == 0);
     self.powerLabel.text = [self powerText];
     self.batteryLabel.text = [self batteryText];
 
@@ -586,6 +601,27 @@
     uf.locale = posix;
     uf.dateFormat = @"HH:mm";
     self.updateLabel.text = [NSString stringWithFormat:@"%@ 更新", [uf stringFromDate:[NSDate date]]];
+}
+
+/// 机型 · iOS 版本：设置里手填优先，留空自动读取
+- (NSString *)deviceInfoText {
+    NSString *model = [[WCPPrefs stringForKey:kWCDeviceModel default:@""]
+                       stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSString *ios = [[WCPPrefs stringForKey:kWCDeviceiOS default:@""]
+                     stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (model.length == 0) {
+        char machine[64] = {0};
+        size_t len = sizeof(machine) - 1;
+        if (sysctlbyname("hw.machine", machine, &len, NULL, 0) == 0) {
+            model = [NSString stringWithUTF8String:machine];
+        }
+    }
+    if (ios.length == 0) {
+        ios = [UIDevice currentDevice].systemVersion;
+    }
+    if (ios.length == 0) return model.length ? model : @"";
+    if (model.length == 0) model = @"iPhone";
+    return [NSString stringWithFormat:@"%@ · iOS %@", model, ios];
 }
 
 /// 1–30 转中文数字（一~三十）
