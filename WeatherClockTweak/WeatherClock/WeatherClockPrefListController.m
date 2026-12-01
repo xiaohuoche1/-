@@ -110,6 +110,23 @@ static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
     [d setObject:value ?: @"" forKey:kWCCustomHolidayDateKey];
 }
 
+/// 「复制系统天气诊断」按钮：把 SpringBoard 侧写下的探测日志复制到剪贴板
+/// 诊断日志由 dylib 写在 /var/mobile/Library/Caches/com.jiboteng.weatherclock/sysweather.log
+- (void)copySystemWeatherLog:(id)spec {
+    NSString *path = @"/var/mobile/Library/Caches/com.jiboteng.weatherclock/sysweather.log";
+    NSString *log = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil];
+    if (log.length == 0) {
+        log = @"（暂无诊断记录：先把上面的开关打开，让卡片显示过一次天气，再回到这里复制）";
+    }
+    if (log.length > 12000) log = [log substringFromIndex:log.length - 12000];
+    [[UIPasteboard generalPasteboard] setString:log];
+
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"已复制"
+        message:@"系统天气诊断已复制到剪贴板，可直接粘贴发给我" preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
 }

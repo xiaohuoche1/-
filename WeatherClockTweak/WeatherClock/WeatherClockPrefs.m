@@ -6,6 +6,7 @@ NSString *const kWCShowLunar       = @"WCShowLunar";
 NSString *const kWCShowDivider     = @"WCShowDivider";
 NSString *const kWCShowWeather      = @"WCShowWeather";
 NSString *const kWCShowForecast     = @"WCShowForecast";
+NSString *const kWCFollowSystemWeather = @"WCFollowSystemWeather";
 NSString *const kWCForecastDays     = @"WCForecastDays";
 NSString *const kWCShowSpeed        = @"WCShowSpeed";
 NSString *const kWCShowUptime       = @"WCShowUptime";

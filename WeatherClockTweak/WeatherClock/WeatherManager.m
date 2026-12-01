@@ -1,5 +1,6 @@
 #import "WeatherManager.h"
 #import "WeatherClockPrefs.h"
+#import "SystemWeather.h"
 #import <math.h>
 
 /// 天气结果缓存有效期（秒）
@@ -10,6 +11,7 @@ static const NSTimeInterval WCCacheTTL = 600;
 @property (nonatomic, strong, nullable) WCCurrentCondition *cached;
 @property (nonatomic, copy)   NSString *cachedCity;
 @property (nonatomic, assign) NSTimeInterval cachedAt;
+@property (nonatomic, strong, nullable) WCCurrentCondition *systemCond;
 @end
 
 @implementation WCDayForecast
@@ -42,6 +44,15 @@ static const NSTimeInterval WCCacheTTL = 600;
     if (cacheHit) {
         [self finish:self.cached error:nil];
         return;
+    }
+
+    // 实验：跟随系统天气。先异步探一次本机的系统天气数据，
+    // 探不到就什么都不做，后面照旧走网络接口
+    self.systemCond = nil;
+    if ([WCPPrefs boolForKey:kWCFollowSystemWeather default:NO] && city.length) {
+        [WCSystemWeather fetchForCity:city completion:^(WCCurrentCondition * _Nullable c) {
+            self.systemCond = c;
+        }];
     }
 
     if (city.length == 0) {
@@ -305,9 +316,38 @@ static const NSTimeInterval WCCacheTTL = 600;
 #pragma mark - 收尾
 
 - (void)finish:(WCCurrentCondition *)cond error:(NSError *)error {
+    WCCurrentCondition *merged = [self mergeSystemWeather:cond];
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (self.pending) self.pending(cond, error);
+        if (self.pending) self.pending(merged, error);
     });
+}
+
+/// 把系统天气的温度/现象叠到网络结果上：
+/// 网络拿到了完整预报时只改当前温度与天气现象（体感温度同步平移），
+/// 网络整个失败（没有预报）时直接用系统数据兜底，至少温度是准的
+- (WCCurrentCondition *)mergeSystemWeather:(WCCurrentCondition *)cond {
+    WCCurrentCondition *sys = self.systemCond;
+    if (!cond || !sys) return cond;
+    if (sys.tempC < -60 || sys.tempC > 60) return cond;
+
+    BOOL sysCondValid = sys.conditionText.length && ![sys.conditionText isEqualToString:@"--"];
+
+    if (cond.forecasts.count == 0) {
+        NSInteger t = sys.tempC;
+        cond.tempC = t;
+        cond.feelsLikeC = t;
+        cond.lowC = cond.lowC ?: t;
+        cond.highC = cond.highC ?: t;
+        if (sysCondValid) cond.conditionText = sys.conditionText;
+        cond.locationName = cond.locationName.length ? cond.locationName : sys.locationName;
+        return cond;
+    }
+
+    NSInteger delta = sys.tempC - cond.tempC;
+    cond.tempC = sys.tempC;
+    cond.feelsLikeC += delta;
+    if (sysCondValid) cond.conditionText = sys.conditionText;
+    return cond;
 }
 
 @end

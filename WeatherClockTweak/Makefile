@@ -15,7 +15,8 @@ WeatherClock_FILES = \
 	WeatherClock/WeatherManager.m \
 	WeatherClock/WeatherClockPrefs.m \
 	WeatherClock/SpeedMonitor.m \
-	WeatherClock/BatteryInfo.m
+	WeatherClock/BatteryInfo.m \
+	WeatherClock/SystemWeather.m
 
 WeatherClock_FRAMEWORKS = UIKit Foundation CoreFoundation QuartzCore IOKit
 WeatherClock_CFLAGS = -fobjc-arc -fno-exceptions -fno-rtti -Wno-unused-parameter -Wno-deprecated-declarations

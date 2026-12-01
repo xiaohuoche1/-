@@ -252,6 +252,34 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
+			<string>开启后先尝试读取本机「天气」已有的数据（当前温度、天气现象），读不到就自动回退到网络接口，卡片显示不受影响。点下面的按钮可复制诊断日志，读取失败时把它发给作者。</string>
+			<key>label</key>
+			<string>系统天气（实验）</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCFollowSystemWeather</string>
+			<key>label</key>
+			<string>跟随系统天气</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>action</key>
+			<string>copySystemWeatherLog:</string>
+			<key>label</key>
+			<string>复制系统天气诊断</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
 			<string>上下、左右各有一个调节器，中间 0 为默认位置。上下：负值向上、正值向下；左右：负值向左、正值向右。打开开关后卡片从灵动岛弹出，触发也改在灵动岛；关闭则回到状态栏热区。</string>
 			<key>label</key>
 			<string>灵动岛模式</string>

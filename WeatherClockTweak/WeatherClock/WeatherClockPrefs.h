@@ -15,6 +15,7 @@ extern NSString *const kWCShowDivider;
 extern NSString *const kWCShowWeather;
 /// 开关：天气预报区域
 extern NSString *const kWCShowForecast;
+extern NSString *const kWCFollowSystemWeather;
 /// 预报天数：@1 或 @3
 extern NSString *const kWCForecastDays;
 /// 开关：底部实时网速（上行 / 下行）
