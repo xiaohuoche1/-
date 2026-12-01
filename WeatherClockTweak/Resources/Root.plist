@@ -751,10 +751,26 @@
 			<string>作者：季伯腾</string>
 		</dict>
 		<dict>
+			<key>action</key>
+			<string>showSponsor</string>
+			<key>alignment</key>
+			<integer>1</integer>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>赞助一下（微信扫码）</string>
+		</dict>
+		<dict>
 			<key>cell</key>
 			<string>PSStaticTextCell</string>
 			<key>label</key>
 			<string>QQ 交流群：934601686</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>赞助完全自愿，不影响插件的任何功能。</string>
 		</dict>
 	</array>
 	<key>title</key>

@@ -156,4 +156,66 @@ static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
     [super viewDidLoad];
 }
 
+#pragma mark - 赞助
+
+/// 弹出微信收款码（图片放在本 bundle 里，不需要联网）
+- (void)showSponsor {
+    NSBundle *b = [NSBundle bundleForClass:[self class]];
+    UIImage *qr = [UIImage imageNamed:@"SponsorQR" inBundle:b compatibleWithTraitCollection:nil];
+    if (!qr) {
+        UIAlertController *a = [UIAlertController alertControllerWithTitle:@"赞助一下"
+                                                                  message:@"收款码图片缺失，请重新安装插件。"
+                                                           preferredStyle:UIAlertControllerStyleAlert];
+        [a addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleCancel handler:nil]];
+        [self presentViewController:a animated:YES completion:nil];
+        return;
+    }
+
+    UIViewController *vc = [[UIViewController alloc] init];
+    vc.title = @"微信扫码赞助";
+    vc.view.backgroundColor = [UIColor systemBackgroundColor];
+
+    UIImageView *iv = [[UIImageView alloc] initWithImage:qr];
+    iv.contentMode = UIViewContentModeScaleAspectFit;
+    iv.translatesAutoresizingMaskIntoConstraints = NO;
+    [vc.view addSubview:iv];
+
+    UILabel *tip = [[UILabel alloc] init];
+    tip.text = @"感谢支持，赞助完全自愿";
+    tip.font = [UIFont systemFontOfSize:13];
+    tip.textColor = [UIColor secondaryLabelColor];
+    tip.textAlignment = NSTextAlignmentCenter;
+    tip.translatesAutoresizingMaskIntoConstraints = NO;
+    [vc.view addSubview:tip];
+
+    [vc.view addConstraints:@[
+        [NSLayoutConstraint constraintWithItem:iv attribute:NSLayoutAttributeTop relatedBy:NSLayoutRelationEqual toItem:vc.view attribute:NSLayoutAttributeTop multiplier:1 constant:16],
+        [NSLayoutConstraint constraintWithItem:iv attribute:NSLayoutAttributeCenterX relatedBy:NSLayoutRelationEqual toItem:vc.view attribute:NSLayoutAttributeCenterX multiplier:1 constant:0],
+        [NSLayoutConstraint constraintWithItem:iv attribute:NSLayoutAttributeWidth relatedBy:NSLayoutRelationEqual toItem:vc.view attribute:NSLayoutAttributeWidth multiplier:1 constant:-32],
+        [NSLayoutConstraint constraintWithItem:iv attribute:NSLayoutAttributeHeight relatedBy:NSLayoutRelationEqual toItem:vc.view attribute:NSLayoutAttributeHeight multiplier:1 constant:-72],
+        [NSLayoutConstraint constraintWithItem:tip attribute:NSLayoutAttributeTop relatedBy:NSLayoutRelationEqual toItem:iv attribute:NSLayoutAttributeBottom multiplier:1 constant:10],
+        [NSLayoutConstraint constraintWithItem:tip attribute:NSLayoutAttributeLeft relatedBy:NSLayoutRelationEqual toItem:vc.view attribute:NSLayoutAttributeLeft multiplier:1 constant:16],
+        [NSLayoutConstraint constraintWithItem:tip attribute:NSLayoutAttributeRight relatedBy:NSLayoutRelationEqual toItem:vc.view attribute:NSLayoutAttributeRight multiplier:1 constant:-16],
+        [NSLayoutConstraint constraintWithItem:tip attribute:NSLayoutAttributeBottom relatedBy:NSLayoutRelationEqual toItem:vc.view attribute:NSLayoutAttributeBottom multiplier:1 constant:-12]
+    ]];
+    [iv release];
+    [tip release];
+
+    UIBarButtonItem *done = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone
+                                                                          target:self
+                                                                          action:@selector(dismissSponsor)];
+    vc.navigationItem.rightBarButtonItem = done;
+    [done release];
+
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
+    nav.modalPresentationStyle = UIModalPresentationFormSheet;
+    [self presentViewController:nav animated:YES completion:nil];
+    [nav release];
+    [vc release];
+}
+
+- (void)dismissSponsor {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
 @end

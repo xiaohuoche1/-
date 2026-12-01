@@ -15,6 +15,7 @@ NS_ASSUME_NONNULL_BEGIN
 @interface WCCurrentCondition : NSObject
 @property (nonatomic, copy)   NSString *locationName;
 @property (nonatomic, copy)   NSString *cityCode;   // 天气网城市码（用于补全省份）
+@property (nonatomic, assign) BOOL streetFilled;      // 是否已补上街道/乡镇
 @property (nonatomic, copy)   NSString *conditionText;
 @property (nonatomic, assign) NSInteger tempC;
 @property (nonatomic, assign) NSInteger feelsLikeC; // 体感温度
