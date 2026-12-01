@@ -12,6 +12,7 @@ static const NSTimeInterval WCCacheTTL = 600;
 @property (nonatomic, copy)   NSString *cachedCity;
 @property (nonatomic, assign) NSTimeInterval cachedAt;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *codeNames;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *codeProvinces;
 @end
 
 @implementation WCDayForecast
@@ -73,6 +74,24 @@ static const NSTimeInterval WCCacheTTL = 600;
     return name;
 }
 
+#pragma mark - 地点名
+
+/// 是否含中文字符（排除 shanxi、Shuozhou 这类拼音/英文名）
+- (BOOL)isChineseText:(NSString *)text {
+    if (text.length == 0) return NO;
+    NSCharacterSet *cjk = [NSCharacterSet characterSetWithRange:NSMakeRange(0x4E00, 0x9FA5)];
+    return [text rangeOfCharacterFromSet:cjk].location != NSNotFound;
+}
+
+/// 是否是区/县/旗这类区县级名称
+- (BOOL)isDistrictLevel:(NSString *)name {
+    NSSet *suffix = [NSSet setWithObjects:@"区", @"县", @"旗", @"自治县", @"自治旗", nil];
+    for (NSString *suf in suffix) {
+        if ([name hasSuffix:suf] && name.length > suf.length) return YES;
+    }
+    return NO;
+}
+
 /// 把 toy1 候选码展开：街道/区县码长度大于 9 时，额外取前 9 位地级市码
 - (NSArray<NSString *> *)expandCandidates:(NSArray<NSString *> *)codes {
     NSMutableOrderedSet<NSString *> *set = [NSMutableOrderedSet orderedSet];
@@ -126,10 +145,20 @@ static const NSTimeInterval WCCacheTTL = 600;
                                 NSString *code = parts.count > 0 ? parts[0] : @"";
                                 if (code.length) {
                                     [set addObject:code];
-                                    NSString *nm = parts.count > 1 ? parts[1] : @"";
+                                    // ref 字段顺序：码~省拼音~中文名~拼音~中文名~拼音~区号~邮编~简写~省中文
+                                    NSString *nm = @"";
+                                    for (NSInteger pi = 2; pi < (NSInteger)parts.count && nm.length == 0; pi++) {
+                                        NSString *cand = [parts[pi] description];
+                                        if ([self isChineseText:cand]) nm = cand;
+                                    }
                                     if (nm.length) {
                                         if (!self.codeNames) self.codeNames = [NSMutableDictionary dictionary];
                                         self.codeNames[code] = nm;
+                                    }
+                                    NSString *prov = parts.count > 1 ? [parts.lastObject description] : @"";
+                                    if ([self isChineseText:prov]) {
+                                        if (!self.codeProvinces) self.codeProvinces = [NSMutableDictionary dictionary];
+                                        self.codeProvinces[code] = prov;
                                     }
                                 }
                             }
@@ -195,16 +224,26 @@ static const NSTimeInterval WCCacheTTL = 600;
 - (nullable WCCurrentCondition *)parseWeather:(NSDictionary *)json city:(NSString *)city code:(NSString *)code {
     NSDictionary *d = json[@"data"];
     NSDictionary *cityInfo = json[@"cityInfo"];
-    NSString *cityName = [cityInfo isKindOfClass:[NSDictionary class]] ? [cityInfo[@"city"] description] : nil;
-    NSString *base = cityName.length ? cityName : city;
+    NSString *cityName = [cityInfo isKindOfClass:[NSDictionary class]] ? [[cityInfo[@"city"] description] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] : nil;
+    NSString *base = [self isChineseText:cityName] ? cityName : city;
     NSString *disp = code.length ? self.codeNames[code] : nil;
-    NSString *shown = base;
-    if (disp.length) {
-        if (base.length && [base containsString:disp]) shown = base;       // “朔州市”包含“朔州”
-        else if (base.length && [disp containsString:base]) shown = disp;   // “朔城区朔州”这类脏数据兜底
-        else shown = disp;                                                  // 区县级：直接显示“朔城区”
+
+    // 地点名优先级：区县级名称 > 接口返回的市名 > 用户填写的城市
+    // 拼音/英文（如 shanxi、Shuozhou）一律不显示
+    NSString *shown = base ?: @"";
+    if ([self isChineseText:disp]) {
+        if ([self isDistrictLevel:disp]) {
+            shown = disp;                                             // 朔城区 / 应县 / 平鲁区
+        } else if (base.length == 0) {
+            shown = disp;
+        } else if (![base containsString:disp] && ![disp containsString:base]) {
+            // “朔州”与“朔州市”互换时保留更完整的那个，其余仍以接口市名为准
+            shown = disp.length > base.length ? disp : base;
+        }
     }
+    if (![self isChineseText:shown]) shown = city ?: @"";
     WCCurrentCondition *cond = [self placeholderWithCity:shown];
+    cond.cityCode = code ?: @"";
     if (![d isKindOfClass:[NSDictionary class]]) return nil;
 
     double nowTemp = [[self numberFromText:[d[@"wendu"] description]] doubleValue];
@@ -244,13 +283,13 @@ static const NSTimeInterval WCCacheTTL = 600;
 #pragma mark - 区县补全
 
 /// 地点名只到“市”时，用地理编码把区/县补上（如 朔州市 → 朔州市 朔城区）
-/// 最多等 1.5 秒，地理编码失败或超时都按原样返回，不拖慢首次显示
+/// 最多等 2 秒，地理编码失败或超时都按原样返回，不拖慢卡片
 - (void)refineDistrict:(WCCurrentCondition *)cond completion:(void (^)(WCCurrentCondition *))done {
     NSString *loc = cond.locationName ?: @"";
-    BOOL hasDistrict = loc.length && ([loc rangeOfString:@"区"].location != NSNotFound
-                                   || [loc rangeOfString:@"县"].location != NSNotFound
-                                   || [loc rangeOfString:@"旗"].location != NSNotFound);
-    if (loc.length == 0 || hasDistrict) { done(cond); return; }
+    BOOL hasDistrict = [self isDistrictLevel:loc];
+    if (loc.length == 0 || hasDistrict || ![self isChineseText:loc]) { done(cond); return; }
+
+    NSString *province = self.codeProvinces[cond.cityCode] ?: @"";
 
     __block BOOL finished = NO;
     void (^once)(void) = ^{
@@ -258,20 +297,48 @@ static const NSTimeInterval WCCacheTTL = 600;
         finished = YES;
         done(cond);
     };
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)),
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{ once(); });
 
     CLGeocoder *geo = [[CLGeocoder alloc] init];
-    [geo geocodeAddressString:loc completionHandler:^(NSArray<CLPlacemark *> *marks, NSError *err) {
+    NSMutableArray<NSString *> *cands = [NSMutableArray array];
+    if (province.length && ![loc containsString:province]) [cands addObject:[province stringByAppendingString:loc]];
+    [cands addObject:loc];
+    if (!([loc hasSuffix:@"市"] || [loc hasSuffix:@"州"] || [loc hasSuffix:@"盟"] || [loc hasSuffix:@"地区"])) {
+        [cands addObject:[loc stringByAppendingString:@"市"]];
+    }
+    [self geocodeCandidates:cands index:0 geo:geo cond:cond fallbackLoc:loc once:once];
+}
+
+- (void)geocodeCandidates:(NSArray<NSString *> *)cands
+                    index:(NSUInteger)idx
+                      geo:(CLGeocoder *)geo
+                     cond:(WCCurrentCondition *)cond
+              fallbackLoc:(NSString *)loc
+                     once:(void (^)(void))once {
+    if (idx >= cands.count) { once(); return; }
+    NSString *addr = cands[idx];
+    __weak typeof(self) weakSelf = self;
+    [geo geocodeAddressString:addr completionHandler:^(NSArray<CLPlacemark *> *marks, NSError *err) {
+        __strong typeof(weakSelf) self_ = weakSelf;
+        if (!self_) { once(); return; }
         @try {
             CLPlacemark *m = marks.firstObject;
             NSString *sub = m.subLocality;
-            if (sub.length && ![loc containsString:sub]) {
-                NSString *cityPart = m.locality.length ? m.locality : loc;
-                cond.locationName = [NSString stringWithFormat:@"%@ %@", cityPart, sub];
+            if (![self_ isChineseText:sub]) sub = nil;
+            if (!sub.length && [self_ isDistrictLevel:m.name ?: @""]) sub = m.name;
+            if (sub.length && [self_ isDistrictLevel:sub]) {
+                NSString *cityPart = [self_ isChineseText:m.locality] ? m.locality : loc;
+                if ([cityPart containsString:sub] || [sub containsString:cityPart]) {
+                    cond.locationName = sub;
+                } else {
+                    cond.locationName = [NSString stringWithFormat:@"%@ %@", cityPart, sub];
+                }
+                once();
+                return;
             }
         } @catch (NSException *e) { }
-        once();
+        [self_ geocodeCandidates:cands index:idx + 1 geo:geo cond:cond fallbackLoc:loc once:once];
     }];
 }
 
