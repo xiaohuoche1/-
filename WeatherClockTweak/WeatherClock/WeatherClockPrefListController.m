@@ -174,42 +174,80 @@ static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
 
 #pragma mark - 赞助
 
-/// 点一下直接跳微信付款页；系统拦下时改用 LaunchServices 打开；仍失败则复制链接并打开微信
+/// 弹出微信收款码，用户用微信扫一扫付款
 - (void)showSponsor {
-    NSURL *wxp = [NSURL URLWithString:@"wxp://f2f0WnVHiohsVTW9ZYRp63RtucPbTM4RA6mlmzZk3cMfgeM"];
-    if (!wxp) return;
-    [[UIApplication sharedApplication] openURL:wxp options:@{} completionHandler:^(BOOL ok) {
-        if (ok) return;
-        if ([self openViaLaunchServices:wxp]) return;
-        [self fallbackCopyAndOpenWeChat:wxp];
-    }];
+    UIViewController *vc = [[UIViewController alloc] init];
+    vc.modalPresentationStyle = UIModalPresentationOverFullScreen;
+    vc.view.backgroundColor = [UIColor colorWithWhite:0 alpha:0.55];
+
+    UIControl *backdrop = [[UIControl alloc] initWithFrame:vc.view.bounds];
+    backdrop.backgroundColor = [UIColor clearColor];
+    [backdrop addTarget:self action:@selector(closeSponsorPanel) forControlEvents:UIControlEventTouchUpInside];
+    [vc.view addSubview:backdrop];
+
+    UIView *card = [[UIView alloc] init];
+    card.backgroundColor = [UIColor secondarySystemBackgroundColor];
+    card.layer.cornerRadius = 16.0;
+    card.layer.masksToBounds = YES;
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    [vc.view addSubview:card];
+
+    UILabel *title = [[UILabel alloc] init];
+    title.text = @"赞助一下（喝杯饮料）";
+    title.font = [UIFont boldSystemFontOfSize:17];
+    title.textAlignment = NSTextAlignmentCenter;
+    title.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:title];
+
+    UIImageView *qr = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"SponsorQR.png" inBundle:[NSBundle bundleForClass:[self class]] compatibleWithTraitCollection:nil]];
+    qr.contentMode = UIViewContentModeScaleAspectFit;
+    qr.layer.cornerRadius = 8.0;
+    qr.layer.masksToBounds = YES;
+    qr.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:qr];
+
+    UILabel *hint = [[UILabel alloc] init];
+    hint.text = @"微信扫一扫上面的二维码即可赞助，也可以截图后从相册选图付款";
+    hint.font = [UIFont systemFontOfSize:13];
+    hint.textColor = [UIColor secondaryLabelColor];
+    hint.textAlignment = NSTextAlignmentCenter;
+    hint.numberOfLines = 0;
+    hint.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:hint];
+
+    UIButton *close = [UIButton buttonWithType:UIButtonTypeSystem];
+    [close setTitle:@"关闭" forState:UIControlStateNormal];
+    close.titleLabel.font = [UIFont systemFontOfSize:15];
+    [close addTarget:self action:@selector(closeSponsorPanel) forControlEvents:UIControlEventTouchUpInside];
+    close.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:close];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [card.centerXAnchor constraintEqualToAnchor:vc.view.centerXAnchor],
+        [card.centerYAnchor constraintEqualToAnchor:vc.view.centerYAnchor],
+        [card.widthAnchor constraintEqualToConstant:300.0],
+        [title.topAnchor constraintEqualToAnchor:card.topAnchor constant:16.0],
+        [title.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:16.0],
+        [title.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-16.0],
+        [qr.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:12.0],
+        [qr.centerXAnchor constraintEqualToAnchor:card.centerXAnchor],
+        [qr.widthAnchor constraintEqualToConstant:200.0],
+        [qr.heightAnchor constraintEqualToConstant:272.0],
+        [hint.topAnchor constraintEqualToAnchor:qr.bottomAnchor constant:10.0],
+        [hint.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:20.0],
+        [hint.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-20.0],
+        [close.topAnchor constraintEqualToAnchor:hint.bottomAnchor constant:6.0],
+        [close.centerXAnchor constraintEqualToAnchor:card.centerXAnchor],
+        [close.heightAnchor constraintEqualToConstant:40.0],
+        [close.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-10.0],
+    ]];
+
+    [self presentViewController:vc animated:YES completion:nil];
 }
 
-/// 私有 LSApplicationWorkspace 兜底（Settings 进程里可用，不需要白名单）
-- (BOOL)openViaLaunchServices:(NSURL *)url {
-    @try {
-        Class cls = NSClassFromString(@"LSApplicationWorkspace");
-        if (!cls) return NO;
-        id ws = [cls performSelector:NSSelectorFromString(@"defaultWorkspace")];
-        SEL sel = NSSelectorFromString(@"openSensitiveURL:withOptions:");
-        if (!ws || ![ws respondsToSelector:sel]) return NO;
-        BOOL (*fn)(id, SEL, NSURL *, NSDictionary *) =
-            (BOOL (*)(id, SEL, NSURL *, NSDictionary *))[ws methodForSelector:sel];
-        return fn(ws, sel, url, @{});
-    } @catch (NSException *e) { return NO; }
-}
-
-/// 最后兜底：复制付款链接并打开微信，提示粘贴到聊天框点开
-- (void)fallbackCopyAndOpenWeChat:(NSURL *)url {
-    [UIPasteboard generalPasteboard].string = url.absoluteString ?: @"";
-    NSURL *wx = [NSURL URLWithString:@"weixin://"];
-    if (wx) [[UIApplication sharedApplication] openURL:wx options:@{} completionHandler:nil];
-
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"打开微信付款"
-                                                              message:@"已复制付款链接：进入微信 → 粘贴到聊天框 → 点链接即可付款。"
-                                                       preferredStyle:UIAlertControllerStyleAlert];
-    [a addAction:[UIAlertAction actionWithTitle:@"知道了" style:UIAlertActionStyleDefault handler:nil]];
-    [self presentViewController:a animated:YES completion:nil];
+/// 关闭收款码弹层
+- (void)closeSponsorPanel {
+    [self dismissViewControllerAnimated:YES completion:nil];
 }
 
 /// 加入 QQ 群：优先 QQ 群名片深链，失败退回网页
