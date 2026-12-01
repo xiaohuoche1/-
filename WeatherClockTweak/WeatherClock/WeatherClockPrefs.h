@@ -53,6 +53,8 @@ extern NSString *const kWCCityName;
 extern NSString *const kWCWeatherCity;
 /// 开关：地点显示到街道/乡镇（需系统已授予 SpringBoard 定位权限）
 extern NSString *const kWCShowStreetName;
+/// 手动填写的街道/乡镇（自动定位不可用时使用）
+extern NSString *const kWCStreetName;
 /// 自定义配色开关
 extern NSString *const kWCCustomColor;
 /// 卡片背景色（hex 字符串，如 #F6F6F7）

@@ -258,7 +258,21 @@
 			<key>key</key>
 			<string>WCShowStreetName</string>
 			<key>label</key>
-			<string>显示街道/乡镇（需定位）</string>
+			<string>显示街道/乡镇</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCStreetName</string>
+			<key>label</key>
+			<string>街道/乡镇（可手填）</string>
+			<key>placeholder</key>
+			<string>如 北城街道，留空则尝试自动定位</string>
 		</dict>
 		<dict>
 			<key>cell</key>

@@ -46,6 +46,7 @@ static const NSTimeInterval WCCacheTTL = 600;
         && ([[NSDate date] timeIntervalSince1970] - self.cachedAt) < WCCacheTTL
         && [self.cachedCity isEqualToString:city];
     if (cacheHit) {
+        [self applyManualStreetIfNeeded:self.cached];
         [self finish:self.cached error:nil];
         [self refineStreetIfNeeded:self.cached];
         return;
@@ -224,6 +225,7 @@ static const NSTimeInterval WCCacheTTL = 600;
                 self.cached = refined;
                 self.cachedCity = city;
                 self.cachedAt = [[NSDate date] timeIntervalSince1970];
+                [self applyManualStreetIfNeeded:refined];
                 [self finish:refined error:nil];
                 // 街道异步补，不拖慢卡片首屏；补上后发通知刷新卡片
                 [self refineStreetIfNeeded:refined];
@@ -386,6 +388,19 @@ static void wcStreetLog(NSString *fmt, ...) {
             [d writeToFile:path atomically:YES];
         }
     } @catch (NSException *e) { }
+}
+
+/// 开关打开且手填了街道/乡镇时，显示成“区县 街道”
+- (void)applyManualStreetIfNeeded:(WCCurrentCondition *)cond {
+    if (!cond) return;
+    if (![WCPPrefs boolForKey:kWCShowStreetName default:NO]) return;
+    NSString *street = [[WCPPrefs stringForKey:kWCStreetName default:@""]
+                        stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (![self isChineseText:street]) return;
+    NSString *loc = cond.locationName ?: @"";
+    if ([loc containsString:street]) { cond.streetFilled = YES; return; }
+    cond.locationName = loc.length ? [NSString stringWithFormat:@"%@ %@", loc, street] : street;
+    cond.streetFilled = YES;
 }
 
 /// 需要时补街道：开关打开、且本次结果还没有街道
