@@ -139,9 +139,10 @@
     c.alignment = UIStackViewAlignmentCenter;
     c.spacing = 0;
     c.translatesAutoresizingMaskIntoConstraints = NO;
+    // 标签按自身文字宽度紧贴，不留固定空白；四个标签同为 5 个字，冒号自然上下对齐
     [lab setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
     [lab setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
-    [lab.widthAnchor constraintEqualToConstant:54].active = YES;
+    [val setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
     [c addArrangedSubview:lab];
     [c addArrangedSubview:val];
     return c;
