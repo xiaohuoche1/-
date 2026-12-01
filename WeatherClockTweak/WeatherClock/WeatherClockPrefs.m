@@ -1,6 +1,6 @@
 #import "WeatherClockPrefs.h"
 
-NSString *const kWCPreferenceSuite = @"com.doubao.weatherclock";
+NSString *const kWCPreferenceSuite = @"com.jiboteng.weatherclock";
 NSString *const kWCShowSeconds      = @"WCShowSeconds";
 NSString *const kWCShowLunar       = @"WCShowLunar";
 NSString *const kWCShowDivider     = @"WCShowDivider";

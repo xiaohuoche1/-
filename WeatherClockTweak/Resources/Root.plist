@@ -16,7 +16,7 @@
 			<key>default</key>
 			<true/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCEnabled</string>
 			<key>label</key>
@@ -28,7 +28,7 @@
 			<key>default</key>
 			<string>single</string>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>detail</key>
 			<string>PSListItemsController</string>
 			<key>key</key>
@@ -54,7 +54,7 @@
 			<key>default</key>
 			<true/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCTapOutsideDismiss</string>
 			<key>label</key>
@@ -66,7 +66,7 @@
 			<key>default</key>
 			<true/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCLongPressSettings</string>
 			<key>label</key>
@@ -86,7 +86,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCZonePreview</string>
 			<key>label</key>
@@ -98,7 +98,7 @@
 			<key>default</key>
 			<string>40</string>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCZoneX</string>
 			<key>label</key>
@@ -112,7 +112,7 @@
 			<key>default</key>
 			<string>18</string>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCZoneY</string>
 			<key>label</key>
@@ -126,7 +126,7 @@
 			<key>default</key>
 			<string>70</string>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCZoneW</string>
 			<key>label</key>
@@ -140,7 +140,7 @@
 			<key>default</key>
 			<string>25</string>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCZoneH</string>
 			<key>label</key>
@@ -160,7 +160,7 @@
 			<key>default</key>
 			<true/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCShowSeconds</string>
 			<key>label</key>
@@ -172,7 +172,7 @@
 			<key>default</key>
 			<true/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCShowLunar</string>
 			<key>label</key>
@@ -184,7 +184,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCShowDivider</string>
 			<key>label</key>
@@ -196,7 +196,7 @@
 			<key>default</key>
 			<string></string>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCCityName</string>
 			<key>label</key>
@@ -216,7 +216,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCShowWeather</string>
 			<key>label</key>
@@ -228,7 +228,7 @@
 			<key>default</key>
 			<string></string>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCWeatherCity</string>
 			<key>label</key>
@@ -242,7 +242,7 @@
 			<key>default</key>
 			<true/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCShowForecast</string>
 			<key>label</key>
@@ -262,7 +262,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCDynamicIsland</string>
 			<key>label</key>
@@ -274,7 +274,7 @@
 			<key>default</key>
 			<integer>0</integer>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCIslandY</string>
 			<key>label</key>
@@ -292,7 +292,7 @@
 			<key>default</key>
 			<integer>0</integer>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCIslandX</string>
 			<key>label</key>
@@ -310,7 +310,7 @@
 			<key>default</key>
 			<integer>230</integer>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCIslandCardW</string>
 			<key>label</key>
@@ -334,7 +334,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCCustomColor</string>
 			<key>label</key>
@@ -346,7 +346,7 @@
 			<key>default</key>
 			<string></string>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCCardBgColor</string>
 			<key>label</key>
@@ -360,7 +360,7 @@
 			<key>default</key>
 			<string></string>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCCardTextColor</string>
 			<key>label</key>
@@ -374,7 +374,7 @@
 			<key>default</key>
 			<real>100.0</real>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCCardBgAlpha</string>
 			<key>label</key>
@@ -390,7 +390,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCBorderEffect</string>
 			<key>label</key>
@@ -402,7 +402,7 @@
 			<key>default</key>
 			<string>marquee</string>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>detail</key>
 			<string>PSListItemsController</string>
 			<key>key</key>
@@ -426,7 +426,7 @@
 			<key>default</key>
 			<string>rainbow</string>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>detail</key>
 			<string>PSListItemsController</string>
 			<key>key</key>
@@ -450,7 +450,7 @@
 			<key>default</key>
 			<string></string>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCBorderColor</string>
 			<key>label</key>
@@ -470,7 +470,7 @@
 			<key>default</key>
 			<true/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCShowSpeed</string>
 			<key>label</key>
@@ -482,7 +482,7 @@
 			<key>default</key>
 			<true/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCShowPower</string>
 			<key>label</key>
@@ -494,7 +494,7 @@
 			<key>default</key>
 			<true/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCShowBattery</string>
 			<key>label</key>
@@ -506,7 +506,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCShowCycle</string>
 			<key>label</key>
@@ -518,7 +518,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCShowCurrent</string>
 			<key>label</key>
@@ -530,7 +530,7 @@
 			<key>default</key>
 			<true/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCShowUptime</string>
 			<key>label</key>
@@ -542,7 +542,7 @@
 			<key>default</key>
 			<true/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCShowHoliday</string>
 			<key>label</key>
@@ -554,7 +554,7 @@
 			<key>default</key>
 			<string>3</string>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>detail</key>
 			<string>PSListItemsController</string>
 			<key>key</key>
@@ -580,7 +580,7 @@
 			<key>default</key>
 			<false/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCShowCustomHoliday</string>
 			<key>label</key>
@@ -592,7 +592,7 @@
 			<key>default</key>
 			<string></string>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCCustomHolidayName</string>
 			<key>label</key>
@@ -606,7 +606,7 @@
 			<key>default</key>
 			<string></string>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCCustomHolidayDate</string>
 			<key>label</key>
@@ -628,7 +628,7 @@
 			<key>default</key>
 			<true/>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCShowDevice</string>
 			<key>label</key>
@@ -640,7 +640,7 @@
 			<key>default</key>
 			<string></string>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCDeviceModel</string>
 			<key>label</key>
@@ -654,7 +654,7 @@
 			<key>default</key>
 			<string></string>
 			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
+			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCDeviceiOS</string>
 			<key>label</key>

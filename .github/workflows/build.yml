@@ -19,7 +19,7 @@ jobs:
 
     env:
       SCHEME: ${{ matrix.scheme }}
-      PKGVER: 2.3.1
+      PKGVER: 2.3.2
 
     steps:
       - name: Checkout 源码
@@ -83,7 +83,7 @@ jobs:
 
           # 4) 重新打包 deb，文件名区分安装方案
           rm -f packages/*.deb
-          dpkg-deb -b /tmp/fix/root "packages/com.doubao.weatherclock_${PKGVER}-1_iphoneos-${SCHEME}.deb"
+          dpkg-deb -b /tmp/fix/root "packages/com.jiboteng.weatherclock_${PKGVER}-1_iphoneos-${SCHEME}.deb"
 
       - name: 校验签名段与安装路径前缀（${{ matrix.scheme }}）
         working-directory: WeatherClockTweak

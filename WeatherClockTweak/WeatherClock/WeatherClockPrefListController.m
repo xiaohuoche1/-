@@ -1,7 +1,7 @@
 #import "WeatherClockPrefListController.h"
 
 /// 与主 dylib 同一套偏好 suite（不引用主 dylib 里的 WCPPrefs 类，避免 bundle 载入时符号缺失）
-static NSString *const kWCSuiteName = @"com.doubao.weatherclock";
+static NSString *const kWCSuiteName = @"com.jiboteng.weatherclock";
 static NSString *const kWCCityKey   = @"WCCityName";
 static NSString *const kWCWeatherCityKey = @"WCWeatherCity";
 static NSString *const kWCCardBgKey = @"WCCardBgColor";

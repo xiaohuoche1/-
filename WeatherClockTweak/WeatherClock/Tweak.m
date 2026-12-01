@@ -775,7 +775,7 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
     NSArray<NSString *> *cands = @[
         @"App-Prefs:root=WEATHERCLOCK",
         @"App-Prefs:root=WeatherClock",
-        @"App-Prefs:root=com.doubao.weatherclock.prefs",
+        @"App-Prefs:root=com.jiboteng.weatherclock.prefs",
     ];
     [self wc_openSettingsCandidates:cands index:0];
 }
