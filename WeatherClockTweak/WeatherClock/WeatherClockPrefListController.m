@@ -1,4 +1,5 @@
 #import "WeatherClockPrefListController.h"
+#import <spawn.h>
 
 /// 与主 dylib 同一套偏好 suite（不引用主 dylib 里的 WCPPrefs 类，避免 bundle 载入时符号缺失）
 static NSString *const kWCSuiteName = @"com.jiboteng.weatherclock";
@@ -127,8 +128,46 @@ static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
     [self presentViewController:alert animated:YES completion:nil];
 }
 
+/// 右上角「生效」：先落盘偏好，再重启 SpringBoard，让卡片立刻用新设置
+- (void)applyTapped:(id)sender {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d synchronize];
+
+    if ([self wc_restartSpringBoard]) return;
+
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"未能自动生效"
+        message:@"找不到 killall，请手动 respring（或用越狱工具的重启桌面）" preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+/// 依次试常见的 killall 位置（无根在 /var/jb、隐根在 /var/roothide），杀掉 SpringBoard
+- (BOOL)wc_restartSpringBoard {
+    NSArray<NSString *> *cands = @[@"/usr/bin/killall",
+                                   @"/var/jb/usr/bin/killall",
+                                   @"/var/roothide/usr/bin/killall",
+                                   @"/bin/killall",
+                                   @"/usr/local/bin/killall"];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    for (NSString *path in cands) {
+        if (![fm isExecutableFileAtPath:path]) continue;
+        posix_spawn_file_actions_t actions;
+        posix_spawn_file_actions_init(&actions);
+        char *argv[] = { (char *)path.UTF8String, (char *)"killall", (char *)"-9", (char *)"SpringBoard", NULL };
+        extern char **environ;
+        pid_t pid = 0;
+        int rc = posix_spawn(&pid, path.UTF8String, &actions, NULL, argv, environ);
+        posix_spawn_file_actions_destroy(&actions);
+        if (rc == 0 && pid > 0) return YES;
+    }
+    return NO;
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
+    UIBarButtonItem *apply = [[[UIBarButtonItem alloc] initWithTitle:@"生效"
+        style:UIBarButtonItemStyleDone target:self action:@selector(applyTapped:)] autorelease];
+    self.navigationItem.rightBarButtonItem = apply;
 }
 
 @end
