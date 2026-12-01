@@ -97,6 +97,8 @@ static void wc_debug_write(NSString *msg) {
 @property (nonatomic, weak) UIView *panelView;
 @property (nonatomic, weak) UIView *timeRegion;
 @property (nonatomic, assign) BOOL fallbackEnabled;
+/// 有 App 在前台且卡片显示时：吞下这一下触摸，用来关闭卡片（App 内点空白关闭）
+@property (nonatomic, assign) BOOL captureOutside;
 @end
 
 @implementation WCCatcherWindow
@@ -123,6 +125,9 @@ static void wc_debug_write(NSString *msg) {
         UIView *hit = [super hitTest:point withEvent:event];
         return (hit == self || !hit) ? nil : hit;
     }
+    // App 在前台时：空白处的这一下触摸由本窗口吞下（不再穿透给 App），
+    // sendEvent 里观察到手指抬起就把卡片收起，等价于「App 内点空白关闭」
+    if (self.captureOutside) return self;
     return nil;
 }
 
@@ -151,6 +156,9 @@ static void wc_debug_write(NSString *msg) {
     NSTimeInterval _panelBornAt;
     BOOL _panelIsland;
     CGFloat _panelCardW;
+    NSLayoutConstraint *_islandXCon;
+    NSLayoutConstraint *_islandYCon;
+    NSLayoutConstraint *_islandWCon;
 }
 
 + (instancetype)shared {
@@ -708,12 +716,11 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
             _panelCardW = cardW;
             [root addSubview:_panel];
             if (island) {
-                // 灵动岛模式：卡片水平居中挂在岛体下方，可按设置微调左右/上下
-                [NSLayoutConstraint activateConstraints:@[
-                    [_panel.centerXAnchor constraintEqualToAnchor:root.centerXAnchor constant:dx],
-                    [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:8 + dy],
-                    [_panel.widthAnchor constraintEqualToConstant:cardW],
-                ]];
+                // 灵动岛模式：卡片水平居中挂在岛体下方，dot 位置由三个约束随时更新
+                _islandXCon = [_panel.centerXAnchor constraintEqualToAnchor:root.centerXAnchor constant:dx];
+                _islandYCon = [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:8 + dy];
+                _islandWCon = [_panel.widthAnchor constraintEqualToConstant:cardW];
+                [NSLayoutConstraint activateConstraints:@[_islandXCon, _islandYCon, _islandWCon]];
             } else {
                 [NSLayoutConstraint activateConstraints:@[
                     // 卡片左缘与时间区左缘对齐，挂在时间正下方，窄幅并上移紧贴时间
@@ -730,8 +737,16 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
             [_panel addGestureRecognizer:lp];
             _win.panelView = _panel;
         }
+        if (_panel && island) {
+            // 每次呼出都按当前设置重新摆位（滑块改了立刻生效）
+            _islandXCon.constant = dx;
+            _islandYCon.constant = 8 + dy;
+            _islandWCon.constant = cardW;
+            [root layoutIfNeeded];
+        }
         _panel.hidden = NO;
         _panelBornAt = CACurrentMediaTime();
+        _win.captureOutside = [self wc_isAppForeground];
         [_panel refreshPreferences];
         [_panel startTicker];
         if (island) [self wc_animateIslandAppear];
@@ -763,6 +778,24 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
             [self wc_openSettingsCandidates:cands index:i + 1];
         });
     }];
+}
+
+/// 当前是否有 App 在前台（SpringBoard 自己的桌面不算）
+- (BOOL)wc_isAppForeground {
+    @try {
+        Class c = NSClassFromString(@"SBApplicationController");
+        if (!c) return NO;
+        id ctrl = [c performSelector:@selector(sharedInstance)];
+        if (!ctrl) return NO;
+        id app = [ctrl performSelector:@selector(frontmostApplication)];
+        if (!app) return NO;
+        NSString *bid = nil;
+        if ([app respondsToSelector:@selector(bundleIdentifier)]) bid = [app performSelector:@selector(bundleIdentifier)];
+        if ([bid length] == 0 && [app respondsToSelector:@selector(displayIdentifier)]) bid = [app performSelector:@selector(displayIdentifier)];
+        if ([bid length] == 0) return NO;
+        return ![bid isEqualToString:@"com.apple.springboard"];
+    } @catch (NSException *e) { }
+    return NO;
 }
 
 /// 灵动岛弹出特效：从岛体位置弹簧展开，同时阴影向外散开一次
@@ -803,6 +836,7 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
 
 - (void)hidePanel {
     if (!_panel) return;
+    _win.captureOutside = NO;
     @try {
         _panel.hidden = YES;
         [_panel stopTicker];
@@ -825,11 +859,24 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
             [self wc_attachTimeView];
             BOOL islandNow = [WCPPrefs boolForKey:kWCDynamicIsland default:NO];
             CGFloat wNow = (CGFloat)[WCPPrefs integerForKey:kWCIslandCardW default:230];
-            if (self->_panel && (islandNow != self->_panelIsland || (islandNow && wNow != self->_panelCardW))) {
-                // 模式或卡片宽度变了：重建面板，重新摆位
+            if (self->_panel && islandNow != self->_panelIsland) {
+                // 模式切换才重建面板；宽度/偏移直接改约束
                 [self->_panel stopTicker];
                 [self->_panel removeFromSuperview];
                 self->_panel = nil;
+                self->_islandXCon = nil;
+                self->_islandYCon = nil;
+                self->_islandWCon = nil;
+            }
+            if (self->_panel && islandNow) {
+                CGFloat dx = (CGFloat)[WCPPrefs integerForKey:kWCIslandX default:0];
+                CGFloat dy = (CGFloat)[WCPPrefs integerForKey:kWCIslandY default:0];
+                CGFloat dw = (CGFloat)[WCPPrefs integerForKey:kWCIslandCardW default:230];
+                self->_islandXCon.constant = dx;
+                self->_islandYCon.constant = 8 + dy;
+                self->_islandWCon.constant = dw;
+                self->_panelCardW = dw;
+                [self->_win layoutIfNeeded];
             }
             if (self->_panel) [self->_panel refreshPreferences];
         } @catch (NSException *e) { }
