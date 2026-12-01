@@ -858,7 +858,6 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
             [self wc_rebuildGesture];   // 呼出方式变更后重建手势
             [self wc_attachTimeView];
             BOOL islandNow = [WCPPrefs boolForKey:kWCDynamicIsland default:NO];
-            CGFloat wNow = (CGFloat)[WCPPrefs integerForKey:kWCIslandCardW default:230];
             if (self->_panel && islandNow != self->_panelIsland) {
                 // 模式切换才重建面板；宽度/偏移直接改约束
                 [self->_panel stopTicker];
