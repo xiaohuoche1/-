@@ -522,7 +522,7 @@
 			<key>key</key>
 			<string>WCShowCurrent</string>
 			<key>label</key>
-			<string>充电电流</string>
+			<string>当前电流</string>
 		</dict>
 		<dict>
 			<key>cell</key>

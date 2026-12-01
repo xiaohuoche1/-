@@ -860,8 +860,8 @@ static NSString *wc_cnNum(NSInteger n) {
 
 - (NSString *)currentText {
     double a = [BatteryInfo shared].chargingCurrentA;
-    if (isnan(a)) return @"充电电流：--A";
-    return [NSString stringWithFormat:@"充电电流：%.2fA", a];
+    if (isnan(a)) return @"当前电流：--A";
+    return [NSString stringWithFormat:@"当前电流：%.2fA", a];
 }
 
 /// 把 "1.2 MB/s" 压缩成 "1.2M"，适配窄列宽度
