@@ -772,10 +772,13 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
     if (g.state != UIGestureRecognizerStateBegan) return;
     if (![WCPPrefs boolForKey:kWCLongPressSettings default:YES]) return;
     [self hidePanel];
+    // 候选按「最可能命中」排序：新版 PreferenceLoader 用偏好 bundle 的 CFBundleIdentifier 作为设置项标识，
+    // 老的写法用 plist 文件名；逐个尝试，前一个打不开才换下一个
     NSArray<NSString *> *cands = @[
-        @"App-Prefs:root=WEATHERCLOCK",
-        @"App-Prefs:root=WeatherClock",
         @"App-Prefs:root=com.jiboteng.weatherclock.prefs",
+        @"App-Prefs:root=com.jiboteng.weatherclock",
+        @"App-Prefs:root=WeatherClock",
+        @"App-Prefs:root=WEATHERCLOCK",
     ];
     [self wc_openSettingsCandidates:cands index:0];
 }
