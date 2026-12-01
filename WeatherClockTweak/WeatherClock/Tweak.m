@@ -135,6 +135,8 @@ static void wc_debug_write(NSString *msg) {
 + (void)wc_installSendEventHook;
 - (void)startup;
 - (void)wc_handleOutsideTouch:(UIEvent *)event;
+- (CGRect)wc_zoneRect;
+- (void)wc_refreshZonePreview;
 @end
 
 @implementation WeatherClockController {
@@ -274,7 +276,7 @@ static void wc_debug_write(NSString *msg) {
         // 触发热区矩形：固定状态栏时间块位置
         CGRect zone = [self wc_zoneRect];
         _catcher = [[UIView alloc] initWithFrame:zone];
-        _catcher.backgroundColor = [UIColor colorWithWhite:0.5 alpha:0.001];
+        [self wc_refreshZonePreview];
         _catcher.userInteractionEnabled = YES;
         [_win addSubview:_catcher];
 
@@ -333,7 +335,22 @@ static void wc_debug_write(NSString *msg) {
 
 /// 触发热区矩形（固定为状态栏时间块位置，pt）
 - (CGRect)wc_zoneRect {
-    return CGRectMake(40, 18, 70, 25);
+    CGFloat x = (CGFloat)[WCPPrefs integerForKey:kWCZoneX default:40];
+    CGFloat y = (CGFloat)[WCPPrefs integerForKey:kWCZoneY default:18];
+    CGFloat w = (CGFloat)[WCPPrefs integerForKey:kWCZoneW default:70];
+    CGFloat h = (CGFloat)[WCPPrefs integerForKey:kWCZoneH default:25];
+    if (w <= 0) w = 70;
+    if (h <= 0) h = 25;
+    return CGRectMake(x, y, w, h);
+}
+
+/// 热区预览：开关开启时红色半透明标出，否则保持近乎透明
+- (void)wc_refreshZonePreview {
+    if (!_catcher) return;
+    BOOL on = [WCPPrefs boolForKey:kWCZonePreview default:NO];
+    _catcher.backgroundColor = on
+        ? [UIColor colorWithRed:1.0 green:0.0 blue:0.0 alpha:0.35]
+        : [UIColor colorWithWhite:0.5 alpha:0.001];
 }
 
 /// 候选是否位于顶部状态栏条带内（排除桌面挂件 y=72 与锁屏大时钟 高129）
@@ -701,6 +718,7 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
             }
             [self ensureOverlay];
             if (self->_catcher) self->_catcher.frame = [self wc_zoneRect];
+            [self wc_refreshZonePreview];
             if (self->_win) self->_win.fallbackEnabled = YES;
             [self wc_rebuildGesture];   // 呼出方式变更后重建手势
             [self wc_attachTimeView];

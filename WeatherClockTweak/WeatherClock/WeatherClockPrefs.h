@@ -62,6 +62,18 @@ extern NSString *const kWCBorderColorMode;
 /// 开关：点击卡片外的空白区域自动关闭卡片
 extern NSString *const kWCTapOutsideDismiss;
 
+
+/// 触发热区：预览开关（红色显示）
+extern NSString *const kWCZonePreview;
+/// 触发热区：左距 x（pt）
+extern NSString *const kWCZoneX;
+/// 触发热区：上距 y（pt）
+extern NSString *const kWCZoneY;
+/// 触发热区：宽度（pt）
+extern NSString *const kWCZoneW;
+/// 触发热区：高度（pt）
+extern NSString *const kWCZoneH;
+
 @interface WCPPrefs : NSObject
 
 + (NSUserDefaults *)defaults;

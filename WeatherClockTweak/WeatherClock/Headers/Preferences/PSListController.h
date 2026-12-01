@@ -5,4 +5,5 @@
 @interface PSListController : UIViewController {
     NSMutableArray *_specifiers;
 }
+- (NSArray *)loadSpecifiersFromPlistName:(NSString *)name target:(id)target;
 @end

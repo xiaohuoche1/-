@@ -588,20 +588,30 @@
     self.updateLabel.text = [NSString stringWithFormat:@"%@ 更新", [uf stringFromDate:[NSDate date]]];
 }
 
-/// 农历年月日：月日取内置农历历法，干支年按公历年份推算（春节前后几天可能有一天偏差）
+/// 1–30 转中文数字（一~三十）
+static NSString *wc_cnNum(NSInteger n) {
+    NSArray<NSString *> *d = @[@"一",@"二",@"三",@"四",@"五",@"六",@"七",@"八",@"九"];
+    if (n < 1) return @"";
+    if (n <= 9) return d[n - 1];
+    if (n == 10) return @"十";
+    if (n < 20) return [NSString stringWithFormat:@"十%@", d[n - 11]];
+    if (n == 20) return @"二十";
+    if (n < 30) return [NSString stringWithFormat:@"二十%@", d[n - 21]];
+    return @"三十";
+}
+
+/// 农历年月日：月日取内置农历历法并转中文数字，干支年按公历年份推算（春节前后几天可能有一天偏差）
 - (NSString *)lunarTextForDate:(NSDate *)date {
     NSCalendar *lunar = [NSCalendar calendarWithIdentifier:NSCalendarIdentifierChinese];
-    NSDateFormatter *lf = [[NSDateFormatter alloc] init];
-    lf.calendar = lunar;
-    lf.locale = [[NSLocale alloc] initWithLocaleIdentifier:@"zh_CN"];
-    lf.dateFormat = @"M月d日";
-    NSString *lunarMD = [lf stringFromDate:date];
+    NSDateComponents *c = [lunar components:NSCalendarUnitMonth | NSCalendarUnitDay fromDate:date];
+    NSString *mo = [NSString stringWithFormat:@"%@月", wc_cnNum(c.month)];
+    NSString *da = wc_cnNum(c.day);
 
     NSInteger gYear = [[NSCalendar currentCalendar] components:NSCalendarUnitYear fromDate:date].year;
     NSArray<NSString *> *tg = @[@"甲", @"乙", @"丙", @"丁", @"戊", @"己", @"庚", @"辛", @"壬", @"癸"];
     NSArray<NSString *> *dz = @[@"子", @"丑", @"寅", @"卯", @"辰", @"巳", @"午", @"未", @"申", @"酉", @"戌", @"亥"];
     NSString *gz = [NSString stringWithFormat:@"%@%@", tg[(gYear - 4) % 10], dz[(gYear - 4) % 12]];
-    return [NSString stringWithFormat:@"农历 %@年 %@", gz, lunarMD];
+    return [NSString stringWithFormat:@"%@年 %@%@", gz, mo, da];
 }
 
 - (void)startTicker {

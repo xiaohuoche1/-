@@ -25,16 +25,16 @@
 		<dict>
 			<key>cell</key>
 			<string>PSLinkListCell</string>
-			<key>label</key>
-			<string>呼出方式</string>
-			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
-			<key>key</key>
-			<string>WCGestureMode</string>
 			<key>default</key>
 			<string>single</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
 			<key>detail</key>
 			<string>PSListItemsController</string>
+			<key>key</key>
+			<string>WCGestureMode</string>
+			<key>label</key>
+			<string>呼出方式</string>
 			<key>validTitles</key>
 			<array>
 				<string>单击打开</string>
@@ -59,6 +59,82 @@
 			<string>WCTapOutsideDismiss</string>
 			<key>label</key>
 			<string>点空白区域关闭卡片</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>热区即状态栏时间块所在区域，点它呼出卡片。数值为屏幕坐标，改完返回桌面或拉动一次状态栏即可生效；开启预览会红色标出当前热区。</string>
+			<key>label</key>
+			<string>触发热区（状态栏时间块）</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCZonePreview</string>
+			<key>label</key>
+			<string>热区调整预览（红色显示）</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string>40</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCZoneX</string>
+			<key>label</key>
+			<string>左距 x（pt）</string>
+			<key>placeholder</key>
+			<string>40</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string>18</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCZoneY</string>
+			<key>label</key>
+			<string>上距 y（pt）</string>
+			<key>placeholder</key>
+			<string>18</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string>70</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCZoneW</string>
+			<key>label</key>
+			<string>宽度（pt）</string>
+			<key>placeholder</key>
+			<string>70</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string>25</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCZoneH</string>
+			<key>label</key>
+			<string>高度（pt）</string>
+			<key>placeholder</key>
+			<string>25</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -105,6 +181,8 @@
 		<dict>
 			<key>cell</key>
 			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
 			<key>defaults</key>
 			<string>com.doubao.weatherclock</string>
 			<key>key</key>
@@ -112,8 +190,6 @@
 			<key>label</key>
 			<string>个性名称</string>
 			<key>placeholder</key>
-			<string></string>
-			<key>default</key>
 			<string></string>
 		</dict>
 		<dict>
@@ -137,6 +213,8 @@
 		<dict>
 			<key>cell</key>
 			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
 			<key>defaults</key>
 			<string>com.doubao.weatherclock</string>
 			<key>key</key>
@@ -145,8 +223,6 @@
 			<string>天气城市</string>
 			<key>placeholder</key>
 			<string>如 北京</string>
-			<key>default</key>
-			<string></string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -181,6 +257,8 @@
 		<dict>
 			<key>cell</key>
 			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
 			<key>defaults</key>
 			<string>com.doubao.weatherclock</string>
 			<key>key</key>
@@ -189,12 +267,12 @@
 			<string>卡片背景色</string>
 			<key>placeholder</key>
 			<string>#F6F6F7</string>
-			<key>default</key>
-			<string></string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
 			<key>defaults</key>
 			<string>com.doubao.weatherclock</string>
 			<key>key</key>
@@ -203,24 +281,22 @@
 			<string>字体颜色</string>
 			<key>placeholder</key>
 			<string>#1A1A1A</string>
-			<key>default</key>
-			<string></string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>100.0</real>
 			<key>defaults</key>
 			<string>com.doubao.weatherclock</string>
 			<key>key</key>
 			<string>WCCardBgAlpha</string>
 			<key>label</key>
 			<string>背景透明度</string>
-			<key>default</key>
+			<key>max</key>
 			<real>100.0</real>
 			<key>min</key>
 			<real>0.0</real>
-			<key>max</key>
-			<real>100.0</real>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -237,16 +313,16 @@
 		<dict>
 			<key>cell</key>
 			<string>PSLinkListCell</string>
-			<key>label</key>
-			<string>边框样式</string>
-			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
-			<key>key</key>
-			<string>WCBorderStyle</string>
 			<key>default</key>
 			<string>marquee</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
 			<key>detail</key>
 			<string>PSListItemsController</string>
+			<key>key</key>
+			<string>WCBorderStyle</string>
+			<key>label</key>
+			<string>边框样式</string>
 			<key>validTitles</key>
 			<array>
 				<string>爆闪灯光</string>
@@ -261,16 +337,16 @@
 		<dict>
 			<key>cell</key>
 			<string>PSLinkListCell</string>
-			<key>label</key>
-			<string>边框颜色</string>
-			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
-			<key>key</key>
-			<string>WCBorderColorMode</string>
 			<key>default</key>
 			<string>rainbow</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
 			<key>detail</key>
 			<string>PSListItemsController</string>
+			<key>key</key>
+			<string>WCBorderColorMode</string>
+			<key>label</key>
+			<string>边框颜色</string>
 			<key>validTitles</key>
 			<array>
 				<string>七彩色</string>
@@ -285,6 +361,8 @@
 		<dict>
 			<key>cell</key>
 			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
 			<key>defaults</key>
 			<string>com.doubao.weatherclock</string>
 			<key>key</key>
@@ -293,8 +371,6 @@
 			<string>边框颜色</string>
 			<key>placeholder</key>
 			<string>#1A1A1A</string>
-			<key>default</key>
-			<string></string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -365,16 +441,16 @@
 		<dict>
 			<key>cell</key>
 			<string>PSLinkListCell</string>
-			<key>label</key>
-			<string>显示节日个数</string>
-			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
-			<key>key</key>
-			<string>WCHolidayCount</string>
 			<key>default</key>
 			<string>3</string>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
 			<key>detail</key>
 			<string>PSListItemsController</string>
+			<key>key</key>
+			<string>WCHolidayCount</string>
+			<key>label</key>
+			<string>显示节日个数</string>
 			<key>validTitles</key>
 			<array>
 				<string>1 个</string>
@@ -403,6 +479,8 @@
 		<dict>
 			<key>cell</key>
 			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
 			<key>defaults</key>
 			<string>com.doubao.weatherclock</string>
 			<key>key</key>
@@ -411,12 +489,12 @@
 			<string>节日名称</string>
 			<key>placeholder</key>
 			<string>如 生日 / 纪念日</string>
-			<key>default</key>
-			<string></string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
 			<key>defaults</key>
 			<string>com.doubao.weatherclock</string>
 			<key>key</key>
@@ -425,8 +503,6 @@
 			<string>节日日期</string>
 			<key>placeholder</key>
 			<string>YYYY-MM-DD，如 2027-01-01</string>
-			<key>default</key>
-			<string></string>
 		</dict>
 		<dict>
 			<key>cell</key>

@@ -30,6 +30,12 @@ NSString *const kWCBorderStyle     = @"WCBorderStyle";
 NSString *const kWCBorderColorMode  = @"WCBorderColorMode";
 NSString *const kWCTapOutsideDismiss = @"WCTapOutsideDismiss";
 
+NSString *const kWCZonePreview     = @"WCZonePreview";
+NSString *const kWCZoneX           = @"WCZoneX";
+NSString *const kWCZoneY           = @"WCZoneY";
+NSString *const kWCZoneW           = @"WCZoneW";
+NSString *const kWCZoneH           = @"WCZoneH";
+
 @implementation WCPPrefs
 
 + (NSUserDefaults *)defaults {
