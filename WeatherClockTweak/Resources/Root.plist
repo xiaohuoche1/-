@@ -590,12 +590,14 @@
 				<string>1 个</string>
 				<string>2 个</string>
 				<string>3 个</string>
+				<string>4 个</string>
 			</array>
 			<key>validValues</key>
 			<array>
 				<string>1</string>
 				<string>2</string>
 				<string>3</string>
+				<string>4</string>
 			</array>
 		</dict>
 		<dict>

@@ -878,7 +878,7 @@ static NSString *wc_cnNum(NSInteger n) {
 
 #pragma mark - 节假日倒计时
 
-/// 本地内置法定节日（公历日期；农历节日按当年公历日期写入），返回未来最近 3 个节日及剩余天数
+/// 本地内置法定节日（公历日期；农历节日按当年公历日期写入），返回未来最近若干个节日及剩余天数
 - (NSString *)holidayCountdownText {
     NSArray<NSDictionary *> *holidays = @[
         @{@"name": @"元旦",     @"y": @2027, @"m": @1,  @"d": @1},
@@ -895,7 +895,7 @@ static NSString *wc_cnNum(NSInteger n) {
     NSDate *today = [cal dateFromComponents:todayComp];
 
     NSInteger maxCount = [[WCPPrefs stringForKey:kWCHolidayCount default:@"3"] integerValue];
-    maxCount = MAX(1, MIN(3, maxCount));
+    maxCount = MAX(1, MIN(4, maxCount));
 
     NSMutableArray<NSString *> *parts = [NSMutableArray array];
     for (NSDictionary *h in holidays) {
