@@ -92,6 +92,17 @@
     return nil;
 }
 
+- (NSInteger)cycleCount {
+    @try {
+        NSDictionary *src = [self currentBatterySource];
+        NSNumber *c = src[@"CycleCount"] ?: src[@"Cycle Count"];
+        if (!c) c = [self ioServiceBattery][@"CycleCount"];
+        if (!c) return -1;
+        return c.integerValue;
+    } @catch (NSException *e) { }
+    return -1;
+}
+
 - (double)temperatureCelsius {
     @try {
         NSDictionary *src = [self currentBatterySource];

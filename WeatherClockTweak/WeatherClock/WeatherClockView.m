@@ -25,6 +25,9 @@
 @property (nonatomic, strong) UILabel *customHolidayLabel;
 
 @property (nonatomic, strong) UIStackView *bottomStack;
+@property (nonatomic, strong) UIStackView *infoRowStack;
+@property (nonatomic, strong) UIStackView *cycleRowStack;
+@property (nonatomic, strong) UILabel *cycleLabel;
 @property (nonatomic, strong) UILabel *speedLabel;
 @property (nonatomic, strong) UILabel *uptimeLabel;
 @property (nonatomic, strong) UILabel *powerLabel;
@@ -120,6 +123,21 @@
     return l;
 }
 
+/// 一行两列：左列靠左、右列靠右，两列等宽
+- (UIStackView *)pairRowWithLeft:(UILabel *)left right:(UILabel *)right {
+    UIStackView *s = [[UIStackView alloc] init];
+    s.axis = UILayoutConstraintAxisHorizontal;
+    s.alignment = UIStackViewAlignmentCenter;
+    s.distribution = UIStackViewDistributionFillEqually;
+    s.spacing = 6;
+    s.translatesAutoresizingMaskIntoConstraints = NO;
+    left.textAlignment = NSTextAlignmentLeft;
+    right.textAlignment = NSTextAlignmentRight;
+    [s addArrangedSubview:left];
+    [s addArrangedSubview:right];
+    return s;
+}
+
 - (UIStackView *)columnStack {
     UIStackView *s = [[UIStackView alloc] init];
     s.axis = UILayoutConstraintAxisVertical;
@@ -194,26 +212,22 @@
     self.customHolidayLabel.numberOfLines = 0;
     [self.mainStack addArrangedSubview:self.customHolidayLabel];
 
-    // 网速（单独一行）
-    self.speedLabel = [self makeLabel];
-    self.speedLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
-    self.speedLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
-    self.speedLabel.textAlignment = NSTextAlignmentCenter;
-    [self.mainStack addArrangedSubview:self.speedLabel];
-
-    // 充电功率（单独一行）
+    // 系统信息：两行两列（左列靠左、右列靠右）
     self.powerLabel = [self makeLabel];
-    self.powerLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
-    self.powerLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
-    self.powerLabel.textAlignment = NSTextAlignmentCenter;
-    [self.mainStack addArrangedSubview:self.powerLabel];
-
-    // 电池温度（单独一行）
     self.batteryLabel = [self makeLabel];
-    self.batteryLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
-    self.batteryLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
-    self.batteryLabel.textAlignment = NSTextAlignmentCenter;
-    [self.mainStack addArrangedSubview:self.batteryLabel];
+    self.cycleLabel = [self makeLabel];
+    self.speedLabel = [self makeLabel];
+    UIFont *infoFont = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
+    for (UILabel *l in @[self.powerLabel, self.batteryLabel, self.cycleLabel, self.speedLabel]) {
+        l.font = infoFont;
+        l.textColor = [UIColor colorWithWhite:0.4 alpha:1];
+    }
+
+    self.infoRowStack = [self pairRowWithLeft:self.powerLabel right:self.batteryLabel];
+    [self.mainStack addArrangedSubview:self.infoRowStack];
+
+    self.cycleRowStack = [self pairRowWithLeft:self.cycleLabel right:self.speedLabel];
+    [self.mainStack addArrangedSubview:self.cycleRowStack];
 
     // 底部行：开机时长靠左、更新时间靠右
     self.bottomStack = [[UIStackView alloc] init];
@@ -343,6 +357,8 @@
     self.customHolidayLabel.textColor = sub;
     self.powerLabel.textColor = sub;
     self.batteryLabel.textColor = sub;
+    self.cycleLabel.textColor = sub;
+    self.speedLabel.textColor = sub;
     self.uptimeLabel.textColor = sub;
     self.updateLabel.textColor = weak;
     self.deviceInfoLabel.textColor = weak;
@@ -537,10 +553,15 @@
     self.weatherContainer.hidden = !weatherOn;
     if (weatherOn) [self refreshWeather];
 
+    BOOL showCycle = [WCPPrefs boolForKey:kWCShowCycle default:NO];
     self.speedLabel.hidden = !showSpeed;
+    self.cycleLabel.hidden = !showCycle;
     self.uptimeLabel.hidden = !showUptime;
     self.powerLabel.hidden = !showPower;
     self.batteryLabel.hidden = !showBattery;
+    // 两列都关掉时整行收起
+    self.infoRowStack.hidden = (self.powerLabel.hidden && self.batteryLabel.hidden);
+    self.cycleRowStack.hidden = (self.cycleLabel.hidden && self.speedLabel.hidden);
 
     BOOL showHoliday = [WCPPrefs boolForKey:kWCShowHoliday default:YES];
     if (showHoliday) {
@@ -568,6 +589,7 @@
     self.deviceInfoLabel.hidden = (deviceText.length == 0);
     self.powerLabel.text = [self powerText];
     self.batteryLabel.text = [self batteryText];
+    self.cycleLabel.text = [self cycleText];
 
     // 分隔线：总开关开启，且所属行未隐藏时才显示
     BOOL showDivider = [WCPPrefs boolForKey:kWCShowDivider default:NO];
@@ -696,7 +718,7 @@ static NSString *wc_cnNum(NSInteger n) {
         self.speedMonitor = [[SpeedMonitor alloc] init];
         __weak typeof(self) weakSelf = self;
         self.speedMonitor.onUpdate = ^(NSString *up, NSString *down) {
-            weakSelf.speedLabel.text = [NSString stringWithFormat:@"↑%@ ↓%@", up, down];
+            weakSelf.speedLabel.text = [NSString stringWithFormat:@"↑%@ ↓%@", wc_compactSpeed(up), wc_compactSpeed(down)];
         };
     }
     [self.speedMonitor start];
@@ -807,14 +829,28 @@ static NSString *wc_cnNum(NSInteger n) {
 
 - (NSString *)powerText {
     double w = [BatteryInfo shared].chargingPowerW;
-    if (isnan(w)) return @"充电功率：-- W";
-    return [NSString stringWithFormat:@"充电功率：%.1f W", w];
+    if (isnan(w)) return @"功率 --";
+    return [NSString stringWithFormat:@"功率 %.1fW", w];
 }
 
 - (NSString *)batteryText {
     double t = [BatteryInfo shared].temperatureCelsius;
-    if (isnan(t)) return @"手机温度：--°";
-    return [NSString stringWithFormat:@"手机温度：%.1f°", t];
+    if (isnan(t)) return @"温度 --℃";
+    return [NSString stringWithFormat:@"温度 %.1f℃", t];
+}
+
+- (NSString *)cycleText {
+    NSInteger c = [BatteryInfo shared].cycleCount;
+    if (c < 0) return @"循环 --次";
+    return [NSString stringWithFormat:@"循环 %ld次", (long)c];
+}
+
+/// 把 "1.2 MB/s" 压缩成 "1.2M"，适配窄列宽度
+static NSString *wc_compactSpeed(NSString *s) {
+    NSString *r = [s stringByReplacingOccurrencesOfString:@" B/s" withString:@"B"];
+    r = [r stringByReplacingOccurrencesOfString:@" KB/s" withString:@"K"];
+    r = [r stringByReplacingOccurrencesOfString:@" MB/s" withString:@"M"];
+    return r;
 }
 
 - (void)dealloc {

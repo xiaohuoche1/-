@@ -11,6 +11,7 @@ NSString *const kWCShowSpeed        = @"WCShowSpeed";
 NSString *const kWCShowUptime       = @"WCShowUptime";
 NSString *const kWCShowPower        = @"WCShowPower";
 NSString *const kWCShowBattery      = @"WCShowBattery";
+NSString *const kWCShowCycle      = @"WCShowCycle";
 NSString *const kWCShowHoliday      = @"WCShowHoliday";
 NSString *const kWCHolidayCount    = @"WCHolidayCount";
 NSString *const kWCShowCustomHoliday = @"WCShowCustomHoliday";
@@ -29,6 +30,8 @@ NSString *const kWCBorderColor      = @"WCBorderColor";
 NSString *const kWCBorderStyle     = @"WCBorderStyle";
 NSString *const kWCBorderColorMode  = @"WCBorderColorMode";
 NSString *const kWCTapOutsideDismiss = @"WCTapOutsideDismiss";
+
+NSString *const kWCLongPressSettings = @"WCLongPressSettings";
 
 NSString *const kWCZonePreview     = @"WCZonePreview";
 NSString *const kWCZoneX           = @"WCZoneX";

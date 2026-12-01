@@ -25,6 +25,8 @@ extern NSString *const kWCShowUptime;
 extern NSString *const kWCShowPower;
 /// 开关：电池温度
 extern NSString *const kWCShowBattery;
+/// 开关：电池循环次数
+extern NSString *const kWCShowCycle;
 /// 开关：节假日倒计时（未来若干法定节日及剩余天数）
 extern NSString *const kWCShowHoliday;
 /// 倒计时显示的节日个数（1 / 2 / 3）
@@ -61,6 +63,8 @@ extern NSString *const kWCBorderStyle;
 extern NSString *const kWCBorderColorMode;
 /// 开关：点击卡片外的空白区域自动关闭卡片
 extern NSString *const kWCTapOutsideDismiss;
+/// 开关：长按卡片直接打开设置页
+extern NSString *const kWCLongPressSettings;
 
 
 /// 触发热区：预览开关（红色显示）

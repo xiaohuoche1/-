@@ -689,6 +689,12 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
                 [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:6],
                 [_panel.widthAnchor constraintEqualToConstant:190],
             ]];
+            // 长按卡片：直接跳设置页
+            UILongPressGestureRecognizer *lp = [[UILongPressGestureRecognizer alloc]
+                                                initWithTarget:self action:@selector(handlePanelLongPress:)];
+            lp.minimumPressDuration = 0.6;
+            lp.cancelsTouchesInView = NO;
+            [_panel addGestureRecognizer:lp];
             _win.panelView = _panel;
         }
         _panel.hidden = NO;
@@ -698,6 +704,31 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
     } @catch (NSException *e) {
         if (_panel) { [_panel stopTicker]; [_panel removeFromSuperview]; _panel = nil; }
     }
+}
+
+/// 长按卡片跳设置页：依次尝试几个候选深链，前一个打不开就换下一个
+- (void)handlePanelLongPress:(UILongPressGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateBegan) return;
+    if (![WCPPrefs boolForKey:kWCLongPressSettings default:YES]) return;
+    [self hidePanel];
+    NSArray<NSString *> *cands = @[
+        @"App-Prefs:root=WEATHERCLOCK",
+        @"App-Prefs:root=WeatherClock",
+        @"App-Prefs:root=com.doubao.weatherclock.prefs",
+    ];
+    [self wc_openSettingsCandidates:cands index:0];
+}
+
+- (void)wc_openSettingsCandidates:(NSArray<NSString *> *)cands index:(NSInteger)i {
+    if (i >= (NSInteger)cands.count) return;
+    NSURL *url = [NSURL URLWithString:cands[i]];
+    if (!url) { [self wc_openSettingsCandidates:cands index:i + 1]; return; }
+    [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:^(BOOL ok) {
+        if (ok) return;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self wc_openSettingsCandidates:cands index:i + 1];
+        });
+    }];
 }
 
 - (void)hidePanel {

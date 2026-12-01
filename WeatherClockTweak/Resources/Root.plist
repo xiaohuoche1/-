@@ -62,6 +62,18 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCLongPressSettings</string>
+			<key>label</key>
+			<string>长按卡片打开设置</string>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
 			<string>热区即状态栏时间块所在区域，点它呼出卡片。数值为屏幕坐标，改完返回桌面或拉动一次状态栏即可生效；开启预览会红色标出当前热区。</string>
@@ -430,6 +442,18 @@
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCShowCycle</string>
+			<key>label</key>
+			<string>电池循环次数</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
 			<true/>
 			<key>defaults</key>
 			<string>com.doubao.weatherclock</string>
@@ -563,6 +587,12 @@
 			<string>PSStaticTextCell</string>
 			<key>label</key>
 			<string>作者：季伯腾</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>label</key>
+			<string>QQ 交流群：934601686</string>
 		</dict>
 	</array>
 	<key>title</key>
