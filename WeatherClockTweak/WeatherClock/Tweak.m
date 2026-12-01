@@ -772,25 +772,48 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
     if (g.state != UIGestureRecognizerStateBegan) return;
     if (![WCPPrefs boolForKey:kWCLongPressSettings default:YES]) return;
     [self hidePanel];
-    // 候选按「最可能命中」排序：新版 PreferenceLoader 用偏好 bundle 的 CFBundleIdentifier 作为设置项标识，
-    // 老的写法用 plist 文件名；逐个尝试，前一个打不开才换下一个
-    NSArray<NSString *> *cands = @[
-        @"App-Prefs:root=com.jiboteng.weatherclock.prefs",
-        @"App-Prefs:root=com.jiboteng.weatherclock",
-        @"App-Prefs:root=WeatherClock",
-        @"App-Prefs:root=WEATHERCLOCK",
-    ];
-    [self wc_openSettingsCandidates:cands index:0];
+    [self wc_openSettingsPage];
 }
 
-- (void)wc_openSettingsCandidates:(NSArray<NSString *> *)cands index:(NSInteger)i {
+/// 打开设置并直达「时间卡片」页
+/// SpringBoard 里直接 openURL 私有 scheme 常常被拦，优先走 LaunchServices 的 openSensitiveURL
+- (void)wc_openSettingsPage {
+    NSString *root = @"com.jiboteng.weatherclock.prefs";
+    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"App-Prefs:root=%@", root]];
+    if (!url) return;
+
+    if ([self wc_openSensitiveURL:url]) return;
+
+    // 退回普通 openURL：先试同一地址，再依次试其它可能的标识
+    NSArray<NSString *> *cands = @[root, @"WeatherClock", @"WEATHERCLOCK", @"com.jiboteng.weatherclock"];
+    [self wc_openURLChain:cands index:0];
+}
+
+/// LaunchServices openSensitiveURL:withOptions:，能绕过 scheme 白名单
+- (BOOL)wc_openSensitiveURL:(NSURL *)url {
+    @try {
+        Class c = NSClassFromString(@"LSApplicationWorkspace");
+        if (!c) return NO;
+        if (![c respondsToSelector:@selector(defaultWorkspace)]) return NO;
+        id ws = [c performSelector:@selector(defaultWorkspace)];
+        SEL sel = NSSelectorFromString(@"openSensitiveURL:withOptions:");
+        if (!ws || ![ws respondsToSelector:sel]) return NO;
+        IMP imp = [ws methodForSelector:sel];
+        if (!imp) return NO;
+        ((void (*)(id, SEL, id, id))imp)(ws, sel, url, nil);
+        return YES;
+    } @catch (NSException *e) { }
+    return NO;
+}
+
+- (void)wc_openURLChain:(NSArray<NSString *> *)cands index:(NSInteger)i {
     if (i >= (NSInteger)cands.count) return;
-    NSURL *url = [NSURL URLWithString:cands[i]];
-    if (!url) { [self wc_openSettingsCandidates:cands index:i + 1]; return; }
+    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"App-Prefs:root=%@", cands[i]]];
+    if (!url) { [self wc_openURLChain:cands index:i + 1]; return; }
     [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:^(BOOL ok) {
         if (ok) return;
         dispatch_async(dispatch_get_main_queue(), ^{
-            [self wc_openSettingsCandidates:cands index:i + 1];
+            [self wc_openURLChain:cands index:i + 1];
         });
     }];
 }
