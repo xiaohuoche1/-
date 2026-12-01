@@ -19,6 +19,7 @@ WeatherClock_FILES = \
 	WeatherClock/SystemWeather.m
 
 WeatherClock_FRAMEWORKS = UIKit Foundation CoreFoundation QuartzCore IOKit
+WeatherClock_LIBRARIES = sqlite3
 WeatherClock_CFLAGS = -fobjc-arc -fno-exceptions -fno-rtti -Wno-unused-parameter -Wno-deprecated-declarations
 
 # ---- preference bundle 实例：设置面板控制器二进制 ----

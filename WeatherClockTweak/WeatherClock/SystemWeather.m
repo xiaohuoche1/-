@@ -1,4 +1,5 @@
 #import "SystemWeather.h"
+#import <sqlite3.h>
 #import "WeatherManager.h"
 #import "WeatherClockPrefs.h"
 #import <math.h>
@@ -107,6 +108,9 @@ static void WCSysLog(NSString *fmt, ...) {
 + (WCCurrentCondition *)probeForCity:(NSString *)city {
     WCSysLog(@"--- 开始探测系统天气，城市=%@ 版本=%@", city.length ? city : @"(空)", [self iosVersion]);
 
+    WCCurrentCondition *cacheHit = [self probeWeatherdCache:city];
+    if (cacheHit) return cacheHit;
+
     NSArray<NSString *> *dirs = [self candidateDirs];
     NSFileManager *fm = [NSFileManager defaultManager];
 
@@ -164,6 +168,160 @@ static void WCSysLog(NSString *fmt, ...) {
 
     WCSysLog(@"未找到可用的系统天气数据，回退网络接口");
     return nil;
+}
+
+/// weatherd 的网络缓存是 NSURLCache 的 SQLite（Cache.db + fsCachedData 目录）。
+/// 直接查 cfurl_cache_receiver_data 里的响应正文，就是 Apple 天气接口返回的原始数据。
++ (WCCurrentCondition *)probeWeatherdCache:(NSString *)city {
+    NSString *dbPath = @"/var/mobile/Library/Caches/com.apple.weatherd/Cache.db";
+    NSFileManager *fm = [NSFileManager defaultManager];
+    if (![fm fileExistsAtPath:dbPath]) {
+        WCSysLog(@"Cache.db 不存在");
+        return nil;
+    }
+
+    sqlite3 *db = NULL;
+    if (sqlite3_open_v2(dbPath.UTF8String, &db, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK) {
+        WCSysLog(@"Cache.db 打开失败");
+        if (db) sqlite3_close(db);
+        return nil;
+    }
+
+    NSMutableArray<NSData *> *blobs = [NSMutableArray array];
+    NSMutableArray<NSString *> *fileBlobs = [NSMutableArray array];
+
+    // 先看表结构，不同系统版本列名可能是 receiver_data / data
+    NSMutableSet *cols = [NSMutableSet set];
+    sqlite3_stmt *st = NULL;
+    if (sqlite3_prepare_v2(db, "PRAGMA table_info(cfurl_cache_receiver_data);", -1, &st, NULL) == SQLITE_OK) {
+        while (sqlite3_step(st) == SQLITE_ROW) {
+            const char *name = (const char *)sqlite3_column_text(st, 1);
+            if (name) [cols addObject:@(name)];
+        }
+    }
+    sqlite3_finalize(st);
+
+    NSString *dataCol = [cols containsObject:@"receiver_data"] ? @"receiver_data"
+                       : ([cols containsObject:@"data"] ? @"data" : nil);
+    WCSysLog(@"receiver 表列：%@", [[cols allObjects] componentsJoinedByString:@","] ?: @"(空)");
+    if (!dataCol) { sqlite3_close(db); return nil; }
+
+    BOOL hasDiskFlag = [cols containsObject:@"is_data_on_disk"];
+    NSString *sql = [NSString stringWithFormat:
+        @"SELECT d.%@, %@ FROM cfurl_cache_receiver_data d ORDER BY d.entry_ID DESC LIMIT 40",
+        dataCol, hasDiskFlag ? @"d.is_data_on_disk" : @"0"];
+
+    if (sqlite3_prepare_v2(db, sql.UTF8String, -1, &st, NULL) == SQLITE_OK) {
+        NSInteger rows = 0;
+        while (sqlite3_step(st) == SQLITE_ROW && rows < 40) {
+            rows++;
+            NSInteger onDisk = sqlite3_column_int(st, 1);
+            int type = sqlite3_column_type(st, 0);
+            if (type == SQLITE_TEXT) {
+                NSString *path = [NSString stringWithUTF8String:(const char *)sqlite3_column_text(st, 0)] ?: @"";
+                if (onDisk && path.length) [fileBlobs addObject:path];
+            } else if (type == SQLITE_BLOB) {
+                const void *bytes = sqlite3_column_blob(st, 0);
+                int len = sqlite3_column_bytes(st, 0);
+                if (bytes && len > 0 && len < 8 * 1024 * 1024) {
+                    [blobs addObject:[NSData dataWithBytes:bytes length:(NSUInteger)len]];
+                }
+            }
+        }
+        WCSysLog(@"Cache.db 读到 %ld 条响应记录（内存块 %lu / 落盘文件 %lu）",
+                 (long)rows, (unsigned long)blobs.count, (unsigned long)fileBlobs.count);
+    } else {
+        WCSysLog(@"查询失败：%s", sqlite3_errmsg(db));
+    }
+    sqlite3_finalize(st);
+    sqlite3_close(db);
+
+    for (NSData *data in blobs) {
+        WCCurrentCondition *c = [self conditionFromPayload:data city:city source:@"Cache.db"];
+        if (c) return c;
+    }
+    for (NSString *path in fileBlobs) {
+        NSString *full = path;
+        if (![full hasPrefix:@"/"]) {
+            full = [@"/var/mobile/Library/Caches/com.apple.weatherd/fsCachedData" stringByAppendingPathComponent:path.lastPathComponent];
+        }
+        NSData *data = [NSData dataWithContentsOfFile:full];
+        if (data.length == 0 || data.length > 8 * 1024 * 1024) continue;
+        WCCurrentCondition *c = [self conditionFromPayload:data city:city source:@"fsCachedData"];
+        if (c) return c;
+    }
+
+    // 兜底：直接扫 fsCachedData 目录里的响应体
+    NSString *fsDir = @"/var/mobile/Library/Caches/com.apple.weatherd/fsCachedData";
+    NSArray *items = [fm contentsOfDirectoryAtPath:fsDir error:nil] ?: @[];
+    WCSysLog(@"fsCachedData 目录 %lu 个文件", (unsigned long)items.count);
+    for (NSString *item in [items reverseObjectEnumerator]) {
+        NSString *full = [fsDir stringByAppendingPathComponent:item];
+        NSData *data = [NSData dataWithContentsOfFile:full];
+        if (data.length == 0 || data.length > 8 * 1024 * 1024) continue;
+        WCCurrentCondition *c = [self conditionFromPayload:data city:city source:@"fsCachedData目录"];
+        if (c) return c;
+    }
+    return nil;
+}
+
+/// 把一段响应正文（JSON/二进制 plist）解析成天气条件
++ (WCCurrentCondition *)conditionFromPayload:(NSData *)data city:(NSString *)city source:(NSString *)source {
+    id obj = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    if (![obj isKindOfClass:[NSDictionary class]]) {
+        obj = [NSPropertyListSerialization propertyListWithData:data options:0 format:NULL error:nil];
+    }
+    if (![obj isKindOfClass:[NSDictionary class]]) return nil;
+
+    double temp = 0;
+    NSString *cond = nil;
+    BOOL cityMatch = NO;
+    [self scanObject:obj city:city temp:&temp condition:&cond cityMatch:&cityMatch depth:0];
+    if (temp == 0 || temp < -60 || temp > 60) {
+        WCSysLog(@"  %@ 解析到温度异常：%.1f", source, temp);
+        return nil;
+    }
+
+    WCCurrentCondition *c = [[WCCurrentCondition alloc] init];
+    c.locationName = city.length ? city : @"";
+    c.tempC = (NSInteger)lround(temp);
+    c.feelsLikeC = c.tempC;
+    c.lowC = c.tempC;
+    c.highC = c.tempC;
+    c.conditionText = [self chineseCondition:cond];
+    c.aqi = 0;
+    c.aqiLevel = @"--";
+    c.windText = @"";
+    c.dressTip = @"";
+    c.forecasts = @[];
+    WCSysLog(@"  从 %@ 取到系统天气：%@ %ld°（城市匹配=%@）", source, c.conditionText, (long)c.tempC, cityMatch ? @"是" : @"否");
+    return c;
+}
+
+/// WeatherKit 的 conditionCode 是英文枚举，转成卡片上用的中文
++ (NSString *)chineseCondition:(NSString *)token {
+    if (token.length == 0) return @"--";
+    NSString *low = token.lowercaseString;
+    NSArray *pairs = @[
+        @[@"clear", @"晴"], @[@"mostlyclear", @"晴"],
+        @[@"partlycloudy", @"多云"], @[@"mostlycloudy", @"多云"],
+        @[@"cloudy", @"阴"], @[@"overcast", @"阴"],
+        @[@"rain", @"雨"], @[@"drizzle", @"小雨"], @[@"heavyrain", @"大雨"],
+        @[@"snow", @"雪"], @[@"flurries", @"小雪"], @[@"blizzard", @"暴雪"],
+        @[@"thunder", @"雷阵雨"], @[@"storm", @"雷阵雨"],
+        @[@"fog", @"雾"], @[@"haze", @"霾"], @[@"smoke", @"霾"],
+        @[@"wind", @"大风"], @[@"breezy", @"大风"],
+        @[@"sleet", @"雨夹雪"], @[@"hail", @"冰雹"],
+    ];
+    for (NSArray *p in pairs) {
+        if ([low containsString:p[0]]) return p[1];
+    }
+    // 本来就是中文的（国内接口/旧缓存）直接返回
+    for (NSUInteger i = 0; i < token.length; i++) {
+        unichar ch = [token characterAtIndex:i];
+        if (ch > 0x2E80) return token;
+    }
+    return @"--";
 }
 
 + (NSString *)iosVersion {
@@ -264,8 +422,8 @@ static void WCSysLog(NSString *fmt, ...) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         set = [NSSet setWithArray:@[@"temperature", @"temp", @"temperaturec", @"temperaturecelsius",
-                                    @"currenttemperature", @"apparenttemperature", @"feelslike",
-                                    @"feelslikec", @"temperaturecelsiusvalue"]];
+                                    @"currenttemperature", @"apparenttemperature", @"feelstemperature",
+                                    @"feelslike", @"feelslikec", @"temperaturecelsiusvalue"]];
     });
     return [set containsObject:k];
 }
@@ -275,7 +433,8 @@ static void WCSysLog(NSString *fmt, ...) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         set = [NSSet setWithArray:@[@"condition", @"conditiontext", @"conditionsummary",
-                                    @"weather", @"weathertext", @"phrase", @"conditionsummarytext"]];
+                                    @"conditioncode", @"weather", @"weathertext", @"phrase",
+                                    @"conditionsummarytext"]];
     });
     return [set containsObject:k];
 }
