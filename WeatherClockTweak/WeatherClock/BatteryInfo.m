@@ -92,6 +92,18 @@
     return nil;
 }
 
+- (double)chargingCurrentA {
+    @try {
+        NSDictionary *src = [self currentBatterySource];
+        NSNumber *cur = [self valueForKey:src keys:@[@"Amperage", @"Current", @"AmperageNow", @"CurrentAmperage"]];
+        if (!cur) return NAN;
+        double a = fabs(cur.doubleValue) / 1000.0;   // mA -> A
+        if (a <= 0.0 || a > 20.0) return NAN;
+        return a;
+    } @catch (NSException *e) { }
+    return NAN;
+}
+
 - (NSInteger)cycleCount {
     @try {
         NSDictionary *src = [self currentBatterySource];

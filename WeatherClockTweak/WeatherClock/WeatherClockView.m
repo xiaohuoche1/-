@@ -28,6 +28,7 @@
 @property (nonatomic, strong) UIStackView *infoRowStack;
 @property (nonatomic, strong) UIStackView *cycleRowStack;
 @property (nonatomic, strong) UILabel *cycleLabel;
+@property (nonatomic, strong) UILabel *currentLabel;
 @property (nonatomic, strong) UILabel *speedLabel;
 @property (nonatomic, strong) UILabel *uptimeLabel;
 @property (nonatomic, strong) UILabel *powerLabel;
@@ -102,7 +103,7 @@
 
 - (void)layoutArrow {
     // 三角在卡片顶部、偏左对准状态栏时间
-    CGFloat cx = self.bounds.size.width / 2.0 - 26;
+    CGFloat cx = self.islandMode ? self.bounds.size.width / 2.0 : self.bounds.size.width / 2.0 - 26;
     CGFloat aw = 16;
     CGFloat ah = 10;
     UIBezierPath *p = [UIBezierPath bezierPath];
@@ -212,21 +213,29 @@
     self.customHolidayLabel.numberOfLines = 0;
     [self.mainStack addArrangedSubview:self.customHolidayLabel];
 
-    // 系统信息：两行两列（左列靠左、右列靠右）
-    self.powerLabel = [self makeLabel];
-    self.batteryLabel = [self makeLabel];
-    self.cycleLabel = [self makeLabel];
+    // 网速（单独一行）
     self.speedLabel = [self makeLabel];
-    UIFont *infoFont = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
-    for (UILabel *l in @[self.powerLabel, self.batteryLabel, self.cycleLabel, self.speedLabel]) {
+    self.speedLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
+    self.speedLabel.textColor = [UIColor colorWithWhite:0.4 alpha:1];
+    self.speedLabel.textAlignment = NSTextAlignmentCenter;
+    [self.mainStack addArrangedSubview:self.speedLabel];
+
+    // 系统信息：两行两列（左列靠左、右列靠右）
+    // 第一行：充电功率 | 充电电流　第二行：循环次数 | 手机温度
+    self.powerLabel = [self makeLabel];
+    self.currentLabel = [self makeLabel];
+    self.cycleLabel = [self makeLabel];
+    self.batteryLabel = [self makeLabel];
+    UIFont *infoFont = [UIFont systemFontOfSize:10.5 weight:UIFontWeightMedium];
+    for (UILabel *l in @[self.powerLabel, self.currentLabel, self.cycleLabel, self.batteryLabel]) {
         l.font = infoFont;
         l.textColor = [UIColor colorWithWhite:0.4 alpha:1];
     }
 
-    self.infoRowStack = [self pairRowWithLeft:self.powerLabel right:self.batteryLabel];
+    self.infoRowStack = [self pairRowWithLeft:self.powerLabel right:self.currentLabel];
     [self.mainStack addArrangedSubview:self.infoRowStack];
 
-    self.cycleRowStack = [self pairRowWithLeft:self.cycleLabel right:self.speedLabel];
+    self.cycleRowStack = [self pairRowWithLeft:self.cycleLabel right:self.batteryLabel];
     [self.mainStack addArrangedSubview:self.cycleRowStack];
 
     // 底部行：开机时长靠左、更新时间靠右
@@ -358,6 +367,7 @@
     self.powerLabel.textColor = sub;
     self.batteryLabel.textColor = sub;
     self.cycleLabel.textColor = sub;
+    self.currentLabel.textColor = sub;
     self.speedLabel.textColor = sub;
     self.uptimeLabel.textColor = sub;
     self.updateLabel.textColor = weak;
@@ -554,13 +564,15 @@
     if (weatherOn) [self refreshWeather];
 
     BOOL showCycle = [WCPPrefs boolForKey:kWCShowCycle default:NO];
+    BOOL showCurrent = [WCPPrefs boolForKey:kWCShowCurrent default:NO];
     self.speedLabel.hidden = !showSpeed;
     self.cycleLabel.hidden = !showCycle;
+    self.currentLabel.hidden = !showCurrent;
     self.uptimeLabel.hidden = !showUptime;
     self.powerLabel.hidden = !showPower;
     self.batteryLabel.hidden = !showBattery;
     // 两列都关掉时整行收起
-    self.infoRowStack.hidden = (self.powerLabel.hidden && self.batteryLabel.hidden);
+    self.infoRowStack.hidden = (self.powerLabel.hidden && self.currentLabel.hidden);
     self.cycleRowStack.hidden = (self.cycleLabel.hidden && self.speedLabel.hidden);
 
     BOOL showHoliday = [WCPPrefs boolForKey:kWCShowHoliday default:YES];
@@ -590,6 +602,7 @@
     self.powerLabel.text = [self powerText];
     self.batteryLabel.text = [self batteryText];
     self.cycleLabel.text = [self cycleText];
+    self.currentLabel.text = [self currentText];
 
     // 分隔线：总开关开启，且所属行未隐藏时才显示
     BOOL showDivider = [WCPPrefs boolForKey:kWCShowDivider default:NO];
@@ -829,20 +842,26 @@ static NSString *wc_cnNum(NSInteger n) {
 
 - (NSString *)powerText {
     double w = [BatteryInfo shared].chargingPowerW;
-    if (isnan(w)) return @"功率 --";
-    return [NSString stringWithFormat:@"功率 %.1fW", w];
+    if (isnan(w)) return @"充电功率：--";
+    return [NSString stringWithFormat:@"充电功率：%.1fW", w];
 }
 
 - (NSString *)batteryText {
     double t = [BatteryInfo shared].temperatureCelsius;
-    if (isnan(t)) return @"温度 --℃";
-    return [NSString stringWithFormat:@"温度 %.1f℃", t];
+    if (isnan(t)) return @"手机温度：--℃";
+    return [NSString stringWithFormat:@"手机温度：%.1f℃", t];
 }
 
 - (NSString *)cycleText {
     NSInteger c = [BatteryInfo shared].cycleCount;
-    if (c < 0) return @"循环 --次";
-    return [NSString stringWithFormat:@"循环 %ld次", (long)c];
+    if (c < 0) return @"循环次数：--";
+    return [NSString stringWithFormat:@"循环次数：%ld", (long)c];
+}
+
+- (NSString *)currentText {
+    double a = [BatteryInfo shared].chargingCurrentA;
+    if (isnan(a)) return @"充电电流：--A";
+    return [NSString stringWithFormat:@"充电电流：%.2fA", a];
 }
 
 /// 把 "1.2 MB/s" 压缩成 "1.2M"，适配窄列宽度

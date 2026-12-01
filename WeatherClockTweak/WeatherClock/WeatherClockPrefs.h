@@ -27,6 +27,16 @@ extern NSString *const kWCShowPower;
 extern NSString *const kWCShowBattery;
 /// 开关：电池循环次数
 extern NSString *const kWCShowCycle;
+/// 开关：充电电流
+extern NSString *const kWCShowCurrent;
+/// 开关：灵动岛模式（从灵动岛弹出卡片，关闭则仍用状态栏热区）
+extern NSString *const kWCDynamicIsland;
+/// 灵动岛模式：卡片水平偏移（pt，正数向右）
+extern NSString *const kWCIslandX;
+/// 灵动岛模式：卡片垂直偏移（pt，正数向下）
+extern NSString *const kWCIslandY;
+/// 灵动岛模式：卡片宽度（pt）
+extern NSString *const kWCIslandCardW;
 /// 开关：节假日倒计时（未来若干法定节日及剩余天数）
 extern NSString *const kWCShowHoliday;
 /// 倒计时显示的节日个数（1 / 2 / 3）

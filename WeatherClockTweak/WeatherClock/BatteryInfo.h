@@ -14,4 +14,7 @@
 /// 电池循环次数；读不到返回 -1
 - (NSInteger)cycleCount;
 
+/// 充电电流（安培）；读不到返回 NAN
+- (double)chargingCurrentA;
+
 @end

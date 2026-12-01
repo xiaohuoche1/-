@@ -149,6 +149,8 @@ static void wc_debug_write(NSString *msg) {
     dispatch_source_t _reprobeTimer;
     WeatherClockView *_panel;
     NSTimeInterval _panelBornAt;
+    BOOL _panelIsland;
+    CGFloat _panelCardW;
 }
 
 + (instancetype)shared {
@@ -335,6 +337,12 @@ static void wc_debug_write(NSString *msg) {
 
 /// 触发热区矩形（固定为状态栏时间块位置，pt）
 - (CGRect)wc_zoneRect {
+    // 灵动岛模式：触发区放在屏幕上方正中的岛体区域，不再用状态栏时间热区
+    if ([WCPPrefs boolForKey:kWCDynamicIsland default:NO]) {
+        CGRect sb = _win ? _win.bounds : [UIScreen mainScreen].bounds;
+        CGFloat iw = 132, ih = 44;
+        return CGRectMake((sb.size.width - iw) / 2.0, 8, iw, ih);
+    }
     CGFloat x = (CGFloat)[WCPPrefs integerForKey:kWCZoneX default:40];
     CGFloat y = (CGFloat)[WCPPrefs integerForKey:kWCZoneY default:18];
     CGFloat w = (CGFloat)[WCPPrefs integerForKey:kWCZoneW default:70];
@@ -396,6 +404,13 @@ static void wc_debug_write(NSString *msg) {
 
 /// 给真实时间视图挂手势；挂不上则保留兜底矩形热区
 - (void)wc_attachTimeView {
+    // 灵动岛模式：不接管状态栏时间视图，只在岛体区域响应
+    if ([WCPPrefs boolForKey:kWCDynamicIsland default:NO]) {
+        [self wc_detachTimeGestures];
+        _timeView = nil;
+        if (_win) _win.timeRegion = nil;
+        return;
+    }
     UIView *tv = [self wc_locateTimeView];
     if (!tv) { [self wc_detachTimeGestures]; if (_win) _win.timeRegion = nil; return; }
     if (_timeView == tv) { if (_win) _win.timeRegion = tv; return; }
@@ -679,16 +694,34 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
         UIView *root = _win;
         if (!root) return;
 
+        BOOL island = [WCPPrefs boolForKey:kWCDynamicIsland default:NO];
+        CGFloat cardW = (CGFloat)[WCPPrefs integerForKey:kWCIslandCardW default:230];
+        if (cardW < 160) cardW = 160;
+        CGFloat dx = (CGFloat)[WCPPrefs integerForKey:kWCIslandX default:0];
+        CGFloat dy = (CGFloat)[WCPPrefs integerForKey:kWCIslandY default:0];
+
         if (!_panel) {
             _panel = [[WeatherClockView alloc] initWithFrame:CGRectZero];
             _panel.translatesAutoresizingMaskIntoConstraints = NO;
+            _panel.islandMode = island;
+            _panelIsland = island;
+            _panelCardW = cardW;
             [root addSubview:_panel];
-            [NSLayoutConstraint activateConstraints:@[
-                // 卡片左缘与时间区左缘对齐，挂在时间正下方，窄幅并上移紧贴时间
-                [_panel.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:12],
-                [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:6],
-                [_panel.widthAnchor constraintEqualToConstant:190],
-            ]];
+            if (island) {
+                // 灵动岛模式：卡片水平居中挂在岛体下方，可按设置微调左右/上下
+                [NSLayoutConstraint activateConstraints:@[
+                    [_panel.centerXAnchor constraintEqualToAnchor:root.centerXAnchor constant:dx],
+                    [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:8 + dy],
+                    [_panel.widthAnchor constraintEqualToConstant:cardW],
+                ]];
+            } else {
+                [NSLayoutConstraint activateConstraints:@[
+                    // 卡片左缘与时间区左缘对齐，挂在时间正下方，窄幅并上移紧贴时间
+                    [_panel.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:12],
+                    [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:6],
+                    [_panel.widthAnchor constraintEqualToConstant:190],
+                ]];
+            }
             // 长按卡片：直接跳设置页
             UILongPressGestureRecognizer *lp = [[UILongPressGestureRecognizer alloc]
                                                 initWithTarget:self action:@selector(handlePanelLongPress:)];
@@ -701,6 +734,7 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
         _panelBornAt = CACurrentMediaTime();
         [_panel refreshPreferences];
         [_panel startTicker];
+        if (island) [self wc_animateIslandAppear];
     } @catch (NSException *e) {
         if (_panel) { [_panel stopTicker]; [_panel removeFromSuperview]; _panel = nil; }
     }
@@ -731,6 +765,42 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
     }];
 }
 
+/// 灵动岛弹出特效：从岛体位置弹簧展开，同时阴影向外散开一次
+- (void)wc_animateIslandAppear {
+    if (!_panel) return;
+    [_panel layoutIfNeeded];
+    CGFloat h = MAX(_panel.bounds.size.height, 80);
+    CGAffineTransform start = CGAffineTransformConcat(CGAffineTransformMakeTranslation(0, -(h * 0.5 + 14)),
+                                                     CGAffineTransformMakeScale(0.45, 0.10));
+    _panel.transform = start;
+    _panel.alpha = 0;
+    _panel.layer.shadowColor = [UIColor blackColor].CGColor;
+    _panel.layer.shadowOpacity = 0.30;
+    _panel.layer.shadowRadius = 2;
+    _panel.layer.shadowOffset = CGSizeZero;
+    _panel.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:_panel.bounds cornerRadius:16].CGPath;
+
+    __weak typeof(self) weakSelf = self;
+    [UIView animateWithDuration:0.52 delay:0 usingSpringWithDamping:0.62 initialSpringVelocity:0.7
+                        options:UIViewAnimationOptionAllowUserInteraction animations:^{
+        WeatherClockController *strong = weakSelf;
+        if (!strong) return;
+        WeatherClockView *p = strong->_panel;
+        if (!p) return;
+        p.transform = CGAffineTransformIdentity;
+        p.alpha = 1;
+        p.layer.shadowRadius = 16;
+    } completion:^(BOOL finished) {
+        WeatherClockController *strong = weakSelf;
+        if (!strong) return;
+        WeatherClockView *p = strong->_panel;
+        if (!p) return;
+        [UIView animateWithDuration:0.45 animations:^{
+            p.layer.shadowOpacity = 0;
+        }];
+    }];
+}
+
 - (void)hidePanel {
     if (!_panel) return;
     @try {
@@ -753,6 +823,14 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
             if (self->_win) self->_win.fallbackEnabled = YES;
             [self wc_rebuildGesture];   // 呼出方式变更后重建手势
             [self wc_attachTimeView];
+            BOOL islandNow = [WCPPrefs boolForKey:kWCDynamicIsland default:NO];
+            CGFloat wNow = (CGFloat)[WCPPrefs integerForKey:kWCIslandCardW default:230];
+            if (self->_panel && (islandNow != self->_panelIsland || (islandNow && wNow != self->_panelCardW))) {
+                // 模式或卡片宽度变了：重建面板，重新摆位
+                [self->_panel stopTicker];
+                [self->_panel removeFromSuperview];
+                self->_panel = nil;
+            }
             if (self->_panel) [self->_panel refreshPreferences];
         } @catch (NSException *e) { }
     });

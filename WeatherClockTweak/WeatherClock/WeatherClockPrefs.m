@@ -12,6 +12,12 @@ NSString *const kWCShowUptime       = @"WCShowUptime";
 NSString *const kWCShowPower        = @"WCShowPower";
 NSString *const kWCShowBattery      = @"WCShowBattery";
 NSString *const kWCShowCycle      = @"WCShowCycle";
+
+NSString *const kWCShowCurrent   = @"WCShowCurrent";
+NSString *const kWCDynamicIsland = @"WCDynamicIsland";
+NSString *const kWCIslandX       = @"WCIslandX";
+NSString *const kWCIslandY       = @"WCIslandY";
+NSString *const kWCIslandCardW   = @"WCIslandCardW";
 NSString *const kWCShowHoliday      = @"WCShowHoliday";
 NSString *const kWCHolidayCount    = @"WCHolidayCount";
 NSString *const kWCShowCustomHoliday = @"WCShowCustomHoliday";

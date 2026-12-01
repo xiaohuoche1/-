@@ -251,6 +251,74 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>开启后卡片从灵动岛弹出，触发也在灵动岛，不再用状态栏时间热区；关闭则恢复热区弹出。上下左右可微调卡片位置。</string>
+			<key>label</key>
+			<string>灵动岛模式</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCDynamicIsland</string>
+			<key>label</key>
+			<string>从灵动岛弹出卡片</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<integer>0</integer>
+			<key>key</key>
+			<string>WCIslandX</string>
+			<key>label</key>
+			<string>左右偏移</string>
+			<key>max</key>
+			<integer>120</integer>
+			<key>min</key>
+			<integer>-120</integer>
+			<key>showValue</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<integer>0</integer>
+			<key>key</key>
+			<string>WCIslandY</string>
+			<key>label</key>
+			<string>上下偏移</string>
+			<key>max</key>
+			<integer>160</integer>
+			<key>min</key>
+			<integer>-20</integer>
+			<key>showValue</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<integer>230</integer>
+			<key>key</key>
+			<string>WCIslandCardW</string>
+			<key>label</key>
+			<string>卡片宽度</string>
+			<key>max</key>
+			<integer>330</integer>
+			<key>min</key>
+			<integer>160</integer>
+			<key>showValue</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
 			<key>label</key>
 			<string>配色</string>
 		</dict>
@@ -410,18 +478,6 @@
 			<key>defaults</key>
 			<string>com.doubao.weatherclock</string>
 			<key>key</key>
-			<string>WCShowUptime</string>
-			<key>label</key>
-			<string>开机时长</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.doubao.weatherclock</string>
-			<key>key</key>
 			<string>WCShowPower</string>
 			<key>label</key>
 			<string>充电功率</string>
@@ -448,7 +504,31 @@
 			<key>key</key>
 			<string>WCShowCycle</string>
 			<key>label</key>
-			<string>电池循环次数</string>
+			<string>循环次数</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCShowCurrent</string>
+			<key>label</key>
+			<string>充电电流</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.doubao.weatherclock</string>
+			<key>key</key>
+			<string>WCShowUptime</string>
+			<key>label</key>
+			<string>开机时长</string>
 		</dict>
 		<dict>
 			<key>cell</key>

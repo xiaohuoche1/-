@@ -10,6 +10,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setCurrentCondition:(nullable WCCurrentCondition *)condition;
 /// 按偏好设置刷新显隐与内容
 - (void)refreshPreferences;
+/// 灵动岛模式（YES 时卡片顶部三角居中、宽度由外部约束控制）
+@property (nonatomic, assign) BOOL islandMode;
+
 /// 开始/停止秒级时钟定时器
 - (void)startTicker;
 - (void)stopTicker;
