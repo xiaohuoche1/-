@@ -63,16 +63,8 @@
     if (self) {
         [self setupCard];
         [self setupSubviews];
-        [[NSNotificationCenter defaultCenter] addObserver:self
-                                                 selector:@selector(weatherDidUpdate:)
-                                                     name:@"com.jiboteng.weatherclock.weatherupdated"
-                                                   object:nil];
     }
     return self;
-}
-
-- (void)weatherDidUpdate:(NSNotification *)note {
-    [self refreshWeather];
 }
 
 - (void)setupCard {

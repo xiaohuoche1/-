@@ -6,16 +6,13 @@
 /// 天气结果缓存有效期（秒）
 static const NSTimeInterval WCCacheTTL = 600;
 
-@interface WeatherManager () <CLLocationManagerDelegate>
+@interface WeatherManager ()
 @property (nonatomic, copy)   WCWeatherCompletion pending;
 @property (nonatomic, strong, nullable) WCCurrentCondition *cached;
 @property (nonatomic, copy)   NSString *cachedCity;
 @property (nonatomic, assign) NSTimeInterval cachedAt;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *codeNames;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *codeProvinces;
-@property (nonatomic, strong) CLLocationManager *locMgr;
-@property (nonatomic, strong) WCCurrentCondition *streetCond;
-@property (nonatomic, copy)   void (^streetOnce)(void);
 @end
 
 @implementation WCDayForecast
@@ -46,9 +43,7 @@ static const NSTimeInterval WCCacheTTL = 600;
         && ([[NSDate date] timeIntervalSince1970] - self.cachedAt) < WCCacheTTL
         && [self.cachedCity isEqualToString:city];
     if (cacheHit) {
-        [self applyManualStreetIfNeeded:self.cached];
         [self finish:self.cached error:nil];
-        [self refineStreetIfNeeded:self.cached];
         return;
     }
 
@@ -91,15 +86,6 @@ static const NSTimeInterval WCCacheTTL = 600;
 /// 是否是区/县/旗这类区县级名称
 - (BOOL)isDistrictLevel:(NSString *)name {
     NSSet *suffix = [NSSet setWithObjects:@"区", @"县", @"旗", @"自治县", @"自治旗", nil];
-    for (NSString *suf in suffix) {
-        if ([name hasSuffix:suf] && name.length > suf.length) return YES;
-    }
-    return NO;
-}
-
-/// 是否是街道/乡镇这类更细的名称
-- (BOOL)isStreetLevel:(NSString *)name {
-    NSSet *suffix = [NSSet setWithObjects:@"街道", @"镇", @"乡", @"社区", @"村", nil];
     for (NSString *suf in suffix) {
         if ([name hasSuffix:suf] && name.length > suf.length) return YES;
     }
@@ -225,10 +211,7 @@ static const NSTimeInterval WCCacheTTL = 600;
                 self.cached = refined;
                 self.cachedCity = city;
                 self.cachedAt = [[NSDate date] timeIntervalSince1970];
-                [self applyManualStreetIfNeeded:refined];
                 [self finish:refined error:nil];
-                // 街道异步补，不拖慢卡片首屏；补上后发通知刷新卡片
-                [self refineStreetIfNeeded:refined];
             }];
         } else {
             dispatch_async(dispatch_get_main_queue(), ^{ [self tryNextCode:codes city:city]; });
@@ -262,7 +245,7 @@ static const NSTimeInterval WCCacheTTL = 600;
 
     // 用户明确填了区县/街道级名字时，以填写的为准（朔城区 不应被接口的“朔州市”覆盖）
     NSString *typed = city ?: @"";
-    if ([self isChineseText:typed] && ([self isDistrictLevel:typed] || [self isStreetLevel:typed])
+    if ([self isChineseText:typed] && [self isDistrictLevel:typed]
         && ![base containsString:typed]) {
         shown = typed;
     }
@@ -364,158 +347,6 @@ static const NSTimeInterval WCCacheTTL = 600;
         } @catch (NSException *e) { }
         [self_ geocodeCandidates:cands index:idx + 1 geo:geo cond:cond fallbackLoc:loc once:once];
     }];
-}
-
-#pragma mark - 街道/乡镇（需定位）
-
-static void wcStreetLog(NSString *fmt, ...) {
-    if (!fmt) return;
-    va_list ap; va_start(ap, fmt);
-    NSString *msg = [[NSString alloc] initWithFormat:fmt arguments:ap];
-    va_end(ap);
-    @try {
-        NSString *dir = @"/var/mobile/Library/Caches/com.jiboteng.weatherclock";
-        [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
-        NSString *path = [dir stringByAppendingPathComponent:@"street.log"];
-        NSString *line = [NSString stringWithFormat:@"%@ %@\n", [NSDate date], msg ?: @""];
-        NSData *d = [line dataUsingEncoding:NSUTF8StringEncoding];
-        if ([[NSFileManager defaultManager] fileExistsAtPath:path]) {
-            NSFileHandle *fh = [NSFileHandle fileHandleForWritingAtPath:path];
-            [fh seekToEndOfFile];
-            [fh writeData:d];
-            [fh closeFile];
-        } else {
-            [d writeToFile:path atomically:YES];
-        }
-    } @catch (NSException *e) { }
-}
-
-/// 开关打开且手填了街道/乡镇时，显示成“区县 街道”
-- (void)applyManualStreetIfNeeded:(WCCurrentCondition *)cond {
-    if (!cond) return;
-    if (![WCPPrefs boolForKey:kWCShowStreetName default:NO]) return;
-    NSString *street = [[WCPPrefs stringForKey:kWCStreetName default:@""]
-                        stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if (![self isChineseText:street]) return;
-    NSString *loc = cond.locationName ?: @"";
-    if ([loc containsString:street]) { cond.streetFilled = YES; return; }
-    cond.locationName = loc.length ? [NSString stringWithFormat:@"%@ %@", loc, street] : street;
-    cond.streetFilled = YES;
-}
-
-/// 需要时补街道：开关打开、且本次结果还没有街道
-- (void)refineStreetIfNeeded:(WCCurrentCondition *)cond {
-    if (!cond) return;
-    if (![WCPPrefs boolForKey:kWCShowStreetName default:NO]) return;
-    if (cond.streetFilled) return;
-    [self refineStreet:cond completion:^(WCCurrentCondition *c) {
-        if (c.streetFilled) {
-            [[NSNotificationCenter defaultCenter] postNotificationName:@"com.jiboteng.weatherclock.weatherupdated" object:nil];
-        }
-    }];
-}
-
-/// 用当前坐标反查街道/乡镇，显示成“区县 街道”
-/// 不主动弹权限框：除非 SpringBoard 自带用途说明，否则未授权时静默跳过，避免崩 SpringBoard
-- (void)refineStreet:(WCCurrentCondition *)cond completion:(void (^)(WCCurrentCondition *))done {
-    if (![WCPPrefs boolForKey:kWCShowStreetName default:NO]) { done(cond); return; }
-
-    CLAuthorizationStatus st = [CLLocationManager authorizationStatus];
-    wcStreetLog(@"begin auth=%ld", (long)st);
-    if (st == kCLAuthorizationStatusDenied || st == kCLAuthorizationStatusRestricted) {
-        wcStreetLog(@"auth denied, skip");
-        done(cond);
-        return;
-    }
-    BOOL needAsk = (st == kCLAuthorizationStatusNotDetermined);
-    if (needAsk) {
-        id desc = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"NSLocationWhenInUseUsageDescription"];
-        if (!desc) desc = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"NSLocationUsageDescription"];
-        if (!desc) {
-            wcStreetLog(@"no usage description in SpringBoard, skip");
-            done(cond);
-            return;
-        }
-    }
-    if (![CLLocationManager locationServicesEnabled]) { wcStreetLog(@"services off"); done(cond); return; }
-
-    if (!self.locMgr) {
-        self.locMgr = [[CLLocationManager alloc] init];
-        self.locMgr.delegate = self;
-        self.locMgr.desiredAccuracy = kCLLocationAccuracyNearestTenMeters;
-        self.locMgr.distanceFilter = kCLDistanceFilterNone;
-    }
-
-    __block BOOL finished = NO;
-    void (^once)(void) = ^{
-        if (finished) return;
-        finished = YES;
-        self.streetCond = nil;
-        self.streetOnce = nil;
-        done(cond);
-    };
-    self.streetCond = cond;
-    self.streetOnce = once;
-
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4.0 * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-        wcStreetLog(@"timeout");
-        once();
-    });
-
-    if (needAsk) {
-        [self.locMgr requestWhenInUseAuthorization];
-    } else {
-        [self.locMgr requestLocation];
-    }
-}
-
-- (void)locationManagerDidChangeAuthorization:(CLLocationManager *)manager {
-    CLAuthorizationStatus st = manager.authorizationStatus;
-    wcStreetLog(@"auth changed=%ld", (long)st);
-    if ((st == kCLAuthorizationStatusAuthorizedWhenInUse || st == kCLAuthorizationStatusAuthorizedAlways)
-        && self.streetCond) {
-        [manager requestLocation];
-    }
-}
-
-- (void)locationManager:(CLLocationManager *)manager didUpdateLocations:(NSArray<CLLocation *> *)locations {
-    CLLocation *loc = locations.lastObject;
-    WCCurrentCondition *cond = self.streetCond;
-    void (^once)(void) = self.streetOnce;
-    if (!loc || !cond || !once) return;
-    self.streetCond = nil;
-    self.streetOnce = nil;
-    wcStreetLog(@"got location acc=%.0f", loc.horizontalAccuracy);
-
-    __weak typeof(self) weakSelf = self;
-    CLGeocoder *geo = [[CLGeocoder alloc] init];
-    [geo reverseGeocodeLocation:loc completionHandler:^(NSArray<CLPlacemark *> *marks, NSError *err) {
-        @try {
-            CLPlacemark *m = marks.firstObject;
-            NSString *sub = m.subLocality;
-            NSString *street = m.thoroughfare.length ? m.thoroughfare : m.subThoroughfare;
-            if (!street.length) street = m.name;
-            wcStreetLog(@"place sub=%@ street=%@ name=%@ err=%@", sub, street, m.name, err.localizedDescription);
-            if ([weakSelf isChineseText:sub] && [weakSelf isChineseText:street] && street.length) {
-                if ([street isEqualToString:sub] || [sub containsString:street] || [street containsString:sub]) {
-                    cond.locationName = sub;
-                } else {
-                    cond.locationName = [NSString stringWithFormat:@"%@ %@", sub, street];
-                }
-                cond.streetFilled = YES;
-            }
-        } @catch (NSException *e) { }
-        once();
-    }];
-}
-
-- (void)locationManager:(CLLocationManager *)manager didFailWithError:(NSError *)error {
-    wcStreetLog(@"loc fail %@", error.localizedDescription);
-    void (^once)(void) = self.streetOnce;
-    self.streetCond = nil;
-    self.streetOnce = nil;
-    if (once) once();
 }
 
 #pragma mark - 占位
