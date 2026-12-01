@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scheme: [ roothide ]
+        scheme: [ rootless, roothide ]
     runs-on: macos-latest
 
     env:
