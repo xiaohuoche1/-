@@ -51,8 +51,10 @@ jobs:
         run: |
           set -e
           rm -rf /tmp/fix && mkdir -p /tmp/fix/root/DEBIAN
-          dpkg-deb -x packages/*.deb /tmp/fix/root
-          dpkg-deb -e packages/*.deb /tmp/fix/root/DEBIAN
+          DEB=$(ls -1t packages/*.deb | head -1)
+          echo "使用产物：$DEB"
+          dpkg-deb -x "$DEB" /tmp/fix/root
+          dpkg-deb -e "$DEB" /tmp/fix/root/DEBIAN
 
           # 版本号只保留纯数字，去掉 theos 自动追加的修订号与 debug 后缀
           perl -i -pe "s/^Version: .*/Version: ${PKGVER}/" /tmp/fix/root/DEBIAN/control
