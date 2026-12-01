@@ -775,10 +775,14 @@
 			<string>赞助一下（微信扫码）</string>
 		</dict>
 		<dict>
+			<key>action</key>
+			<string>joinQQGroup</string>
+			<key>alignment</key>
+			<integer>1</integer>
 			<key>cell</key>
-			<string>PSStaticTextCell</string>
+			<string>PSButtonCell</string>
 			<key>label</key>
-			<string>QQ 交流群：934601686</string>
+			<string>加入 QQ 交流群（934601686）</string>
 		</dict>
 		<dict>
 			<key>cell</key>

@@ -30,6 +30,22 @@ static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
     WCPostReloadNotify();
 }
 
+/// PSButtonCell 点击分发（部分系统版本不会自动调 action，这里手动兜住）
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    PSSpecifier *spec = nil;
+    @try { spec = [self specifierAtIndexPath:indexPath]; } @catch (NSException *e) { }
+    NSString *action = [spec propertyForKey:@"action"];
+    if ([action isKindOfClass:[NSString class]] && action.length) {
+        [tableView deselectRowAtIndexPath:indexPath animated:YES];
+        SEL sel = NSSelectorFromString(action);
+        if ([self respondsToSelector:sel]) {
+            [self performSelector:sel];
+        }
+        return;
+    }
+    [super tableView:tableView didSelectRowAtIndexPath:indexPath];
+}
+
 - (id)specifiers {
     if (_specifiers == nil) {
         _specifiers = [[self loadSpecifiersFromPlistName:@"Root" target:self] retain];
@@ -158,8 +174,34 @@ static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
 
 #pragma mark - 赞助
 
-/// 弹出微信收款码（图片放在本 bundle 里，不需要联网）
+/// 点一下直接跳微信付款页（收款码里编码的 wxp:// 链接）；微信打不开再退回显示收款码
 - (void)showSponsor {
+    NSURL *wxp = [NSURL URLWithString:@"wxp://f2f0WnVHiohsVTW9ZYRp63RtucPbTM4RA6mlmzZk3cMfgeM"];
+    if (wxp) {
+        [[UIApplication sharedApplication] openURL:wxp options:@{} completionHandler:^(BOOL ok) {
+            if (!ok) [self presentSponsorQR];
+        }];
+        return;
+    }
+    [self presentSponsorQR];
+}
+
+/// 加入 QQ 群：优先 QQ 群名片深链，失败退回网页
+- (void)joinQQGroup {
+    NSURL *qq = [NSURL URLWithString:@"mqqapi://card/show_pslcard?src_type=internal&version=1&uin=934601686&card_type=group&source=qrcode"];
+    if (qq) {
+        [[UIApplication sharedApplication] openURL:qq options:@{} completionHandler:^(BOOL ok) {
+            if (!ok) {
+                NSURL *web = [NSURL URLWithString:@"https://qun.qq.com/"];
+                if (web) [[UIApplication sharedApplication] openURL:web options:@{} completionHandler:nil];
+            }
+        }];
+        return;
+    }
+}
+
+/// 收款码兜底显示（微信不在或 scheme 失效时）
+- (void)presentSponsorQR {
     NSBundle *b = [NSBundle bundleForClass:[self class]];
     UIImage *qr = [UIImage imageNamed:@"SponsorQR" inBundle:b compatibleWithTraitCollection:nil];
     if (!qr) {
