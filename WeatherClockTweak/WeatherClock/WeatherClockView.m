@@ -23,6 +23,7 @@
 @property (nonatomic, strong) UILabel *dressLabel;
 @property (nonatomic, strong) UILabel *holidayLabel;
 @property (nonatomic, strong) UILabel *customHolidayLabel;
+@property (nonatomic, strong) UILabel *customHoliday2Label;
 
 @property (nonatomic, strong) UIStackView *bottomStack;
 @property (nonatomic, strong) UIStackView *infoRowStack;
@@ -250,6 +251,13 @@
     self.customHolidayLabel.numberOfLines = 0;
     [self.mainStack addArrangedSubview:self.customHolidayLabel];
 
+    self.customHoliday2Label = [self makeLabel];
+    self.customHoliday2Label.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.customHoliday2Label.textColor = [UIColor colorWithWhite:0.4 alpha:1];
+    self.customHoliday2Label.textAlignment = NSTextAlignmentCenter;
+    self.customHoliday2Label.numberOfLines = 0;
+    [self.mainStack addArrangedSubview:self.customHoliday2Label];
+
     // 网速（单独一行）
     self.speedLabel = [self makeLabel];
     self.speedLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
@@ -421,6 +429,7 @@
     self.speedLabel.textColor = sub;
     self.holidayLabel.textColor = sub;
     self.customHolidayLabel.textColor = sub;
+    self.customHoliday2Label.textColor = sub;
     self.powerLabel.textColor = sub;
     self.batteryLabel.textColor = sub;
     self.cycleLabel.textColor = sub;
@@ -649,12 +658,25 @@
 
     BOOL showCustom = [WCPPrefs boolForKey:kWCShowCustomHoliday default:NO];
     if (showCustom) {
-        NSString *ct = [self customHolidayText];
+        NSString *ct = [self customHolidayTextForNameKey:kWCCustomHolidayName dateKey:kWCCustomHolidayDate];
         self.customHolidayLabel.text = ct;
         self.customHolidayLabel.hidden = (ct.length == 0);
     } else {
         self.customHolidayLabel.hidden = YES;
     }
+
+    BOOL showCustom2 = [WCPPrefs boolForKey:kWCShowCustomHoliday2 default:NO];
+    if (showCustom2) {
+        NSString *ct2 = [self customHolidayTextForNameKey:kWCCustomHolidayName2 dateKey:kWCCustomHolidayDate2];
+        self.customHoliday2Label.text = ct2;
+        self.customHoliday2Label.hidden = (ct2.length == 0);
+    } else {
+        self.customHoliday2Label.hidden = YES;
+    }
+
+    // 底部更新时间行：独立开关
+    BOOL showUpdate = [WCPPrefs boolForKey:kWCShowUpdateTime default:YES];
+    self.updateLabel.hidden = !showUpdate;
 
     self.uptimeLabel.text = [self uptimeText];
 
@@ -701,7 +723,54 @@
     self.updateLabel.text = [NSString stringWithFormat:@"%@ 更新", [uf stringFromDate:[NSDate date]]];
 }
 
-/// 机型 · iOS 版本：设置里手填优先，留空自动读取
+/// 硬件代号 → 市场名称（iPhone15,3 这种代号用户看不懂）
+static NSString *wc_marketingName(NSString *machine) {
+    static NSDictionary *map;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        map = @{
+            // iPhone 6s ~ X
+            @"iPhone8,1": @"iPhone 6s",        @"iPhone8,2": @"iPhone 6s Plus",
+            @"iPhone9,1": @"iPhone 7",         @"iPhone9,3": @"iPhone 7",
+            @"iPhone9,2": @"iPhone 7 Plus",    @"iPhone9,4": @"iPhone 7 Plus",
+            @"iPhone10,1": @"iPhone 8",        @"iPhone10,4": @"iPhone 8",
+            @"iPhone10,2": @"iPhone 8 Plus",   @"iPhone10,5": @"iPhone 8 Plus",
+            @"iPhone10,3": @"iPhone X",        @"iPhone10,6": @"iPhone X",
+            @"iPhone11,2": @"iPhone XS",       @"iPhone11,4": @"iPhone XS Max",
+            @"iPhone11,6": @"iPhone XS Max",   @"iPhone11,8": @"iPhone XR",
+            // iPhone 11 ~ 13
+            @"iPhone12,1": @"iPhone 11",       @"iPhone12,3": @"iPhone 11 Pro",
+            @"iPhone12,5": @"iPhone 11 Pro Max",
+            @"iPhone12,8": @"iPhone SE (第 2 代)",
+            @"iPhone13,1": @"iPhone 12 mini",  @"iPhone13,2": @"iPhone 12",
+            @"iPhone13,3": @"iPhone 12 Pro",   @"iPhone13,4": @"iPhone 12 Pro Max",
+            @"iPhone14,2": @"iPhone 13 Pro",   @"iPhone14,3": @"iPhone 13 Pro Max",
+            @"iPhone14,4": @"iPhone 13 mini",  @"iPhone14,5": @"iPhone 13",
+            @"iPhone14,6": @"iPhone SE (第 3 代)",
+            // iPhone 14 / 15
+            @"iPhone14,7": @"iPhone 14",       @"iPhone14,8": @"iPhone 14 Plus",
+            @"iPhone15,2": @"iPhone 14 Pro",   @"iPhone15,3": @"iPhone 14 Pro Max",
+            @"iPhone15,4": @"iPhone 15",       @"iPhone15,5": @"iPhone 15 Plus",
+            @"iPhone16,1": @"iPhone 15 Pro",   @"iPhone16,2": @"iPhone 15 Pro Max",
+            // iPhone 16 系列
+            @"iPhone17,1": @"iPhone 16 Pro",   @"iPhone17,2": @"iPhone 16 Pro Max",
+            @"iPhone17,3": @"iPhone 16",       @"iPhone17,4": @"iPhone 16 Plus",
+            @"iPhone17,5": @"iPhone 16e",
+            // iPad（常用的几代，认不出的回退原始代号）
+            @"iPad13,1": @"iPad Air (第 4 代)", @"iPad13,2": @"iPad Air (第 4 代)",
+            @"iPad13,4": @"iPad Pro 11 英寸 (M1)", @"iPad13,5": @"iPad Pro 11 英寸 (M1)",
+            @"iPad13,6": @"iPad Pro 11 英寸 (M1)", @"iPad13,7": @"iPad Pro 11 英寸 (M1)",
+            @"iPad13,8": @"iPad Pro 12.9 英寸 (第 5 代)", @"iPad13,9": @"iPad Pro 12.9 英寸 (第 5 代)",
+            @"iPad13,10": @"iPad Pro 12.9 英寸 (第 5 代)", @"iPad13,11": @"iPad Pro 12.9 英寸 (第 5 代)",
+            @"iPad14,3": @"iPad Pro 11 英寸 (第 4 代)", @"iPad14,4": @"iPad Pro 11 英寸 (第 4 代)",
+            @"iPad14,5": @"iPad Pro 12.9 英寸 (第 6 代)", @"iPad14,6": @"iPad Pro 12.9 英寸 (第 6 代)",
+        };
+    });
+    NSString *n = map[machine];
+    return n.length ? n : machine;
+}
+
+/// 机型 · iOS 版本：设置里手填优先，留空自动读取（自动值显示市场名称）
 - (NSString *)deviceInfoText {
     NSString *model = [[WCPPrefs stringForKey:kWCDeviceModel default:@""]
                        stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -711,7 +780,8 @@
         char machine[64] = {0};
         size_t len = sizeof(machine) - 1;
         if (sysctlbyname("hw.machine", machine, &len, NULL, 0) == 0) {
-            model = [NSString stringWithUTF8String:machine];
+            NSString *raw = [NSString stringWithUTF8String:machine];
+            model = wc_marketingName(raw);
         }
     }
     if (ios.length == 0) {
@@ -850,10 +920,10 @@ static NSString *wc_cnNum(NSInteger n) {
 /// 自定义节日/纪念日倒计时：名称 + 日期
 /// 兼容 2027-01-01 / 2027/1/1 / 2027.1.1 / 2027年1月1日 / 1-1 / 1月1日 等写法
 /// 只写月日、或年份已过（生日、纪念日）时自动顺延到下一次
-- (NSString *)customHolidayText {
-    NSString *name = [[WCPPrefs stringForKey:kWCCustomHolidayName default:@""]
+- (NSString *)customHolidayTextForNameKey:(NSString *)nameKey dateKey:(NSString *)dateKey {
+    NSString *name = [[WCPPrefs stringForKey:nameKey default:@""]
                       stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    NSString *dateStr = [[WCPPrefs stringForKey:kWCCustomHolidayDate default:@""]
+    NSString *dateStr = [[WCPPrefs stringForKey:dateKey default:@""]
                          stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (name.length == 0 && dateStr.length == 0) return @"";
     if (dateStr.length == 0) {

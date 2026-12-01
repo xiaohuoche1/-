@@ -15,7 +15,6 @@ extern NSString *const kWCShowDivider;
 extern NSString *const kWCShowWeather;
 /// 开关：天气预报区域
 extern NSString *const kWCShowForecast;
-extern NSString *const kWCFollowSystemWeather;
 /// 预报天数：@1 或 @3
 extern NSString *const kWCForecastDays;
 /// 开关：底部实时网速（上行 / 下行）
@@ -74,6 +73,11 @@ extern NSString *const kWCBorderStyle;
 extern NSString *const kWCBorderColorMode;
 /// 开关：点击卡片外的空白区域自动关闭卡片
 extern NSString *const kWCTapOutsideDismiss;
+extern NSString *const kWCTapCardDismiss;
+extern NSString *const kWCShowUpdateTime;
+extern NSString *const kWCShowCustomHoliday2;
+extern NSString *const kWCCustomHolidayName2;
+extern NSString *const kWCCustomHolidayDate2;
 /// 开关：长按卡片直接打开设置页
 extern NSString *const kWCLongPressSettings;
 

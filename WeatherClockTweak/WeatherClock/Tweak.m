@@ -671,6 +671,23 @@ static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
 
 #pragma mark 卡片
 
+/// 当前是否停在主屏：拿不到前台 App（或就是 SpringBoard）即视为主屏
+- (BOOL)wc_isHomeScreen {
+    @try {
+        Class c = NSClassFromString(@"SBApplicationController");
+        SEL sel = NSSelectorFromString(@"sharedInstance");
+        if (!c || ![c respondsToSelector:sel]) return YES;
+        IMP imp = [c methodForSelector:sel];
+        id ctrl = ((id (*)(id, SEL))imp)(c, sel);
+        id app = [ctrl valueForKey:@"frontmostApplication"];
+        if (!app) return YES;
+        NSString *bid = [app valueForKey:@"bundleIdentifier"];
+        if (![bid isKindOfClass:[NSString class]] || bid.length == 0) return YES;
+        return [bid isEqualToString:@"com.apple.springboard"];
+    } @catch (NSException *e) { }
+    return YES;
+}
+
 - (void)togglePanel {
     if (_panel && !_panel.hidden) [self hidePanel];
     else [self showPanel];
@@ -680,6 +697,8 @@ static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
 - (void)wc_handleOutsideTouch:(UIEvent *)event {
     if (!_panel || _panel.hidden) return;
     if (![WCPPrefs boolForKey:kWCTapOutsideDismiss default:YES]) return;
+    // 只在主屏（桌面）上生效；在 App 里点空白不再收起卡片
+    if (![self wc_isHomeScreen]) return;
     // 呼出后短时间内不响应外部关闭，避免与呼出点击误冲突
     if (CACurrentMediaTime() - _panelBornAt < 0.25) return;
     UITouch *t = [event.allTouches anyObject];
@@ -766,8 +785,8 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
         }
         _panel.hidden = NO;
         _panelBornAt = CACurrentMediaTime();
-        // 卡片显示期间：卡片外的触摸由本窗口吞下，抬手即收起卡片（桌面/App 内一致）
-        _win.captureOutside = YES;
+        // 主屏上卡片外的触摸由本窗口吞下，抬手即收起卡片；在 App 内不吞，让触摸照常传下去
+        _win.captureOutside = [self wc_isHomeScreen];
         [_panel refreshPreferences];
         [_panel startTicker];
         if (island) [self wc_animateIslandAppear];
@@ -779,6 +798,7 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
 /// 轻点卡片：收起卡片
 - (void)handlePanelTap:(UITapGestureRecognizer *)g {
     if (g.state != UIGestureRecognizerStateRecognized) return;
+    if (![WCPPrefs boolForKey:kWCTapCardDismiss default:YES]) return;
     [self hidePanel];
 }
 

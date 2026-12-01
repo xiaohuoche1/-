@@ -30,20 +30,6 @@ static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
     WCPostReloadNotify();
 }
 
-/// 右上角「生效」：手动兜底触发一次刷新
-- (void)applyChangesNow:(id)sender {
-    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
-    [d setObject:@([[NSDate date] timeIntervalSince1970]) forKey:@"WCReloadToken"];
-    [d synchronize];
-    WCPostReloadNotify();
-
-    UIBarButtonItem *item = (UIBarButtonItem *)sender;
-    item.title = @"已生效";
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        item.title = @"生效";
-    });
-}
-
 - (id)specifiers {
     if (_specifiers == nil) {
         _specifiers = [[self loadSpecifiersFromPlistName:@"Root" target:self] retain];
@@ -142,63 +128,32 @@ static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
     [d setObject:value ?: @"" forKey:kWCCustomHolidayDateKey];
 }
 
-/// 「复制系统天气诊断」按钮：把 SpringBoard 侧写下的探测日志复制到剪贴板
-/// 诊断日志由 dylib 写在 /var/mobile/Library/Caches/com.jiboteng.weatherclock/sysweather.log
-- (void)copySystemWeatherLog:(id)spec {
-    NSString *path = @"/var/mobile/Library/Caches/com.jiboteng.weatherclock/sysweather.log";
-    NSString *log = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil];
-    if (log.length == 0) {
-        log = @"（暂无诊断记录：先把上面的开关打开，让卡片显示过一次天气，再回到这里复制）";
-    }
-    if (log.length > 12000) log = [log substringFromIndex:log.length - 12000];
-    [[UIPasteboard generalPasteboard] setString:log];
-
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"已复制"
-        message:@"系统天气诊断已复制到剪贴板，可直接粘贴发给我" preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
-    [self presentViewController:alert animated:YES completion:nil];
-}
-
-/// 右上角「生效」：先落盘偏好，再重启 SpringBoard，让卡片立刻用新设置
-- (void)applyTapped:(id)sender {
+/// 自定义节日 2：名称读写
+- (NSString *)WCCustomHolidayName2 {
     NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
-    [d synchronize];
-
-    if ([self wc_restartSpringBoard]) return;
-
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"未能自动生效"
-        message:@"找不到 killall，请手动 respring（或用越狱工具的重启桌面）" preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
-    [self presentViewController:alert animated:YES completion:nil];
+    NSString *s = [d stringForKey:@"WCCustomHolidayName2"];
+    return s.length ? s : @"";
 }
 
-/// 依次试常见的 killall 位置（无根在 /var/jb、隐根在 /var/roothide），杀掉 SpringBoard
-- (BOOL)wc_restartSpringBoard {
-    NSArray<NSString *> *cands = @[@"/usr/bin/killall",
-                                   @"/var/jb/usr/bin/killall",
-                                   @"/var/roothide/usr/bin/killall",
-                                   @"/bin/killall",
-                                   @"/usr/local/bin/killall"];
-    NSFileManager *fm = [NSFileManager defaultManager];
-    for (NSString *path in cands) {
-        if (![fm isExecutableFileAtPath:path]) continue;
-        posix_spawn_file_actions_t actions;
-        posix_spawn_file_actions_init(&actions);
-        char *argv[] = { (char *)path.UTF8String, (char *)"killall", (char *)"-9", (char *)"SpringBoard", NULL };
-        extern char **environ;
-        pid_t pid = 0;
-        int rc = posix_spawn(&pid, path.UTF8String, &actions, NULL, argv, environ);
-        posix_spawn_file_actions_destroy(&actions);
-        if (rc == 0 && pid > 0) return YES;
-    }
-    return NO;
+- (void)setWCCustomHolidayName2:(NSString *)value {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setObject:value ?: @"" forKey:@"WCCustomHolidayName2"];
+}
+
+/// 自定义节日 2：日期读写
+- (NSString *)WCCustomHolidayDate2 {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSString *s = [d stringForKey:@"WCCustomHolidayDate2"];
+    return s.length ? s : @"";
+}
+
+- (void)setWCCustomHolidayDate2:(NSString *)value {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setObject:value ?: @"" forKey:@"WCCustomHolidayDate2"];
 }
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    UIBarButtonItem *apply = [[[UIBarButtonItem alloc] initWithTitle:@"生效"
-        style:UIBarButtonItemStyleDone target:self action:@selector(applyTapped:)] autorelease];
-    self.navigationItem.rightBarButtonItem = apply;
 }
 
 @end

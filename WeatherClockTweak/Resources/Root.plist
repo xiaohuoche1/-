@@ -58,7 +58,19 @@
 			<key>key</key>
 			<string>WCTapOutsideDismiss</string>
 			<key>label</key>
-			<string>点空白区域关闭卡片</string>
+			<string>主屏点空白处自动收起</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCTapCardDismiss</string>
+			<key>label</key>
+			<string>点击卡片自动收起</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -76,7 +88,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>热区即状态栏时间块所在区域，点它呼出卡片。数值为屏幕坐标，改完返回桌面或拉动一次状态栏即可生效；开启预览会红色标出当前热区。</string>
+			<string>注意：此为状态栏触摸调整热区，打开后调整到自己喜欢的位置。</string>
 			<key>label</key>
 			<string>触发热区（状态栏时间块）</string>
 		</dict>
@@ -247,34 +259,6 @@
 			<string>WCShowForecast</string>
 			<key>label</key>
 			<string>三天预报</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>footerText</key>
-			<string>开启后先尝试读取本机「天气」已有的数据（当前温度、天气现象），读不到就自动回退到网络接口，卡片显示不受影响。点下面的按钮可复制诊断日志，读取失败时把它发给作者。</string>
-			<key>label</key>
-			<string>系统天气（实验）</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<false/>
-			<key>defaults</key>
-			<string>com.jiboteng.weatherclock</string>
-			<key>key</key>
-			<string>WCFollowSystemWeather</string>
-			<key>label</key>
-			<string>跟随系统天气</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSButtonCell</string>
-			<key>action</key>
-			<string>copySystemWeatherLog:</string>
-			<key>label</key>
-			<string>复制系统天气诊断</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -572,6 +556,18 @@
 			<key>defaults</key>
 			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
+			<string>WCShowUpdateTime</string>
+			<key>label</key>
+			<string>显示更新时间</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
 			<string>WCShowHoliday</string>
 			<key>label</key>
 			<string>节假日倒计时</string>
@@ -641,6 +637,46 @@
 			<string>节日日期</string>
 			<key>placeholder</key>
 			<string>YYYY-MM-DD，如 2027-01-01</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCShowCustomHoliday2</string>
+			<key>label</key>
+			<string>自定义节日倒计时 2</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCCustomHolidayName2</string>
+			<key>label</key>
+			<string>节日名称 2</string>
+			<key>placeholder</key>
+			<string>如 结婚纪念日</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCCustomHolidayDate2</string>
+			<key>label</key>
+			<string>节日日期 2</string>
+			<key>placeholder</key>
+			<string>YYYY-MM-DD 或 MM-DD</string>
 		</dict>
 		<dict>
 			<key>cell</key>

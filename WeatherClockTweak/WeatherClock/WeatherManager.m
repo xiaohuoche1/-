@@ -1,6 +1,6 @@
 #import "WeatherManager.h"
 #import "WeatherClockPrefs.h"
-#import "SystemWeather.h"
+#import <CoreLocation/CoreLocation.h>
 #import <math.h>
 
 /// 天气结果缓存有效期（秒）
@@ -11,7 +11,7 @@ static const NSTimeInterval WCCacheTTL = 600;
 @property (nonatomic, strong, nullable) WCCurrentCondition *cached;
 @property (nonatomic, copy)   NSString *cachedCity;
 @property (nonatomic, assign) NSTimeInterval cachedAt;
-@property (nonatomic, strong, nullable) WCCurrentCondition *systemCond;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *codeNames;
 @end
 
 @implementation WCDayForecast
@@ -44,15 +44,6 @@ static const NSTimeInterval WCCacheTTL = 600;
     if (cacheHit) {
         [self finish:self.cached error:nil];
         return;
-    }
-
-    // 实验：跟随系统天气。先异步探一次本机的系统天气数据，
-    // 探不到就什么都不做，后面照旧走网络接口
-    self.systemCond = nil;
-    if ([WCPPrefs boolForKey:kWCFollowSystemWeather default:NO] && city.length) {
-        [WCSystemWeather fetchForCity:city completion:^(WCCurrentCondition * _Nullable c) {
-            self.systemCond = c;
-        }];
     }
 
     if (city.length == 0) {
@@ -131,8 +122,16 @@ static const NSTimeInterval WCCacheTTL = 600;
                             if (![item isKindOfClass:[NSDictionary class]]) continue;
                             NSString *ref = item[@"ref"];
                             if ([ref isKindOfClass:[NSString class]] && ref.length) {
-                                NSString *code = [ref componentsSeparatedByString:@"~"].firstObject;
-                                if (code.length) [set addObject:code];
+                                NSArray *parts = [ref componentsSeparatedByString:@"~"];
+                                NSString *code = parts.count > 0 ? parts[0] : @"";
+                                if (code.length) {
+                                    [set addObject:code];
+                                    NSString *nm = parts.count > 1 ? parts[1] : @"";
+                                    if (nm.length) {
+                                        if (!self.codeNames) self.codeNames = [NSMutableDictionary dictionary];
+                                        self.codeNames[code] = nm;
+                                    }
+                                }
                             }
                         }
                         codes = [set array];
@@ -172,17 +171,19 @@ static const NSTimeInterval WCCacheTTL = 600;
             if (data) {
                 NSDictionary *json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
                 if ([json[@"status"] integerValue] == 200 && [json[@"data"] isKindOfClass:[NSDictionary class]]) {
-                    cond = [self parseWeather:json city:city];
+                    cond = [self parseWeather:json city:city code:code];
                     ok = (cond.forecasts.count > 0);
                 }
             }
         } @catch (NSException *e) { }
 
         if (ok && cond) {
-            self.cached = cond;
-            self.cachedCity = city;
-            self.cachedAt = [[NSDate date] timeIntervalSince1970];
-            dispatch_async(dispatch_get_main_queue(), ^{ [self finish:cond error:nil]; });
+            [self refineDistrict:cond completion:^(WCCurrentCondition *refined) {
+                self.cached = refined;
+                self.cachedCity = city;
+                self.cachedAt = [[NSDate date] timeIntervalSince1970];
+                [self finish:refined error:nil];
+            }];
         } else {
             dispatch_async(dispatch_get_main_queue(), ^{ [self tryNextCode:codes city:city]; });
         }
@@ -191,11 +192,19 @@ static const NSTimeInterval WCCacheTTL = 600;
 }
 
 /// 解析 itboy 响应为天气条件；返回 nil 表示数据不完整
-- (nullable WCCurrentCondition *)parseWeather:(NSDictionary *)json city:(NSString *)city {
+- (nullable WCCurrentCondition *)parseWeather:(NSDictionary *)json city:(NSString *)city code:(NSString *)code {
     NSDictionary *d = json[@"data"];
     NSDictionary *cityInfo = json[@"cityInfo"];
     NSString *cityName = [cityInfo isKindOfClass:[NSDictionary class]] ? [cityInfo[@"city"] description] : nil;
-    WCCurrentCondition *cond = [self placeholderWithCity:cityName.length ? cityName : city];
+    NSString *base = cityName.length ? cityName : city;
+    NSString *disp = code.length ? self.codeNames[code] : nil;
+    NSString *shown = base;
+    if (disp.length) {
+        if (base.length && [base containsString:disp]) shown = base;       // “朔州市”包含“朔州”
+        else if (base.length && [disp containsString:base]) shown = disp;   // “朔城区朔州”这类脏数据兜底
+        else shown = disp;                                                  // 区县级：直接显示“朔城区”
+    }
+    WCCurrentCondition *cond = [self placeholderWithCity:shown];
     if (![d isKindOfClass:[NSDictionary class]]) return nil;
 
     double nowTemp = [[self numberFromText:[d[@"wendu"] description]] doubleValue];
@@ -230,6 +239,40 @@ static const NSTimeInterval WCCacheTTL = 600;
     cond.forecasts = days;
     cond.dressTip = [self dressTipForLow:cond.lowC condition:cond.conditionText];
     return cond;
+}
+
+#pragma mark - 区县补全
+
+/// 地点名只到“市”时，用地理编码把区/县补上（如 朔州市 → 朔州市 朔城区）
+/// 最多等 1.5 秒，地理编码失败或超时都按原样返回，不拖慢首次显示
+- (void)refineDistrict:(WCCurrentCondition *)cond completion:(void (^)(WCCurrentCondition *))done {
+    NSString *loc = cond.locationName ?: @"";
+    BOOL hasDistrict = loc.length && ([loc rangeOfString:@"区"].location != NSNotFound
+                                   || [loc rangeOfString:@"县"].location != NSNotFound
+                                   || [loc rangeOfString:@"旗"].location != NSNotFound);
+    if (loc.length == 0 || hasDistrict) { done(cond); return; }
+
+    __block BOOL finished = NO;
+    void (^once)(void) = ^{
+        if (finished) return;
+        finished = YES;
+        done(cond);
+    };
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{ once(); });
+
+    CLGeocoder *geo = [[CLGeocoder alloc] init];
+    [geo geocodeAddressString:loc completionHandler:^(NSArray<CLPlacemark *> *marks, NSError *err) {
+        @try {
+            CLPlacemark *m = marks.firstObject;
+            NSString *sub = m.subLocality;
+            if (sub.length && ![loc containsString:sub]) {
+                NSString *cityPart = m.locality.length ? m.locality : loc;
+                cond.locationName = [NSString stringWithFormat:@"%@ %@", cityPart, sub];
+            }
+        } @catch (NSException *e) { }
+        once();
+    }];
 }
 
 #pragma mark - 占位
@@ -316,38 +359,9 @@ static const NSTimeInterval WCCacheTTL = 600;
 #pragma mark - 收尾
 
 - (void)finish:(WCCurrentCondition *)cond error:(NSError *)error {
-    WCCurrentCondition *merged = [self mergeSystemWeather:cond];
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (self.pending) self.pending(merged, error);
+        if (self.pending) self.pending(cond, error);
     });
-}
-
-/// 把系统天气的温度/现象叠到网络结果上：
-/// 网络拿到了完整预报时只改当前温度与天气现象（体感温度同步平移），
-/// 网络整个失败（没有预报）时直接用系统数据兜底，至少温度是准的
-- (WCCurrentCondition *)mergeSystemWeather:(WCCurrentCondition *)cond {
-    WCCurrentCondition *sys = self.systemCond;
-    if (!cond || !sys) return cond;
-    if (sys.tempC < -60 || sys.tempC > 60) return cond;
-
-    BOOL sysCondValid = sys.conditionText.length && ![sys.conditionText isEqualToString:@"--"];
-
-    if (cond.forecasts.count == 0) {
-        NSInteger t = sys.tempC;
-        cond.tempC = t;
-        cond.feelsLikeC = t;
-        cond.lowC = cond.lowC ?: t;
-        cond.highC = cond.highC ?: t;
-        if (sysCondValid) cond.conditionText = sys.conditionText;
-        cond.locationName = cond.locationName.length ? cond.locationName : sys.locationName;
-        return cond;
-    }
-
-    NSInteger delta = sys.tempC - cond.tempC;
-    cond.tempC = sys.tempC;
-    cond.feelsLikeC += delta;
-    if (sysCondValid) cond.conditionText = sys.conditionText;
-    return cond;
 }
 
 @end

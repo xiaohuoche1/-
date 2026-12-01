@@ -6,7 +6,6 @@ NSString *const kWCShowLunar       = @"WCShowLunar";
 NSString *const kWCShowDivider     = @"WCShowDivider";
 NSString *const kWCShowWeather      = @"WCShowWeather";
 NSString *const kWCShowForecast     = @"WCShowForecast";
-NSString *const kWCFollowSystemWeather = @"WCFollowSystemWeather";
 NSString *const kWCForecastDays     = @"WCForecastDays";
 NSString *const kWCShowSpeed        = @"WCShowSpeed";
 NSString *const kWCShowUptime       = @"WCShowUptime";
@@ -37,6 +36,11 @@ NSString *const kWCBorderColor      = @"WCBorderColor";
 NSString *const kWCBorderStyle     = @"WCBorderStyle";
 NSString *const kWCBorderColorMode  = @"WCBorderColorMode";
 NSString *const kWCTapOutsideDismiss = @"WCTapOutsideDismiss";
+NSString *const kWCTapCardDismiss   = @"WCTapCardDismiss";
+NSString *const kWCShowUpdateTime   = @"WCShowUpdateTime";
+NSString *const kWCShowCustomHoliday2 = @"WCShowCustomHoliday2";
+NSString *const kWCCustomHolidayName2 = @"WCCustomHolidayName2";
+NSString *const kWCCustomHolidayDate2 = @"WCCustomHolidayDate2";
 
 NSString *const kWCLongPressSettings = @"WCLongPressSettings";
 
