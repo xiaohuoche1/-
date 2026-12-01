@@ -6,13 +6,16 @@
 /// 天气结果缓存有效期（秒）
 static const NSTimeInterval WCCacheTTL = 600;
 
-@interface WeatherManager ()
+@interface WeatherManager () <CLLocationManagerDelegate>
 @property (nonatomic, copy)   WCWeatherCompletion pending;
 @property (nonatomic, strong, nullable) WCCurrentCondition *cached;
 @property (nonatomic, copy)   NSString *cachedCity;
 @property (nonatomic, assign) NSTimeInterval cachedAt;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *codeNames;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *codeProvinces;
+@property (nonatomic, strong) CLLocationManager *locMgr;
+@property (nonatomic, strong) WCCurrentCondition *streetCond;
+@property (nonatomic, copy)   void (^streetOnce)(void);
 @end
 
 @implementation WCDayForecast
@@ -86,6 +89,15 @@ static const NSTimeInterval WCCacheTTL = 600;
 /// 是否是区/县/旗这类区县级名称
 - (BOOL)isDistrictLevel:(NSString *)name {
     NSSet *suffix = [NSSet setWithObjects:@"区", @"县", @"旗", @"自治县", @"自治旗", nil];
+    for (NSString *suf in suffix) {
+        if ([name hasSuffix:suf] && name.length > suf.length) return YES;
+    }
+    return NO;
+}
+
+/// 是否是街道/乡镇这类更细的名称
+- (BOOL)isStreetLevel:(NSString *)name {
+    NSSet *suffix = [NSSet setWithObjects:@"街道", @"镇", @"乡", @"社区", @"村", nil];
     for (NSString *suf in suffix) {
         if ([name hasSuffix:suf] && name.length > suf.length) return YES;
     }
@@ -208,10 +220,12 @@ static const NSTimeInterval WCCacheTTL = 600;
 
         if (ok && cond) {
             [self refineDistrict:cond completion:^(WCCurrentCondition *refined) {
-                self.cached = refined;
-                self.cachedCity = city;
-                self.cachedAt = [[NSDate date] timeIntervalSince1970];
-                [self finish:refined error:nil];
+                [self refineStreet:refined completion:^(WCCurrentCondition *finalCond) {
+                    self.cached = finalCond;
+                    self.cachedCity = city;
+                    self.cachedAt = [[NSDate date] timeIntervalSince1970];
+                    [self finish:finalCond error:nil];
+                }];
             }];
         } else {
             dispatch_async(dispatch_get_main_queue(), ^{ [self tryNextCode:codes city:city]; });
@@ -242,6 +256,13 @@ static const NSTimeInterval WCCacheTTL = 600;
         }
     }
     if (![self isChineseText:shown]) shown = city ?: @"";
+
+    // 用户明确填了区县/街道级名字时，以填写的为准（朔城区 不应被接口的“朔州市”覆盖）
+    NSString *typed = city ?: @"";
+    if ([self isChineseText:typed] && ([self isDistrictLevel:typed] || [self isStreetLevel:typed])
+        && ![base containsString:typed]) {
+        shown = typed;
+    }
     WCCurrentCondition *cond = [self placeholderWithCity:shown];
     cond.cityCode = code ?: @"";
     if (![d isKindOfClass:[NSDictionary class]]) return nil;
@@ -340,6 +361,78 @@ static const NSTimeInterval WCCacheTTL = 600;
         } @catch (NSException *e) { }
         [self_ geocodeCandidates:cands index:idx + 1 geo:geo cond:cond fallbackLoc:loc once:once];
     }];
+}
+
+#pragma mark - 街道/乡镇（需定位）
+
+/// 开关打开且系统已授权定位时，用当前坐标反查街道/乡镇，显示为“区县 街道”
+/// 不主动弹权限框（SpringBoard 弹框会打断使用），未授权直接跳过
+- (void)refineStreet:(WCCurrentCondition *)cond completion:(void (^)(WCCurrentCondition *))done {
+    if (![WCPPrefs boolForKey:kWCShowStreetName default:NO]) { done(cond); return; }
+
+    CLAuthorizationStatus st = [CLLocationManager authorizationStatus];
+    if (st != kCLAuthorizationStatusAuthorizedWhenInUse && st != kCLAuthorizationStatusAuthorizedAlways) {
+        done(cond);
+        return;
+    }
+    if (![CLLocationManager locationServicesEnabled]) { done(cond); return; }
+
+    if (!self.locMgr) {
+        self.locMgr = [[CLLocationManager alloc] init];
+        self.locMgr.delegate = self;
+        self.locMgr.desiredAccuracy = kCLLocationAccuracyHundredMeters;
+    }
+
+    __block BOOL finished = NO;
+    void (^once)(void) = ^{
+        if (finished) return;
+        finished = YES;
+        self.streetCond = nil;
+        self.streetOnce = nil;
+        done(cond);
+    };
+    self.streetCond = cond;
+    self.streetOnce = once;
+
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.0 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{ once(); });
+    [self.locMgr requestLocation];
+}
+
+- (void)locationManager:(CLLocationManager *)manager didUpdateLocations:(NSArray<CLLocation *> *)locations {
+    CLLocation *loc = locations.lastObject;
+    WCCurrentCondition *cond = self.streetCond;
+    void (^once)(void) = self.streetOnce;
+    if (!loc || !cond || !once) return;
+    self.streetCond = nil;
+    self.streetOnce = nil;
+
+    __weak typeof(self) weakSelf = self;
+    CLGeocoder *geo = [[CLGeocoder alloc] init];
+    [geo reverseGeocodeLocation:loc completionHandler:^(NSArray<CLPlacemark *> *marks, NSError *err) {
+        @try {
+            CLPlacemark *m = marks.firstObject;
+            NSString *sub = m.subLocality;
+            NSString *street = m.thoroughfare.length ? m.thoroughfare : m.subThoroughfare;
+            if (!street.length) street = m.name;
+
+            if ([weakSelf isChineseText:sub] && [weakSelf isChineseText:street] && street.length) {
+                if ([street isEqualToString:sub] || [sub containsString:street] || [street containsString:sub]) {
+                    cond.locationName = sub;
+                } else {
+                    cond.locationName = [NSString stringWithFormat:@"%@ %@", sub, street];
+                }
+            }
+        } @catch (NSException *e) { }
+        once();
+    }];
+}
+
+- (void)locationManager:(CLLocationManager *)manager didFailWithError:(NSError *)error {
+    void (^once)(void) = self.streetOnce;
+    self.streetCond = nil;
+    self.streetOnce = nil;
+    if (once) once();
 }
 
 #pragma mark - 占位

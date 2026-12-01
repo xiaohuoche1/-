@@ -25,6 +25,7 @@ NSString *const kWCCustomHolidayName = @"WCCustomHolidayName";
 NSString *const kWCCustomHolidayDate = @"WCCustomHolidayDate";
 NSString *const kWCCityName         = @"WCCityName";
 NSString *const kWCWeatherCity      = @"WCWeatherCity";
+NSString *const kWCShowStreetName  = @"WCShowStreetName";
 NSString *const kWCCustomColor      = @"WCCustomColor";
 NSString *const kWCCardBgColor      = @"WCCardBgColor";
 NSString *const kWCCardBgAlpha      = @"WCCardBgAlpha";
