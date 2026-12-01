@@ -32,7 +32,7 @@ static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
 
 /// PSButtonCell 点击分发（部分系统版本不会自动调 action，这里手动兜住）
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
-    PSSpecifier *spec = nil;
+    id spec = nil;
     @try { spec = [self specifierAtIndexPath:indexPath]; } @catch (NSException *e) { }
     NSString *action = [spec propertyForKey:@"action"];
     if ([action isKindOfClass:[NSString class]] && action.length) {
