@@ -246,7 +246,7 @@
 			<key>label</key>
 			<string>天气城市</string>
 			<key>placeholder</key>
-			<string>如 北京</string>
+			<string>如 海淀区</string>
 		</dict>
 		<dict>
 			<key>cell</key>
