@@ -45,6 +45,17 @@
 @property (nonatomic, strong) UILabel *updateLabel;
 @property (nonatomic, strong) UILabel *deviceInfoLabel;
 
+// 日期行两侧的亮度 / 音量竖条
+@property (nonatomic, strong) UIView *brightnessPill;
+@property (nonatomic, strong) UIView *volumePill;
+@property (nonatomic, strong) UIView *brightnessFill;
+@property (nonatomic, strong) UIView *volumeFill;
+@property (nonatomic, strong) UILabel *brightnessPct;
+@property (nonatomic, strong) UILabel *volumePct;
+@property (nonatomic, strong) NSLayoutConstraint *brightnessFillH;
+@property (nonatomic, strong) NSLayoutConstraint *volumeFillH;
+@property (nonatomic, assign) CGFloat pillFillMax;
+
 @property (nonatomic, strong) SpeedMonitor *speedMonitor;
 @property (nonatomic, strong) NSTimer *ticker;
 @property (nonatomic, strong, nullable) WCCurrentCondition *condition;
@@ -213,8 +224,41 @@
     self.dateLabel.textColor = [UIColor colorWithWhite:0.45 alpha:1];
     self.dateLabel.textAlignment = NSTextAlignmentCenter;
     self.dateLabel.numberOfLines = 0;
-    self.dateLabel.adjustsFontSizeToFitWidth = NO;
-    [self.mainStack addArrangedSubview:self.dateLabel];
+    self.dateLabel.adjustsFontSizeToFitWidth = YES;
+    self.dateLabel.minimumScaleFactor = 0.6;
+    self.dateLabel.numberOfLines = 1;
+    [self.dateLabel setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+    [self.dateLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+
+    // 日期这一行：左亮条 + 日期 + 右音量条，顶部持平、贴卡片内边不越界
+    self.pillFillMax = 34.0;
+    UIControl *bPill = [self wc_buildPill:[UIColor systemYellowColor]
+                                     icon:@"sun.max.fill"
+                                     fill:&_brightnessFill
+                                      pct:&_brightnessPct
+                                heightCon:&_brightnessFillH];
+    [bPill addTarget:self action:@selector(wc_touchBrightness) forControlEvents:UIControlEventTouchUpInside];
+    self.brightnessPill = bPill;
+
+    UIControl *vPill = [self wc_buildPill:[UIColor systemTealColor]
+                                     icon:@"speaker.wave.2.fill"
+                                     fill:&_volumeFill
+                                      pct:&_volumePct
+                                heightCon:&_volumeFillH];
+    self.volumePill = vPill;
+
+    UIStackView *dateRow = [[UIStackView alloc] initWithArrangedSubviews:@[bPill, self.dateLabel, vPill]];
+    dateRow.axis = UILayoutConstraintAxisHorizontal;
+    dateRow.alignment = UIStackViewAlignmentFill;
+    dateRow.spacing = 6.0;
+    dateRow.translatesAutoresizingMaskIntoConstraints = NO;
+    [NSLayoutConstraint activateConstraints:@[
+        [bPill.widthAnchor constraintEqualToConstant:14.0],
+        [bPill.heightAnchor constraintEqualToConstant:40.0],
+        [vPill.widthAnchor constraintEqualToConstant:14.0],
+        [vPill.heightAnchor constraintEqualToConstant:40.0],
+    ]];
+    [self.mainStack addArrangedSubview:dateRow];
 
     // 农历日期（公历日期下方一行）
     self.lunarLabel = [self makeLabel];
@@ -608,6 +652,106 @@
     self.dressLabel.text = c.dressTip;
 }
 
+/// 造一个竖直小条：底部按百分比填充 + 顶部百分比数字 + 底部图标
+- (UIControl *)wc_buildPill:(UIColor *)tint
+                       icon:(NSString *)iconName
+                       fill:(UIView * __strong *)fillOut
+                        pct:(UILabel * __strong *)pctOut
+                  heightCon:(NSLayoutConstraint * __strong *)conOut {
+    UIControl *pill = [[UIControl alloc] init];
+    pill.translatesAutoresizingMaskIntoConstraints = NO;
+    pill.backgroundColor = [UIColor colorWithWhite:0.5 alpha:0.16];
+    pill.layer.cornerRadius = 7.0;
+    pill.layer.masksToBounds = YES;
+
+    UIView *fill = [[UIView alloc] init];
+    fill.translatesAutoresizingMaskIntoConstraints = NO;
+    fill.backgroundColor = tint;
+    fill.userInteractionEnabled = NO;
+    [pill addSubview:fill];
+
+    UILabel *pct = [[UILabel alloc] init];
+    pct.translatesAutoresizingMaskIntoConstraints = NO;
+    pct.font = [UIFont systemFontOfSize:7.5 weight:UIFontWeightSemibold];
+    pct.textColor = [UIColor secondaryLabelColor];
+    pct.textAlignment = NSTextAlignmentCenter;
+    pct.userInteractionEnabled = NO;
+    [pill addSubview:pct];
+
+    UIImageView *icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:iconName]];
+    icon.translatesAutoresizingMaskIntoConstraints = NO;
+    icon.contentMode = UIViewContentModeScaleAspectFit;
+    icon.tintColor = [UIColor secondaryLabelColor];
+    icon.userInteractionEnabled = NO;
+    [pill addSubview:icon];
+
+    NSLayoutConstraint *fillH = [fill.heightAnchor constraintEqualToConstant:0];
+    [NSLayoutConstraint activateConstraints:@[
+        [fill.leadingAnchor constraintEqualToAnchor:pill.leadingAnchor],
+        [fill.trailingAnchor constraintEqualToAnchor:pill.trailingAnchor],
+        [fill.bottomAnchor constraintEqualToAnchor:pill.bottomAnchor],
+        fillH,
+        [pct.topAnchor constraintEqualToAnchor:pill.topAnchor constant:2.0],
+        [pct.centerXAnchor constraintEqualToAnchor:pill.centerXAnchor],
+        [pct.leadingAnchor constraintEqualToAnchor:pill.leadingAnchor constant:1.0],
+        [pct.trailingAnchor constraintEqualToAnchor:pill.trailingAnchor constant:-1.0],
+        [icon.bottomAnchor constraintEqualToAnchor:pill.bottomAnchor constant:-3.0],
+        [icon.centerXAnchor constraintEqualToAnchor:pill.centerXAnchor],
+        [icon.widthAnchor constraintEqualToConstant:10.0],
+        [icon.heightAnchor constraintEqualToConstant:10.0],
+    ]];
+
+    if (fillOut) *fillOut = fill;
+    if (pctOut) *pctOut = pct;
+    if (conOut) *conOut = fillH;
+    return pill;
+}
+
+/// 系统音量 0~1，读不到返回 -1
+static double wc_hudVolume(void) {
+    @try {
+        Class avsc = NSClassFromString(@"AVSystemController");
+        SEL shared = NSSelectorFromString(@"sharedAVSystemController");
+        if (avsc && [avsc respondsToSelector:shared]) {
+            id sys = ((id (*)(id, SEL))[avsc methodForSelector:shared])(avsc, shared);
+            SEL getVol = NSSelectorFromString(@"getVolume:forCategory:");
+            if (sys && [sys respondsToSelector:getVol]) {
+                float vol = 0;
+                BOOL ok = ((BOOL (*)(id, SEL, float *, NSString *))[sys methodForSelector:getVol])(sys, getVol, &vol, @"Audio/Video");
+                if (ok) return vol;
+            }
+        }
+    } @catch (NSException *e) { }
+    return -1;
+}
+
+/// 刷新亮度/音量竖条
+- (void)refreshHUD {
+    CGFloat b = 0;
+    @try { b = [UIScreen mainScreen].brightness; } @catch (NSException *e) { b = 0; }
+    b = MAX(0.0, MIN(1.0, b));
+    self.brightnessFillH.constant = self.pillFillMax * b;
+    self.brightnessPct.text = [NSString stringWithFormat:@"%.0f%%", b * 100];
+
+    double v = wc_hudVolume();
+    if (v < 0) {
+        self.volumeFill.hidden = YES;
+        self.volumePct.text = @"--";
+    } else {
+        v = MAX(0.0, MIN(1.0, v));
+        self.volumeFill.hidden = NO;
+        self.volumeFillH.constant = self.pillFillMax * v;
+        self.volumePct.text = [NSString stringWithFormat:@"%.0f%%", v * 100];
+    }
+}
+
+/// 点亮度条：跳到 100% / 回到 50%（方便快速试效果）
+- (void)wc_touchBrightness {
+    CGFloat b = [UIScreen mainScreen].brightness;
+    [UIScreen mainScreen].brightness = (b >= 0.95) ? 0.5 : 1.0;
+    [self refreshHUD];
+}
+
 - (void)refreshPreferences {
     [self applyThemeColors];
     BOOL showSeconds = [WCPPrefs boolForKey:kWCShowSeconds default:YES];
@@ -696,6 +840,7 @@
         self.dividers[i].hidden = !showDivider || owner.hidden;
     }
 
+    [self refreshHUD];
     [self applyBorderEffect];
     [self setNeedsLayout];
 }
@@ -831,6 +976,7 @@ static NSString *wc_cnNum(NSInteger n) {
         if (!s.batteryCell.hidden) s.batteryValue.text = [s batteryValueText];
         if (!s.currentCell.hidden) s.currentValue.text = [s currentValueText];
         if (!s.cycleCell.hidden) s.cycleValue.text = [s cycleValueText];
+        [s refreshHUD];
     }];
     [self refreshClockWithSeconds:[WCPPrefs boolForKey:kWCShowSeconds default:YES]];
     [self startSpeedMonitor];
