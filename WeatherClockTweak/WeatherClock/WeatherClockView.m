@@ -868,10 +868,16 @@ static NSString *wc_cnNum(NSInteger n) {
         if (!s.currentCell.hidden) s.currentValue.text = [s currentValueText];
         if (!s.cycleCell.hidden) s.cycleValue.text = [s cycleValueText];
         static NSInteger apTick = 0;
-        if (!s.airpodsLabel.hidden && (++apTick % 15 == 0)) {
-            NSString *ap = [AirPodsBattery summaryText];
-            s.airpodsLabel.text = ap ?: @"";
-            s.airpodsLabel.hidden = (ap.length == 0);
+        if (++apTick % 10 == 0) {   // 每 10 秒复查一次，耳机后连上也能出现
+            BOOL on = [WCPPrefs boolForKey:kWCShowAirPods default:NO];
+            NSString *ap = on ? [AirPodsBattery summaryText] : nil;
+            if (!on || ap.length == 0) {
+                s.airpodsLabel.hidden = YES;
+                s.airpodsLabel.text = @"";
+            } else {
+                s.airpodsLabel.text = ap;
+                s.airpodsLabel.hidden = NO;
+            }
         }
     }];
     [self refreshClockWithSeconds:[WCPPrefs boolForKey:kWCShowSeconds default:YES]];

@@ -1,6 +1,7 @@
 #import "AirPodsBattery.h"
 #import <dlfcn.h>
 #import <AVFoundation/AVFoundation.h>
+#import <objc/runtime.h>
 
 static void wc_dbg(NSString *msg) {
     for (NSString *p in @[@"/var/mobile/Documents/WCDebug.log", @"/tmp/WCDebug.log"]) {
@@ -22,7 +23,14 @@ static id wc_kvc(id obj, NSString *key) {
     @try { return [obj valueForKey:key]; } @catch (NSException *e) { return nil; }
 }
 
-/// 归一化电量：接口可能给 0~1 小数也可能给 0~100
+/// 调无参 SEL，异常/不支持返回 nil
+static id wc_call0(id obj, NSString *selName) {
+    if (!obj) return nil;
+    SEL s = NSSelectorFromString(selName);
+    if (![obj respondsToSelector:s]) return nil;
+    @try { return ((id (*)(id, SEL))[obj methodForSelector:s])(obj, s); } @catch (NSException *e) { return nil; }
+}
+
 static double wc_pct(id raw, BOOL fractional) {
     if (![raw respondsToSelector:@selector(doubleValue)]) return -1;
     double v = [raw doubleValue];
@@ -47,7 +55,6 @@ static double wc_volumePercent(void) {
             }
         }
     } @catch (NSException *e) { }
-
     @try {
         AVAudioSession *session = [AVAudioSession sharedInstance];
         float v = session.outputVolume;
@@ -56,12 +63,40 @@ static double wc_volumePercent(void) {
     return -1;
 }
 
-static NSString *wc_cleanName(NSString *name) {
-    if (![name isKindOfClass:[NSString class]] || !name.length) return nil;
+static NSString *wc_cleanName(id name) {
+    if (![name isKindOfClass:[NSString class]] || !((NSString *)name).length) return nil;
+    NSString *s = name;
     // 去掉「某某的」前缀，只留设备型号
-    NSInteger idx = [name rangeOfString:@"的"].location;
-    if (idx != NSNotFound && idx + 1 < name.length) name = [name substringFromIndex:idx + 1];
-    return [name stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSInteger idx = [s rangeOfString:@"的"].location;
+    if (idx != NSNotFound && idx + 1 < s.length) s = [s substringFromIndex:idx + 1];
+    return [s stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+}
+
+/// 用运行时把对象上所有「battery 相关、无参」的方法都调一遍，值收集到 out（key 为小写选择器名）
+static void wc_scrapeBattery(id obj, NSMutableDictionary *out, NSMutableArray<NSString *> *found, NSInteger depth) {
+    if (!obj || depth > 2) return;
+    Class startCls = object_getClass(obj);
+    Class cls = startCls;
+    for (NSInteger level = 0; level < 3 && cls; level++, cls = class_getSuperclass(cls)) {
+        unsigned int count = 0;
+        Method *methods = class_copyMethodList(cls, &count);
+        for (unsigned int i = 0; i < count; i++) {
+            NSString *selName = NSStringFromSelector(method_getName(methods[i]));
+            NSString *lower = selName.lowercaseString;
+            if (![lower containsString:@"battery"]) continue;
+            if (method_getNumberOfArguments(methods[i]) != 2) continue;
+            id val = wc_call0(obj, selName);
+            if ([val isKindOfClass:[NSNumber class]]) {
+                if (!out[lower]) {
+                    out[lower] = val;
+                    [found addObject:[NSString stringWithFormat:@"%@=%@", selName, val]];
+                }
+            } else if ([val isKindOfClass:[NSObject class]]) {
+                wc_scrapeBattery(val, out, found, depth + 1);
+            }
+        }
+        if (methods) free(methods);
+    }
 }
 
 @implementation AirPodsBattery
@@ -78,52 +113,62 @@ static NSString *wc_cleanName(NSString *name) {
         Class cls = NSClassFromString(@"BluetoothManager");
         SEL shared = NSSelectorFromString(@"sharedInstance");
         if (!cls || ![cls respondsToSelector:shared]) {
-            wc_dbg(@"bt: no BluetoothManager class");
+            wc_dbg(@"bt: BluetoothManager 不可用");
             return nil;
         }
         id mgr = ((id (*)(id, SEL))[cls methodForSelector:shared])(cls, shared);
         if (!mgr) return nil;
 
         NSMutableArray *devices = [NSMutableArray array];
-        for (NSString *selName in @[@"connectedDevices", @"pairedDevices"]) {
+        for (NSString *selName in @[@"connectedDevices", @"pairedDevices", @"devices"]) {
             SEL s = NSSelectorFromString(selName);
             if (![mgr respondsToSelector:s]) continue;
             NSArray *arr = ((NSArray *(*)(id, SEL))[mgr methodForSelector:s])(mgr, s);
             if ([arr isKindOfClass:[NSArray class]]) [devices addObjectsFromArray:arr];
         }
-        if (devices.count == 0) return nil;
+        if (devices.count == 0) {
+            wc_dbg(@"bt: 没有已连接/已配对设备");
+            return nil;
+        }
 
         for (id dev in devices) {
-            // 电池状态可能在 batteryStatus 子对象里，也可能直接挂在设备上
-            id status = wc_kvc(dev, @"batteryStatus");
-            NSMutableArray *sources = [NSMutableArray array];
-            if (status && [status isKindOfClass:[NSObject class]]) [sources addObject:status];
-            [sources addObject:dev];
+            id nameRaw = wc_kvc(dev, @"Name") ?: wc_kvc(dev, @"name") ?: wc_call0(dev, @"name");
+            NSString *name = wc_cleanName(nameRaw);
+            id product = wc_kvc(dev, @"ProductName") ?: wc_kvc(dev, @"productName") ?: wc_call0(dev, @"productName");
+            if ([product isKindOfClass:[NSString class]] && ((NSString *)product).length) name = product;
 
-            NSString *name = wc_cleanName(wc_kvc(dev, @"Name"));
-            if (!name) name = wc_cleanName(wc_kvc(dev, @"name"));
-            NSString *product = wc_kvc(dev, @"ProductName") ?: wc_kvc(dev, @"productName") ?: wc_kvc(dev, @"model");
-            if ([product isKindOfClass:[NSString class]] && product.length) name = product;
+            NSMutableDictionary *bat = [NSMutableDictionary dictionary];
+            NSMutableArray *found = [NSMutableArray array];
+            wc_scrapeBattery(dev, bat, found, 0);
+            // 常见 KVC 名再兜一遍（有的实现只暴露属性不暴露方法）
+            for (NSString *key in @[@"BatteryLevel", @"batteryLevel", @"BatteryLevelCase", @"batteryLevelCase",
+                                    @"BatteryLevelLeft", @"batteryLevelLeft", @"BatteryLevelRight", @"batteryLevelRight",
+                                    @"caseBatteryLevel", @"leftBatteryLevel", @"rightBatteryLevel",
+                                    @"batteryLevelCaseBattery", @"batteryStatus"]) {
+                id v = wc_kvc(dev, key);
+                if ([v isKindOfClass:[NSNumber class]]) bat[key.lowercaseString] = v;
+            }
 
-            double all = -1, l = -1, r = -1, c = -1;
-            double maxRaw = 0;
+            if (found.count == 0 && bat.count == 0) {
+                wc_dbg([NSString stringWithFormat:@"bt dev %@ 无 battery 字段", name ?: @"?"]);
+                continue;
+            }
+
+            double all = -1, l = -1, r = -1, c = -1, maxRaw = 0;
             NSMutableArray *raws = [NSMutableArray array];
-
-            for (id src in sources) {
-                for (NSString *key in @[@"BatteryLevel", @"batteryLevel", @"batteryLevelLeft", @"batteryLevelRight", @"batteryLevelCase",
-                                        @"BatteryLevelLeft", @"BatteryLevelRight", @"BatteryLevelCase"]) {
-                    id v = wc_kvc(src, key);
-                    if (!v || ![v respondsToSelector:@selector(doubleValue)]) continue;
-                    double d = [v doubleValue];
-                    if (d < 0) continue;
-                    [raws addObject:@(d)];
-                    if (d > maxRaw) maxRaw = d;
-                    NSString *lk = key.lowercaseString;
-                    if ([lk isEqualToString:@"batterylevel"]) { if (all < 0) all = d; }
-                    else if ([lk hasSuffix:@"left"]) { if (l < 0) l = d; }
-                    else if ([lk hasSuffix:@"right"]) { if (r < 0) r = d; }
-                    else if ([lk hasSuffix:@"case"]) { if (c < 0) c = d; }
-                }
+            for (NSString *key in bat.allKeys) {
+                id raw = bat[key];
+                double d = [raw doubleValue];
+                if (d < 0) continue;
+                [raws addObject:@(d)];
+                if (d > maxRaw) maxRaw = d;
+                if ([key containsString:@"case"]) {
+                    if (c < 0) c = d;
+                } else if ([key containsString:@"left"]) {
+                    if (l < 0) l = d;
+                } else if ([key containsString:@"right"]) {
+                    if (r < 0) r = d;
+                } else if (all < 0) all = d;
             }
             BOOL fractional = (maxRaw > 0 && maxRaw <= 1.001);
             all = wc_pct(all < 0 ? nil : @(all), fractional);
@@ -131,8 +176,8 @@ static NSString *wc_cleanName(NSString *name) {
             r = wc_pct(r < 0 ? nil : @(r), fractional);
             c = wc_pct(c < 0 ? nil : @(c), fractional);
 
-            wc_dbg([NSString stringWithFormat:@"bt dev name=%@ product=%@ raw=%@ -> all=%.0f l=%.0f r=%.0f case=%.0f",
-                    name ?: @"-", product ?: @"-", raws, all, l, r, c]);
+            wc_dbg([NSString stringWithFormat:@"bt dev name=%@ 字段[%@] -> all=%.0f l=%.0f r=%.0f case=%.0f",
+                    name ?: @"-", [found componentsJoinedByString:@","], all, l, r, c]);
 
             if (all < 0 && l < 0 && c < 0) continue;
 
@@ -153,7 +198,7 @@ static NSString *wc_cleanName(NSString *name) {
             double vol = wc_volumePercent();
             if (vol >= 0) text = [NSString stringWithFormat:@"%@ · 音量 %.0f%%", text, vol];
             result = text;
-            if ([[name lowercaseString] containsString:@"airpods"]) break;   // 优先耳机
+            if ([[(name ?: @"") lowercaseString] containsString:@"airpods"]) break;
         }
     } @catch (NSException *e) {
         wc_dbg([NSString stringWithFormat:@"bt exception %@", e.reason]);
