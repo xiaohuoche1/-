@@ -220,24 +220,6 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>灵动岛歌词</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.jiboteng.weatherclock</string>
-			<key>key</key>
-			<string>WCIslandLyrics</string>
-			<key>label</key>
-			<string>显示灵动岛歌词</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSGroupCell</string>
-			<key>label</key>
 			<string>天气</string>
 		</dict>
 		<dict>
@@ -297,6 +279,18 @@
 			<string>WCDynamicIsland</string>
 			<key>label</key>
 			<string>从灵动岛弹出卡片</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCIslandLyrics</string>
+			<key>label</key>
+			<string>灵动岛歌词</string>
 		</dict>
 		<dict>
 			<key>cell</key>

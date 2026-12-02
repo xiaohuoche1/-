@@ -246,9 +246,7 @@
     [self.dateLabel setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
     [self.dateLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
 
-    [self.mainStack addArrangedSubview:self.dateLabel];
-
-    // 日期下方：灵动岛音乐条，左亮度模块 / 右音量模块夹在两侧
+    // 年月日星期上方：灵动岛音乐条，左亮度模块 / 右音量模块夹在两侧
     self.pillFillMax = 34.0;
     UIControl *bPill = [self wc_buildPill:[UIColor systemYellowColor]
                                      icon:@"sun.max.fill"
@@ -266,6 +264,7 @@
     self.volumePill = vPill;
 
     [self wc_setupMusicRowWithBrightness:bPill volume:vPill];
+    [self.mainStack addArrangedSubview:self.dateLabel];
 
     // 农历日期（公历日期下方一行）
     self.lunarLabel = [self makeLabel];
@@ -805,6 +804,7 @@
     row.spacing = 6.0;
     row.translatesAutoresizingMaskIntoConstraints = NO;
     [NSLayoutConstraint activateConstraints:@[
+        [row.widthAnchor constraintEqualToAnchor:self.mainStack.widthAnchor],
         [bPill.widthAnchor constraintEqualToConstant:14.0],
         [bPill.heightAnchor constraintEqualToConstant:40.0],
         [vPill.widthAnchor constraintEqualToConstant:14.0],
@@ -864,7 +864,7 @@
     NSInteger token = self.lyricToken;
 
     self.lyricClipW.constant = 0.0;
-    [self.musicPill layoutIfNeeded];
+    [self layoutIfNeeded];
 
     CGFloat full = MAX(1.0, self.lyricBox.bounds.size.width);
     NSTimeInterval dur = MAX(2.6, MIN(9.0, text.length * 0.16));
