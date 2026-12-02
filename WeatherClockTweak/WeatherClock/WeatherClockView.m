@@ -885,7 +885,7 @@
     self.lyricClipW.constant = 0.0;
     [self layoutIfNeeded];
     // 扫光节奏跟着播放进度走：每行时长按字数估，整句从 0 扫到满
-    self.npLineDur = MAX(2.0, MIN(9.0, text.length * 0.18));
+    self.npLineDur = MAX(3.6, MIN(14.0, text.length * 0.45));
     [self wc_startSweep];
 }
 
