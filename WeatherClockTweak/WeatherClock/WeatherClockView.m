@@ -684,7 +684,7 @@
     UIView *pill = [[UIView alloc] init];
     pill.translatesAutoresizingMaskIntoConstraints = NO;
     pill.backgroundColor = [UIColor colorWithWhite:0.05 alpha:0.94];
-    pill.layer.cornerRadius = 26.0;
+    pill.layer.cornerRadius = 23.0;
     pill.layer.masksToBounds = YES;
     self.musicPill = pill;
 
@@ -692,7 +692,7 @@
     art.translatesAutoresizingMaskIntoConstraints = NO;
     art.contentMode = UIViewContentModeScaleAspectFill;
     art.clipsToBounds = YES;
-    art.layer.cornerRadius = 18.0;
+    art.layer.cornerRadius = 16.0;
     art.backgroundColor = [UIColor colorWithWhite:0.20 alpha:1];
     UIImage *ph = [UIImage systemImageNamed:@"music.note"];
     if (ph) art.image = [ph imageWithTintColor:[UIColor colorWithWhite:0.95 alpha:0.85] renderingMode:UIImageRenderingModeAlwaysOriginal];
@@ -768,14 +768,14 @@
     self.lyricClipW = clipW;
 
     [NSLayoutConstraint activateConstraints:@[
-        [art.leadingAnchor constraintEqualToAnchor:pill.leadingAnchor constant:8.0],
+        [art.leadingAnchor constraintEqualToAnchor:pill.leadingAnchor constant:7.0],
         [art.centerYAnchor constraintEqualToAnchor:pill.centerYAnchor],
-        [art.widthAnchor constraintEqualToConstant:36.0],
-        [art.heightAnchor constraintEqualToConstant:36.0],
+        [art.widthAnchor constraintEqualToConstant:32.0],
+        [art.heightAnchor constraintEqualToConstant:32.0],
 
-        [title.centerYAnchor constraintEqualToAnchor:pill.centerYAnchor constant:-8.0],
-        [title.leadingAnchor constraintEqualToAnchor:art.trailingAnchor constant:8.0],
-        [title.trailingAnchor constraintEqualToAnchor:wave.leadingAnchor constant:-8.0],
+        [title.centerYAnchor constraintEqualToAnchor:pill.centerYAnchor constant:-7.0],
+        [title.leadingAnchor constraintEqualToAnchor:art.trailingAnchor constant:7.0],
+        [title.trailingAnchor constraintEqualToAnchor:wave.leadingAnchor constant:-7.0],
 
         [lyricBox.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:2.0],
         [lyricBox.leadingAnchor constraintEqualToAnchor:title.leadingAnchor],
@@ -797,27 +797,25 @@
         [hi.bottomAnchor constraintEqualToAnchor:lyricBox.bottomAnchor],
         [hi.widthAnchor constraintEqualToAnchor:lyricBox.widthAnchor],
 
-        [wave.trailingAnchor constraintEqualToAnchor:pill.trailingAnchor constant:-9.0],
+        [wave.trailingAnchor constraintEqualToAnchor:pill.trailingAnchor constant:-7.0],
         [wave.centerYAnchor constraintEqualToAnchor:pill.centerYAnchor],
         [wave.heightAnchor constraintEqualToConstant:16.0],
-        [pill.heightAnchor constraintEqualToConstant:52.0],
+        [pill.heightAnchor constraintEqualToConstant:46.0],
     ]];
 
     UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[bPill, pill, vPill]];
     row.axis = UILayoutConstraintAxisHorizontal;
-    row.alignment = UIStackViewAlignmentCenter;
-    row.spacing = 6.0;
+    row.alignment = UIStackViewAlignmentFill;
+    row.spacing = 5.0;
     row.translatesAutoresizingMaskIntoConstraints = NO;
     row.hidden = YES;
     self.musicRow = row;
     // 必须先加进层级再激活跨视图约束，否则「无共同父视图」会抛异常导致卡片出不来
     [self.mainStack addArrangedSubview:row];
     [NSLayoutConstraint activateConstraints:@[
-        [row.widthAnchor constraintEqualToAnchor:self.mainStack.widthAnchor],
+        [row.widthAnchor constraintEqualToAnchor:self.mainStack.widthAnchor constant:16.0],
         [bPill.widthAnchor constraintEqualToConstant:14.0],
-        [bPill.heightAnchor constraintEqualToConstant:40.0],
         [vPill.widthAnchor constraintEqualToConstant:14.0],
-        [vPill.heightAnchor constraintEqualToConstant:40.0],
     ]];
 }
 
