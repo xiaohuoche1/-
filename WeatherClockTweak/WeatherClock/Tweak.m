@@ -102,6 +102,21 @@ static void wc_debug_write(NSString *msg) {
 @property (nonatomic, assign) BOOL captureOutside;
 @end
 
+/// 拦截视图：可同时容纳多个热区（灵动岛模式下岛体 + 状态栏时间块）
+@interface WCCatcherView : UIView
+@property (nonatomic, copy) NSArray<NSValue *> *zoneRects;   // 相对本视图坐标
+@end
+
+@implementation WCCatcherView
+- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
+    if (self.zoneRects.count == 0) return [super pointInside:point withEvent:event];
+    for (NSValue *v in self.zoneRects) {
+        if (CGRectContainsPoint(v.CGRectValue, point)) return YES;
+    }
+    return NO;
+}
+@end
+
 @implementation WCCatcherWindow
 
 /// 不抢占键盘焦点
@@ -121,7 +136,11 @@ static void wc_debug_write(NSString *msg) {
         UIView *hit = [super hitTest:point withEvent:event];
         return (hit == self || !hit) ? nil : hit;
     }
-    BOOL inTap = self.fallbackEnabled && [self wc_pointInside:self.tapRegion point:point];
+    BOOL inTap = NO;
+    if (self.fallbackEnabled && self.tapRegion) {
+        CGPoint tp = [self.tapRegion convertPoint:point fromView:nil];
+        inTap = [self.tapRegion pointInside:tp withEvent:event];
+    }
     if (inTap) {
         UIView *hit = [super hitTest:point withEvent:event];
         return (hit == self || !hit) ? nil : hit;
@@ -298,9 +317,10 @@ static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
         _win.windowLevel = UIWindowLevelStatusBar + 2;
         _win.backgroundColor = [UIColor clearColor];
 
-        // 触发热区矩形：固定状态栏时间块位置
+        // 触发热区：灵动岛模式为岛体（可叠加时间块），否则为状态栏时间块
         CGRect zone = [self wc_zoneRect];
-        _catcher = [[UIView alloc] initWithFrame:zone];
+        _catcher = [[WCCatcherView alloc] initWithFrame:zone];
+        [self wc_applyZones];
         [self wc_refreshZonePreview];
         _catcher.userInteractionEnabled = YES;
         [_win addSubview:_catcher];
@@ -375,6 +395,37 @@ static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
     return CGRectMake(x, y, w, h);
 }
 
+/// 状态栏时间块热区（按设置的 x/y/w/h）
+- (CGRect)wc_timeRect {
+    CGFloat x = (CGFloat)[WCPPrefs integerForKey:kWCZoneX default:40];
+    CGFloat y = (CGFloat)[WCPPrefs integerForKey:kWCZoneY default:18];
+    CGFloat w = (CGFloat)[WCPPrefs integerForKey:kWCZoneW default:70];
+    CGFloat h = (CGFloat)[WCPPrefs integerForKey:kWCZoneH default:25];
+    if (w <= 0) w = 70;
+    if (h <= 0) h = 25;
+    return CGRectMake(x, y, w, h);
+}
+
+/// 拦截视图总外框 + 分热区：灵动岛模式且开启「点时间」时，岛体与时间块两个区域都响应
+- (CGRect)wc_applyZones {
+    CGRect islandZone = [self wc_zoneRect];
+    BOOL island = [WCPPrefs boolForKey:kWCDynamicIsland default:NO];
+    BOOL withTime = island && [WCPPrefs boolForKey:kWCIslandTimeTap default:YES];
+    CGRect unionRect = withTime ? CGRectUnion(islandZone, [self wc_timeRect]) : islandZone;
+    if (_catcher) {
+        _catcher.frame = unionRect;
+        NSMutableArray *rects = [NSMutableArray array];
+        [rects addObject:[NSValue valueWithCGRect:CGRectOffset(islandZone, -unionRect.origin.x, -unionRect.origin.y)]];
+        if (withTime) {
+            [rects addObject:[NSValue valueWithCGRect:CGRectOffset([self wc_timeRect], -unionRect.origin.x, -unionRect.origin.y)]];
+        }
+        if ([_catcher isKindOfClass:[WCCatcherView class]]) {
+            ((WCCatcherView *)_catcher).zoneRects = rects;
+        }
+    }
+    return unionRect;
+}
+
 /// 热区预览：开关开启时红色半透明标出，否则保持近乎透明
 - (void)wc_refreshZonePreview {
     if (!_catcher) return;
@@ -427,9 +478,8 @@ static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
 
 /// 给真实时间视图挂手势；挂不上则保留兜底矩形热区
 - (void)wc_attachTimeView {
-    // 灵动岛模式默认只响应岛体热区；开启「点时间也能呼出」后同时接管状态栏时间视图
-    BOOL island = [WCPPrefs boolForKey:kWCDynamicIsland default:NO];
-    if (island && ![WCPPrefs boolForKey:kWCIslandTimeTap default:YES]) {
+    // 灵动岛模式：不接管状态栏时间视图，改由拦截窗口的时间热区响应
+    if ([WCPPrefs boolForKey:kWCDynamicIsland default:NO]) {
         [self wc_detachTimeGestures];
         _timeView = nil;
         if (_win) _win.timeRegion = nil;
@@ -437,14 +487,12 @@ static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
     }
     UIView *tv = [self wc_locateTimeView];
     if (!tv) { [self wc_detachTimeGestures]; if (_win) _win.timeRegion = nil; return; }
-    // 灵动岛模式下时间点仍归系统，靠挂上去的手势触发
-    UIView *passRegion = island ? nil : tv;
-    if (_timeView == tv) { if (_win) _win.timeRegion = passRegion; return; }
+    if (_timeView == tv) { if (_win) _win.timeRegion = tv; return; }
     [self wc_detachTimeGestures];
     _timeView = tv;
     _timeGestures = [self wc_gesturesForView:tv];
     tv.userInteractionEnabled = YES;
-    if (_win) _win.timeRegion = passRegion;
+    if (_win) _win.timeRegion = tv;
 }
 
 /// 定时复查：真视图丢失/重建后重新挂载，并同步放行区域
@@ -910,7 +958,7 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
                 return;
             }
             [self ensureOverlay];
-            if (self->_catcher) self->_catcher.frame = [self wc_zoneRect];
+            [self wc_applyZones];
             [self wc_refreshZonePreview];
             if (self->_win) self->_win.fallbackEnabled = YES;
             [self wc_rebuildGesture];   // 呼出方式变更后重建手势
