@@ -2,6 +2,7 @@
 #import "WeatherClockPrefs.h"
 #import "SpeedMonitor.h"
 #import "BatteryInfo.h"
+#import "NowPlaying.h"
 #import <sys/sysctl.h>
 #import <math.h>
 
@@ -48,6 +49,21 @@
 // 日期行两侧的亮度 / 音量竖条
 @property (nonatomic, strong) UIView *brightnessPill;
 @property (nonatomic, strong) UIView *volumePill;
+
+// 灵动岛音乐条
+@property (nonatomic, strong) UIStackView *musicRow;
+@property (nonatomic, strong) UIView *musicPill;
+@property (nonatomic, strong) UIImageView *artView;
+@property (nonatomic, strong) UILabel *songTitleLabel;
+@property (nonatomic, strong) UIView *lyricBox;
+@property (nonatomic, strong) UILabel *lyricBaseLabel;
+@property (nonatomic, strong) UIView *lyricHiClip;
+@property (nonatomic, strong) NSLayoutConstraint *lyricClipW;
+@property (nonatomic, strong) UILabel *lyricHiLabel;
+@property (nonatomic, strong) NSArray<UIView *> *waveBars;
+@property (nonatomic, copy) NSString *lastSongKey;
+@property (nonatomic, strong) NSTimer *npTimer;
+@property (nonatomic, assign) NSInteger lyricToken;
 @property (nonatomic, strong) UIView *brightnessFill;
 @property (nonatomic, strong) UIView *volumeFill;
 @property (nonatomic, strong) UILabel *brightnessPct;
@@ -230,7 +246,9 @@
     [self.dateLabel setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
     [self.dateLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
 
-    // 日期这一行：左亮条 + 日期 + 右音量条，顶部持平、贴卡片内边不越界
+    [self.mainStack addArrangedSubview:self.dateLabel];
+
+    // 日期下方：灵动岛音乐条，左亮度模块 / 右音量模块夹在两侧
     self.pillFillMax = 34.0;
     UIControl *bPill = [self wc_buildPill:[UIColor systemYellowColor]
                                      icon:@"sun.max.fill"
@@ -247,18 +265,7 @@
                                 heightCon:&_volumeFillH];
     self.volumePill = vPill;
 
-    UIStackView *dateRow = [[UIStackView alloc] initWithArrangedSubviews:@[bPill, self.dateLabel, vPill]];
-    dateRow.axis = UILayoutConstraintAxisHorizontal;
-    dateRow.alignment = UIStackViewAlignmentFill;
-    dateRow.spacing = 6.0;
-    dateRow.translatesAutoresizingMaskIntoConstraints = NO;
-    [NSLayoutConstraint activateConstraints:@[
-        [bPill.widthAnchor constraintEqualToConstant:14.0],
-        [bPill.heightAnchor constraintEqualToConstant:40.0],
-        [vPill.widthAnchor constraintEqualToConstant:14.0],
-        [vPill.heightAnchor constraintEqualToConstant:40.0],
-    ]];
-    [self.mainStack addArrangedSubview:dateRow];
+    [self wc_setupMusicRowWithBrightness:bPill volume:vPill];
 
     // 农历日期（公历日期下方一行）
     self.lunarLabel = [self makeLabel];
@@ -666,6 +673,247 @@
     self.dressLabel.text = c.dressTip;
 }
 
+#pragma mark - 灵动岛音乐条
+
+/// 日期下方那条：左亮度 / 中间音乐岛（专辑图转圈 + 歌名 + 歌词扫光 + 节奏）/ 右音量
+- (void)wc_setupMusicRowWithBrightness:(UIControl *)bPill volume:(UIControl *)vPill {
+    UIView *pill = [[UIView alloc] init];
+    pill.translatesAutoresizingMaskIntoConstraints = NO;
+    pill.backgroundColor = [UIColor colorWithWhite:0.05 alpha:0.94];
+    pill.layer.cornerRadius = 26.0;
+    pill.layer.masksToBounds = YES;
+    self.musicPill = pill;
+
+    UIImageView *art = [[UIImageView alloc] init];
+    art.translatesAutoresizingMaskIntoConstraints = NO;
+    art.contentMode = UIViewContentModeScaleAspectFill;
+    art.clipsToBounds = YES;
+    art.layer.cornerRadius = 18.0;
+    art.backgroundColor = [UIColor colorWithWhite:0.20 alpha:1];
+    UIImage *ph = [UIImage systemImageNamed:@"music.note"];
+    if (ph) art.image = [ph imageWithTintColor:[UIColor colorWithWhite:0.95 alpha:0.85] renderingMode:UIImageRenderingModeAlwaysOriginal];
+    [pill addSubview:art];
+    self.artView = art;
+
+    UILabel *title = [[UILabel alloc] init];
+    title.translatesAutoresizingMaskIntoConstraints = NO;
+    title.font = [UIFont systemFontOfSize:11 weight:UIFontWeightSemibold];
+    title.textColor = [UIColor colorWithWhite:0.97 alpha:1];
+    title.textAlignment = NSTextAlignmentCenter;
+    title.numberOfLines = 1;
+    title.adjustsFontSizeToFitWidth = YES;
+    title.minimumScaleFactor = 0.55;
+    [pill addSubview:title];
+    self.songTitleLabel = title;
+
+    UIView *lyricBox = [[UIView alloc] init];
+    lyricBox.translatesAutoresizingMaskIntoConstraints = NO;
+    lyricBox.clipsToBounds = YES;
+    [pill addSubview:lyricBox];
+    self.lyricBox = lyricBox;
+
+    UILabel *base = [[UILabel alloc] init];
+    base.translatesAutoresizingMaskIntoConstraints = NO;
+    base.font = [UIFont systemFontOfSize:10 weight:UIFontWeightMedium];
+    base.textColor = [UIColor colorWithWhite:1.0 alpha:0.36];
+    base.textAlignment = NSTextAlignmentCenter;
+    base.numberOfLines = 1;
+    base.adjustsFontSizeToFitWidth = YES;
+    base.minimumScaleFactor = 0.55;
+    [lyricBox addSubview:base];
+    self.lyricBaseLabel = base;
+
+    UIView *clip = [[UIView alloc] init];
+    clip.translatesAutoresizingMaskIntoConstraints = NO;
+    clip.clipsToBounds = YES;
+    [lyricBox addSubview:clip];
+    self.lyricHiClip = clip;
+
+    UILabel *hi = [[UILabel alloc] init];
+    hi.translatesAutoresizingMaskIntoConstraints = NO;
+    hi.font = [UIFont systemFontOfSize:10 weight:UIFontWeightMedium];
+    hi.textColor = [UIColor systemYellowColor];
+    hi.textAlignment = NSTextAlignmentCenter;
+    hi.numberOfLines = 1;
+    hi.adjustsFontSizeToFitWidth = YES;
+    hi.minimumScaleFactor = 0.55;
+    [clip addSubview:hi];
+    self.lyricHiLabel = hi;
+
+    // 右侧节奏柱
+    UIStackView *wave = [[UIStackView alloc] init];
+    wave.translatesAutoresizingMaskIntoConstraints = NO;
+    wave.axis = UILayoutConstraintAxisHorizontal;
+    wave.alignment = UIStackViewAlignmentCenter;
+    wave.spacing = 2.5;
+    NSMutableArray<UIView *> *bars = [NSMutableArray array];
+    for (NSInteger i = 0; i < 4; i++) {
+        UIView *bar = [[UIView alloc] init];
+        bar.translatesAutoresizingMaskIntoConstraints = NO;
+        bar.backgroundColor = [UIColor colorWithWhite:0.96 alpha:0.8];
+        bar.layer.cornerRadius = 1.25;
+        [bar.widthAnchor constraintEqualToConstant:2.5].active = YES;
+        [bar.heightAnchor constraintEqualToConstant:(6 + i * 2.2)].active = YES;
+        [wave addArrangedSubview:bar];
+        [bars addObject:bar];
+    }
+    [pill addSubview:wave];
+    self.waveBars = bars;
+
+    NSLayoutConstraint *clipW = [clip.widthAnchor constraintEqualToConstant:0.0];
+    self.lyricClipW = clipW;
+
+    [NSLayoutConstraint activateConstraints:@[
+        [art.leadingAnchor constraintEqualToAnchor:pill.leadingAnchor constant:8.0],
+        [art.centerYAnchor constraintEqualToAnchor:pill.centerYAnchor],
+        [art.widthAnchor constraintEqualToConstant:36.0],
+        [art.heightAnchor constraintEqualToConstant:36.0],
+
+        [title.centerYAnchor constraintEqualToAnchor:pill.centerYAnchor constant:-8.0],
+        [title.leadingAnchor constraintEqualToAnchor:art.trailingAnchor constant:8.0],
+        [title.trailingAnchor constraintEqualToAnchor:wave.leadingAnchor constant:-8.0],
+
+        [lyricBox.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:2.0],
+        [lyricBox.leadingAnchor constraintEqualToAnchor:title.leadingAnchor],
+        [lyricBox.trailingAnchor constraintEqualToAnchor:title.trailingAnchor],
+        [lyricBox.heightAnchor constraintEqualToConstant:14.0],
+
+        [base.leadingAnchor constraintEqualToAnchor:lyricBox.leadingAnchor],
+        [base.trailingAnchor constraintEqualToAnchor:lyricBox.trailingAnchor],
+        [base.topAnchor constraintEqualToAnchor:lyricBox.topAnchor],
+        [base.bottomAnchor constraintEqualToAnchor:lyricBox.bottomAnchor],
+
+        [clip.leadingAnchor constraintEqualToAnchor:lyricBox.leadingAnchor],
+        [clip.topAnchor constraintEqualToAnchor:lyricBox.topAnchor],
+        [clip.bottomAnchor constraintEqualToAnchor:lyricBox.bottomAnchor],
+        clipW,
+
+        [hi.leadingAnchor constraintEqualToAnchor:clip.leadingAnchor],
+        [hi.topAnchor constraintEqualToAnchor:lyricBox.topAnchor],
+        [hi.bottomAnchor constraintEqualToAnchor:lyricBox.bottomAnchor],
+        [hi.widthAnchor constraintEqualToAnchor:lyricBox.widthAnchor],
+
+        [wave.trailingAnchor constraintEqualToAnchor:pill.trailingAnchor constant:-9.0],
+        [wave.centerYAnchor constraintEqualToAnchor:pill.centerYAnchor],
+        [wave.heightAnchor constraintEqualToConstant:16.0],
+        [pill.heightAnchor constraintEqualToConstant:52.0],
+    ]];
+
+    UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[bPill, pill, vPill]];
+    row.axis = UILayoutConstraintAxisHorizontal;
+    row.alignment = UIStackViewAlignmentCenter;
+    row.spacing = 6.0;
+    row.translatesAutoresizingMaskIntoConstraints = NO;
+    [NSLayoutConstraint activateConstraints:@[
+        [bPill.widthAnchor constraintEqualToConstant:14.0],
+        [bPill.heightAnchor constraintEqualToConstant:40.0],
+        [vPill.widthAnchor constraintEqualToConstant:14.0],
+        [vPill.heightAnchor constraintEqualToConstant:40.0],
+    ]];
+    [self.mainStack addArrangedSubview:row];
+    self.musicRow = row;
+    row.hidden = YES;
+}
+
+/// 拉一次当前播放，更新歌名/封面/歌词，无歌或开关关闭时整行隐藏
+- (void)wc_refreshNowPlaying {
+    BOOL on = [WCPPrefs boolForKey:kWCIislandLyrics default:YES];
+    if (!on) {
+        self.musicRow.hidden = YES;
+        [self wc_stopMusicAnim];
+        self.lastSongKey = nil;
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    [[WCNowPlaying shared] fetch:^(WCNowPlayingItem *item) {
+        __strong typeof(weakSelf) s = weakSelf;
+        if (!s) return;
+        if (!item || !item.playing) {
+            s.musicRow.hidden = YES;
+            [s wc_stopMusicAnim];
+            s.lastSongKey = nil;
+            return;
+        }
+        s.musicRow.hidden = NO;
+        NSString *key = [NSString stringWithFormat:@"%@|%@", item.title ?: @"", item.artist ?: @""];
+        BOOL newSong = (s.lastSongKey == nil) || ![key isEqualToString:s.lastSongKey];
+        s.lastSongKey = key;
+
+        s.songTitleLabel.text = (item.title.length > 0) ? item.title : item.artist;
+
+        UIImage *fallback = [UIImage systemImageNamed:@"music.note"];
+        if (item.artwork) {
+            s.artView.image = item.artwork;
+        } else if (newSong && fallback) {
+            s.artView.image = [fallback imageWithTintColor:[UIColor colorWithWhite:0.95 alpha:0.85] renderingMode:UIImageRenderingModeAlwaysOriginal];
+        }
+
+        if (newSong) {
+            // 苹果不开放逐句歌词时间轴，这里用歌手名做同款扫光；拿到歌名/歌手变化才重置
+            NSString *line = (item.artist.length > 0) ? item.artist : item.title;
+            [s wc_setLyricText:line];
+        }
+        [s wc_startMusicAnim];
+    }];
+}
+
+- (void)wc_setLyricText:(NSString *)text {
+    self.lyricBaseLabel.text = text;
+    self.lyricHiLabel.text = text;
+    self.lyricToken += 1;
+    NSInteger token = self.lyricToken;
+
+    self.lyricClipW.constant = 0.0;
+    [self.musicPill layoutIfNeeded];
+
+    CGFloat full = MAX(1.0, self.lyricBox.bounds.size.width);
+    NSTimeInterval dur = MAX(2.6, MIN(9.0, text.length * 0.16));
+    __weak typeof(self) weakSelf = self;
+    [UIView animateWithDuration:dur delay:0.15 options:UIViewAnimationOptionCurveLinear animations:^{
+        self.lyricClipW.constant = full;
+        [self.musicPill layoutIfNeeded];
+    } completion:^(BOOL finished) {
+        __strong typeof(weakSelf) s = weakSelf;
+        if (!s || s.lyricToken != token || s.musicRow.hidden) return;
+        // 扫完回到起点，循环扫
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) s2 = weakSelf;
+            if (!s2 || s2.lyricToken != token || s2.musicRow.hidden) return;
+            [s2 wc_setLyricText:text];
+        });
+    }];
+}
+
+- (void)wc_startMusicAnim {
+    if (self.artView.layer.animationKeys.count == 0) {
+        CABasicAnimation *spin = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+        spin.fromValue = @0.0;
+        spin.toValue = @(M_PI * 2);
+        spin.duration = 9.0;
+        spin.repeatCount = HUGE_VALF;
+        spin.removedOnCompletion = NO;
+        [self.artView.layer addAnimation:spin forKey:@"wcspin"];
+    }
+    for (NSInteger i = 0; i < self.waveBars.count; i++) {
+        UIView *bar = self.waveBars[i];
+        if (bar.layer.animationKeys.count > 0) continue;
+        CAKeyframeAnimation *k = [CAKeyframeAnimation animationWithKeyPath:@"transform.scale.y"];
+        k.values = @[@0.35, @1.0, @0.55, @0.9, @0.4];
+        k.duration = 0.9 + i * 0.18;
+        k.repeatCount = HUGE_VALF;
+        k.beginTime = CACurrentMediaTime() + i * 0.12;
+        k.removedOnCompletion = NO;
+        [bar.layer addAnimation:k forKey:@"wcwave"];
+    }
+}
+
+- (void)wc_stopMusicAnim {
+    [self.artView.layer removeAnimationForKey:@"wcspin"];
+    for (UIView *bar in self.waveBars) [bar.layer removeAnimationForKey:@"wcwave"];
+    self.lyricToken += 1;
+    self.lyricClipW.constant = 0.0;
+}
+
 /// 造一个竖直小条：底部按百分比填充 + 顶部百分比数字 + 底部图标
 - (UIControl *)wc_buildPill:(UIColor *)tint
                        icon:(NSString *)iconName
@@ -855,6 +1103,7 @@ static double wc_hudVolume(void) {
     }
 
     [self refreshHUD];
+    [self wc_refreshNowPlaying];
     [self applyBorderEffect];
     [self setNeedsLayout];
 }
@@ -993,6 +1242,11 @@ static NSString *wc_cnNum(NSInteger n) {
         [s refreshHUD];
     }];
     [self refreshClockWithSeconds:[WCPPrefs boolForKey:kWCShowSeconds default:YES]];
+    self.npTimer = [NSTimer scheduledTimerWithTimeInterval:2.0 repeats:YES block:^(NSTimer * _Nonnull t) {
+        __strong typeof(weakSelf) s = weakSelf;
+        if (s) [s wc_refreshNowPlaying];
+    }];
+    [self wc_refreshNowPlaying];
     [self startSpeedMonitor];
     [self fetchWeather];
 }
@@ -1015,6 +1269,9 @@ static NSString *wc_cnNum(NSInteger n) {
 - (void)stopTicker {
     [self.ticker invalidate];
     self.ticker = nil;
+    [self.npTimer invalidate];
+    self.npTimer = nil;
+    [self wc_stopMusicAnim];
     [self stopSpeedMonitor];
 }
 
