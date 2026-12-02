@@ -210,7 +210,13 @@ static void wc_scrapeBattery(id obj, NSMutableDictionary *out, NSMutableArray<NS
     }
 }
 
+static NSString *wc_lastDiag = nil;
+
 @implementation AirPodsBattery
+
++ (NSString *)debugSummary {
+    return wc_lastDiag ?: @"";
+}
 
 + (NSString *)summaryText {
     static dispatch_once_t once;
@@ -238,9 +244,11 @@ static void wc_scrapeBattery(id obj, NSMutableDictionary *out, NSMutableArray<NS
             if ([arr isKindOfClass:[NSArray class]]) [devices addObjectsFromArray:arr];
         }
         if (devices.count == 0) {
+            wc_lastDiag = @"蓝牙:0 个设备";
             wc_dbg(@"bt: 没有已连接/已配对设备");
             return nil;
         }
+        NSMutableString *diag = [NSMutableString stringWithFormat:@"蓝牙 %lu 台:", (unsigned long)devices.count];
 
         for (id dev in devices) {
             id nameRaw = wc_kvc(dev, @"Name") ?: wc_kvc(dev, @"name") ?: wc_call0(dev, @"name");
@@ -296,6 +304,10 @@ static void wc_scrapeBattery(id obj, NSMutableDictionary *out, NSMutableArray<NS
 
             wc_dbg([NSString stringWithFormat:@"bt dev name=%@ 字段[%@] -> all=%.0f l=%.0f r=%.0f case=%.0f",
                     name ?: @"-", [found componentsJoinedByString:@","], all, l, r, c]);
+
+            NSString *clsName = NSStringFromClass([dev class]);
+            [diag appendFormat:@" %@(字段%lu)", clsName.length > 22 ? [clsName substringToIndex:22] : clsName, (unsigned long)found.count];
+            wc_lastDiag = diag;
 
             if (all < 0 && l < 0 && c < 0) continue;
 

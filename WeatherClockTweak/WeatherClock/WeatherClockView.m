@@ -714,7 +714,11 @@
     BOOL showAirPods = [WCPPrefs boolForKey:kWCShowAirPods default:NO];
     if (showAirPods) {
         NSString *ap = [AirPodsBattery summaryText];
-        self.airpodsLabel.text = ap;
+        if (ap.length == 0) {
+            NSString *diag = [AirPodsBattery debugSummary];
+            ap = diag.length ? [NSString stringWithFormat:@"耳机未读到 %@", diag] : nil;
+        }
+        self.airpodsLabel.text = ap ?: @"";
         self.airpodsLabel.hidden = (ap.length == 0);
     } else {
         self.airpodsLabel.text = @"";
@@ -872,8 +876,10 @@ static NSString *wc_cnNum(NSInteger n) {
             BOOL on = [WCPPrefs boolForKey:kWCShowAirPods default:NO];
             NSString *ap = on ? [AirPodsBattery summaryText] : nil;
             if (!on || ap.length == 0) {
-                s.airpodsLabel.hidden = YES;
-                s.airpodsLabel.text = @"";
+                // 读不到时把诊断摘要显示出来，便于截图定位字段
+                NSString *diag = on ? [AirPodsBattery debugSummary] : nil;
+                s.airpodsLabel.text = diag.length ? [NSString stringWithFormat:@"耳机未读到 %@", diag] : @"";
+                s.airpodsLabel.hidden = (s.airpodsLabel.text.length == 0);
             } else {
                 s.airpodsLabel.text = ap;
                 s.airpodsLabel.hidden = NO;
