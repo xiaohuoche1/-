@@ -263,7 +263,12 @@
                                 heightCon:&_volumeFillH];
     self.volumePill = vPill;
 
-    [self wc_setupMusicRowWithBrightness:bPill volume:vPill];
+    @try {
+        [self wc_setupMusicRowWithBrightness:bPill volume:vPill];
+    } @catch (NSException *e) {
+        NSLog(@"[WeatherClock] music row setup failed: %@", e);
+        self.musicRow = nil;
+    }
     [self.mainStack addArrangedSubview:self.dateLabel];
 
     // 农历日期（公历日期下方一行）
@@ -803,6 +808,10 @@
     row.alignment = UIStackViewAlignmentCenter;
     row.spacing = 6.0;
     row.translatesAutoresizingMaskIntoConstraints = NO;
+    row.hidden = YES;
+    self.musicRow = row;
+    // 必须先加进层级再激活跨视图约束，否则「无共同父视图」会抛异常导致卡片出不来
+    [self.mainStack addArrangedSubview:row];
     [NSLayoutConstraint activateConstraints:@[
         [row.widthAnchor constraintEqualToAnchor:self.mainStack.widthAnchor],
         [bPill.widthAnchor constraintEqualToConstant:14.0],
@@ -810,13 +819,19 @@
         [vPill.widthAnchor constraintEqualToConstant:14.0],
         [vPill.heightAnchor constraintEqualToConstant:40.0],
     ]];
-    [self.mainStack addArrangedSubview:row];
-    self.musicRow = row;
-    row.hidden = YES;
 }
 
 /// 拉一次当前播放，更新歌名/封面/歌词，无歌或开关关闭时整行隐藏
 - (void)wc_refreshNowPlaying {
+    @try {
+        [self wc_refreshNowPlayingUnsafe];
+    } @catch (NSException *e) {
+        NSLog(@"[WeatherClock] now playing refresh failed: %@", e);
+    }
+}
+
+- (void)wc_refreshNowPlayingUnsafe {
+    if (!self.musicRow) return;
     BOOL on = [WCPPrefs boolForKey:kWCIislandLyrics default:YES];
     if (!on) {
         self.musicRow.hidden = YES;
