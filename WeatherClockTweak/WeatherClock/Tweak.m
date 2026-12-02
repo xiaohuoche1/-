@@ -427,8 +427,9 @@ static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
 
 /// 给真实时间视图挂手势；挂不上则保留兜底矩形热区
 - (void)wc_attachTimeView {
-    // 灵动岛模式：不接管状态栏时间视图，只在岛体区域响应
-    if ([WCPPrefs boolForKey:kWCDynamicIsland default:NO]) {
+    // 灵动岛模式默认只响应岛体热区；开启「点时间也能呼出」后同时接管状态栏时间视图
+    BOOL island = [WCPPrefs boolForKey:kWCDynamicIsland default:NO];
+    if (island && ![WCPPrefs boolForKey:kWCIslandTimeTap default:YES]) {
         [self wc_detachTimeGestures];
         _timeView = nil;
         if (_win) _win.timeRegion = nil;
@@ -436,12 +437,14 @@ static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
     }
     UIView *tv = [self wc_locateTimeView];
     if (!tv) { [self wc_detachTimeGestures]; if (_win) _win.timeRegion = nil; return; }
-    if (_timeView == tv) { if (_win) _win.timeRegion = tv; return; }
+    // 灵动岛模式下时间点仍归系统，靠挂上去的手势触发
+    UIView *passRegion = island ? nil : tv;
+    if (_timeView == tv) { if (_win) _win.timeRegion = passRegion; return; }
     [self wc_detachTimeGestures];
     _timeView = tv;
     _timeGestures = [self wc_gesturesForView:tv];
     tv.userInteractionEnabled = YES;
-    if (_win) _win.timeRegion = tv;
+    if (_win) _win.timeRegion = passRegion;
 }
 
 /// 定时复查：真视图丢失/重建后重新挂载，并同步放行区域

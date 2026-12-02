@@ -31,6 +31,7 @@ extern NSString *const kWCShowCycle;
 extern NSString *const kWCShowCurrent;
 /// 开关：灵动岛模式（从灵动岛弹出卡片，关闭则仍用状态栏热区）
 extern NSString *const kWCDynamicIsland;
+extern NSString *const kWCIslandTimeTap;
 /// 灵动岛模式：卡片水平偏移（pt，正数向右）
 extern NSString *const kWCIslandX;
 /// 灵动岛模式：卡片垂直偏移（pt，正数向下）
