@@ -363,8 +363,12 @@ static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
     // 灵动岛模式：触发区放在屏幕上方正中的岛体区域，不再用状态栏时间热区
     if ([WCPPrefs boolForKey:kWCDynamicIsland default:NO]) {
         CGRect sb = _win ? _win.bounds : [UIScreen mainScreen].bounds;
-        CGFloat iw = 132, ih = 44;
-        return CGRectMake((sb.size.width - iw) / 2.0, 8, iw, ih);
+        // 岛体红区可调，只取居中一小块，避免铺满灵动岛影响系统功能
+        CGFloat iw = (CGFloat)[WCPPrefs integerForKey:kWCIslandZoneW default:88];
+        CGFloat ih = (CGFloat)[WCPPrefs integerForKey:kWCIslandZoneH default:32];
+        iw = MAX(40, MIN(200, iw));
+        ih = MAX(20, MIN(48, ih));
+        return CGRectMake((sb.size.width - iw) / 2.0, 8 + (44 - ih) / 2.0, iw, ih);
     }
     CGFloat x = (CGFloat)[WCPPrefs integerForKey:kWCZoneX default:40];
     CGFloat y = (CGFloat)[WCPPrefs integerForKey:kWCZoneY default:18];
