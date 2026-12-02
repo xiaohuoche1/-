@@ -116,6 +116,37 @@ static id wc_callBatteryGetter(id obj, Method m) {
     return result;
 }
 
+/// 从字典/数组里吸收电量字段（键名带 level/case/left/right/battery 且值为数字）
+static void wc_absorbBatteryContainer(id obj, NSMutableDictionary *out, NSMutableArray<NSString *> *found, NSInteger depth) {
+    if (!obj || depth > 3) return;
+    if ([obj isKindOfClass:[NSDictionary class]]) {
+        NSDictionary *d = obj;
+        for (id key in d) {
+            NSString *ks = [key isKindOfClass:[NSString class]] ? key : nil;
+            if (!ks) continue;
+            NSString *lower = ks.lowercaseString;
+            id v = d[key];
+            if ([v isKindOfClass:[NSNumber class]] &&
+                ([lower containsString:@"level"] || [lower containsString:@"case"] ||
+                 [lower containsString:@"left"] || [lower containsString:@"right"] ||
+                 [lower containsString:@"battery"] || [lower containsString:@"percent"])) {
+                if (!out[lower]) {
+                    out[lower] = v;
+                    [found addObject:[NSString stringWithFormat:@"%@=%@", ks, v]];
+                }
+            } else if ([v isKindOfClass:[NSDictionary class]] || [v isKindOfClass:[NSArray class]]) {
+                wc_absorbBatteryContainer(v, out, found, depth + 1);
+            }
+        }
+    } else if ([obj isKindOfClass:[NSArray class]]) {
+        for (id v in (NSArray *)obj) {
+            if ([v isKindOfClass:[NSDictionary class]] || [v isKindOfClass:[NSArray class]]) {
+                wc_absorbBatteryContainer(v, out, found, depth + 1);
+            }
+        }
+    }
+}
+
 /// 扫对象（含 2 层父类）上名字带 battery 的无参 getter，值收集到 out（key 为小写选择器名）
 static void wc_scrapeBattery(id obj, NSMutableDictionary *out, NSMutableArray<NSString *> *found, NSInteger depth) {
     if (!obj || depth > 2) return;
@@ -136,11 +167,46 @@ static void wc_scrapeBattery(id obj, NSMutableDictionary *out, NSMutableArray<NS
                     out[lower] = val;
                     [found addObject:[NSString stringWithFormat:@"%@=%@", selName, val]];
                 }
+            } else if ([val isKindOfClass:[NSDictionary class]] || [val isKindOfClass:[NSArray class]]) {
+                wc_absorbBatteryContainer(val, out, found, depth);
             } else if ([val isKindOfClass:[NSObject class]]) {
                 wc_scrapeBattery(val, out, found, depth + 1);
             }
         }
         free(methods);
+    }
+    // 再扫一层实例变量（有些实现只有 _batteryLevel 这种私有 ivar）
+    Class ivcls = object_getClass(obj);
+    for (NSInteger level = 0; level < 2 && ivcls; level++, ivcls = class_getSuperclass(ivcls)) {
+        unsigned int icount = 0;
+        Ivar *ivars = class_copyIvarList(ivcls, &icount);
+        if (!ivars) continue;
+        for (unsigned int i = 0; i < icount; i++) {
+            const char *iname = ivar_getName(ivars[i]);
+            if (!iname) continue;
+            NSString *lower = [NSString stringWithUTF8String:iname].lowercaseString;
+            if (![lower containsString:@"battery"]) continue;
+            const char *type = ivar_getTypeEncoding(ivars[i]);
+            if (!type) continue;
+            ptrdiff_t off = ivar_getOffset(ivars[i]);
+            char *base = (char *)(__bridge void *)obj + off;
+            id num = nil;
+            switch (type[0]) {
+                case 'f': num = @(*(float *)base); break;
+                case 'd': num = @(*(double *)base); break;
+                case 'c': case 'B': num = @(*(char *)base); break;
+                case 'i': num = @(*(int *)base); break;
+                case 's': num = @(*(short *)base); break;
+                case 'q': num = @(*(long long *)base); break;
+                case 'I': num = @(*(unsigned int *)base); break;
+                default: break;
+            }
+            if (num && !out[lower]) {
+                out[lower] = num;
+                [found addObject:[NSString stringWithFormat:@"%@(ivar)=%@", lower, num]];
+            }
+        }
+        free(ivars);
     }
 }
 
@@ -182,9 +248,16 @@ static void wc_scrapeBattery(id obj, NSMutableDictionary *out, NSMutableArray<NS
             id product = wc_kvc(dev, @"ProductName") ?: wc_kvc(dev, @"productName") ?: wc_call0(dev, @"productName");
             if ([product isKindOfClass:[NSString class]] && ((NSString *)product).length) name = product;
 
+            wc_dbg([NSString stringWithFormat:@"bt desc %@: %@", name ?: @"?", [[dev debugDescription] substringToIndex:MIN(220u, [dev debugDescription].length)]]);
             NSMutableDictionary *bat = [NSMutableDictionary dictionary];
             NSMutableArray *found = [NSMutableArray array];
             wc_scrapeBattery(dev, bat, found, 0);
+            for (NSString *key in @[@"batteryStatus", @"batteryInfo", @"battery", @"BatteryStatus"]) {
+                id v = wc_kvc(dev, key);
+                if ([v isKindOfClass:[NSDictionary class]] || [v isKindOfClass:[NSArray class]]) {
+                    wc_absorbBatteryContainer(v, bat, found, 0);
+                }
+            }
             // 常见 KVC 名再兜一遍（有的实现只暴露属性不暴露方法）
             for (NSString *key in @[@"BatteryLevel", @"batteryLevel", @"BatteryLevelCase", @"batteryLevelCase",
                                     @"BatteryLevelLeft", @"batteryLevelLeft", @"BatteryLevelRight", @"batteryLevelRight",
