@@ -891,12 +891,7 @@
     } completion:^(BOOL finished) {
         __strong typeof(weakSelf) s = weakSelf;
         if (!s || s.lyricToken != token || s.musicRow.hidden) return;
-        // 扫完回到起点，循环扫
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            __strong typeof(weakSelf) s2 = weakSelf;
-            if (!s2 || s2.lyricToken != token || s2.musicRow.hidden) return;
-            [s2 wc_setLyricText:text];
-        });
+        // 只扫一遍：扫满就停住，不再重复刷新
     }];
 }
 
