@@ -64,10 +64,6 @@
 @property (nonatomic, copy) NSString *lastSongKey;
 @property (nonatomic, strong) NSTimer *npTimer;
 @property (nonatomic, assign) NSInteger lyricToken;
-@property (nonatomic, assign) double npBaseElapsed;
-@property (nonatomic, assign) double npBaseTime;
-@property (nonatomic, assign) NSTimeInterval npLineDur;
-@property (nonatomic, strong) NSTimer *sweepTimer;
 @property (nonatomic, strong) UIView *brightnessFill;
 @property (nonatomic, strong) UIView *volumeFill;
 @property (nonatomic, strong) UILabel *brightnessPct;
@@ -865,15 +861,10 @@
             s.artView.image = [fallback imageWithTintColor:[UIColor colorWithWhite:0.95 alpha:0.85] renderingMode:UIImageRenderingModeAlwaysOriginal];
         }
 
-        // 以播放器返回的进度为基准，扫光跟唱不落后、不漂移
-        s.npBaseElapsed = item.elapsed;
-        s.npBaseTime = CFAbsoluteTimeGetCurrent();
         if (newSong) {
             // 苹果不开放逐句歌词时间轴，这里用歌手名做同款扫光；拿到歌名/歌手变化才重置
             NSString *line = (item.artist.length > 0) ? item.artist : item.title;
             [s wc_setLyricText:line];
-        } else {
-            [s wc_startSweep]; // 换了基准时间也要继续扫
         }
         [s wc_startMusicAnim];
     }];
@@ -882,31 +873,31 @@
 - (void)wc_setLyricText:(NSString *)text {
     self.lyricBaseLabel.text = text;
     self.lyricHiLabel.text = text;
-    self.lyricClipW.constant = 0.0;
+    self.lyricToken += 1;
+    NSInteger token = self.lyricToken;
+
     [self layoutIfNeeded];
-    // 扫光节奏跟着播放进度走：每行时长按字数估，整句从 0 扫到满
-    self.npLineDur = MAX(3.6, MIN(14.0, text.length * 0.45));
-    [self wc_startSweep];
-}
 
-/// 按真实播放时间推进扫光，避免一拍一拍往后拖
-- (void)wc_startSweep {
-    [self.sweepTimer invalidate];
-    __weak typeof(self) weakSelf = self;
-    self.sweepTimer = [NSTimer scheduledTimerWithTimeInterval:0.05 repeats:YES block:^(NSTimer * _Nonnull t) {
-        __strong typeof(weakSelf) s = weakSelf;
-        if (s) [s wc_tickSweep];
-    }];
-    [self wc_tickSweep];
-}
-
-- (void)wc_tickSweep {
-    if (!self.musicRow || self.musicRow.hidden || self.npLineDur <= 0) return;
-    double el = self.npBaseElapsed + (CFAbsoluteTimeGetCurrent() - self.npBaseTime);
-    if (el < 0) el = 0;
-    double p = fmod(el, self.npLineDur) / self.npLineDur;
     CGFloat full = MAX(1.0, self.lyricBox.bounds.size.width);
-    self.lyricClipW.constant = full * p;
+    NSTimeInterval dur = MAX(2.6, MIN(9.0, text.length * 0.16));
+    // 扫光提前 0.30 秒：起点先补 0.3 秒的进度，剩下的时间线性扫完
+    CGFloat lead = MIN(0.55, 0.30 / dur);
+    self.lyricClipW.constant = full * lead;
+    [self.musicPill layoutIfNeeded];
+    __weak typeof(self) weakSelf = self;
+    [UIView animateWithDuration:dur * (1.0 - lead) delay:0.0 options:UIViewAnimationOptionCurveLinear|UIViewAnimationOptionBeginFromCurrentState animations:^{
+        self.lyricClipW.constant = full;
+        [self.musicPill layoutIfNeeded];
+    } completion:^(BOOL finished) {
+        __strong typeof(weakSelf) s = weakSelf;
+        if (!s || s.lyricToken != token || s.musicRow.hidden) return;
+        // 扫完回到起点，循环扫
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) s2 = weakSelf;
+            if (!s2 || s2.lyricToken != token || s2.musicRow.hidden) return;
+            [s2 wc_setLyricText:text];
+        });
+    }];
 }
 
 - (void)wc_startMusicAnim {
@@ -935,8 +926,7 @@
 - (void)wc_stopMusicAnim {
     [self.artView.layer removeAnimationForKey:@"wcspin"];
     for (UIView *bar in self.waveBars) [bar.layer removeAnimationForKey:@"wcwave"];
-    [self.sweepTimer invalidate];
-    self.sweepTimer = nil;
+    self.lyricToken += 1;
     self.lyricClipW.constant = 0.0;
 }
 
