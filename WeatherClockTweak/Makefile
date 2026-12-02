@@ -15,7 +15,8 @@ WeatherClock_FILES = \
 	WeatherClock/WeatherManager.m \
 	WeatherClock/WeatherClockPrefs.m \
 	WeatherClock/SpeedMonitor.m \
-	WeatherClock/BatteryInfo.m
+	WeatherClock/BatteryInfo.m \
+	WeatherClock/AirPodsBattery.m
 
 WeatherClock_FRAMEWORKS = UIKit Foundation CoreFoundation QuartzCore IOKit CoreLocation
 WeatherClock_LIBRARIES = sqlite3

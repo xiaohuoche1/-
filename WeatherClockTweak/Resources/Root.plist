@@ -556,6 +556,18 @@
 			<key>defaults</key>
 			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
+			<string>WCShowAirPods</string>
+			<key>label</key>
+			<string>AirPods 电量</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
 			<string>WCShowCycle</string>
 			<key>label</key>
 			<string>循环次数</string>

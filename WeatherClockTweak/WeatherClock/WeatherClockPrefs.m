@@ -11,6 +11,7 @@ NSString *const kWCShowSpeed        = @"WCShowSpeed";
 NSString *const kWCShowUptime       = @"WCShowUptime";
 NSString *const kWCShowPower        = @"WCShowPower";
 NSString *const kWCShowBattery      = @"WCShowBattery";
+NSString *const kWCShowAirPods      = @"WCShowAirPods";
 NSString *const kWCShowCycle      = @"WCShowCycle";
 
 NSString *const kWCShowCurrent   = @"WCShowCurrent";

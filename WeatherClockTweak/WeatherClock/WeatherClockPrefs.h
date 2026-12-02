@@ -25,6 +25,8 @@ extern NSString *const kWCShowUptime;
 extern NSString *const kWCShowPower;
 /// 开关：电池温度
 extern NSString *const kWCShowBattery;
+/// 开关：AirPods 电量（左右耳 + 充电盒）
+extern NSString *const kWCShowAirPods;
 /// 开关：电池循环次数
 extern NSString *const kWCShowCycle;
 /// 开关：充电电流

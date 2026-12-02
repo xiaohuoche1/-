@@ -1,5 +1,6 @@
 #import "WeatherClockView.h"
 #import "WeatherClockPrefs.h"
+#import "AirPodsBattery.h"
 #import "SpeedMonitor.h"
 #import "BatteryInfo.h"
 #import <sys/sysctl.h>
@@ -44,6 +45,7 @@
 @property (nonatomic, strong) UILabel *batteryLabel;
 @property (nonatomic, strong) UILabel *updateLabel;
 @property (nonatomic, strong) UILabel *deviceInfoLabel;
+@property (nonatomic, strong) UILabel *airpodsLabel;
 
 @property (nonatomic, strong) SpeedMonitor *speedMonitor;
 @property (nonatomic, strong) NSTimer *ticker;
@@ -335,6 +337,14 @@
     self.deviceInfoLabel.textAlignment = NSTextAlignmentCenter;
     self.deviceInfoLabel.hidden = YES;
     [self.mainStack addArrangedSubview:self.deviceInfoLabel];
+
+    // AirPods 电量行（设置里单独开关）
+    self.airpodsLabel = [self makeLabel];
+    self.airpodsLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
+    self.airpodsLabel.textColor = [UIColor colorWithWhite:0.45 alpha:1];
+    self.airpodsLabel.textAlignment = NSTextAlignmentCenter;
+    self.airpodsLabel.hidden = YES;
+    [self.mainStack addArrangedSubview:self.airpodsLabel];
 
     [self setupDividers];
     [self applyConstraints];
@@ -684,6 +694,17 @@
     NSString *deviceText = showDevice ? [self deviceInfoText] : @"";
     self.deviceInfoLabel.text = deviceText;
     self.deviceInfoLabel.hidden = (deviceText.length == 0);
+
+    // AirPods 电量：未连接或读不到时整行隐藏
+    BOOL showAirPods = [WCPPrefs boolForKey:kWCShowAirPods default:NO];
+    if (showAirPods) {
+        NSString *ap = [AirPodsBattery summaryText];
+        self.airpodsLabel.text = ap;
+        self.airpodsLabel.hidden = (ap.length == 0);
+    } else {
+        self.airpodsLabel.text = @"";
+        self.airpodsLabel.hidden = YES;
+    }
     self.powerValue.text = [self powerValueText];
     self.currentValue.text = [self currentValueText];
     self.cycleValue.text = [self cycleValueText];
@@ -831,6 +852,12 @@ static NSString *wc_cnNum(NSInteger n) {
         if (!s.batteryCell.hidden) s.batteryValue.text = [s batteryValueText];
         if (!s.currentCell.hidden) s.currentValue.text = [s currentValueText];
         if (!s.cycleCell.hidden) s.cycleValue.text = [s cycleValueText];
+        static NSInteger apTick = 0;
+        if (!s.airpodsLabel.hidden && (++apTick % 15 == 0)) {
+            NSString *ap = [AirPodsBattery summaryText];
+            s.airpodsLabel.text = ap ?: @"";
+            s.airpodsLabel.hidden = (ap.length == 0);
+        }
     }];
     [self refreshClockWithSeconds:[WCPPrefs boolForKey:kWCShowSeconds default:YES]];
     [self startSpeedMonitor];
