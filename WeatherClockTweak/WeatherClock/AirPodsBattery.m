@@ -72,20 +72,65 @@ static NSString *wc_cleanName(id name) {
     return [s stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 }
 
-/// 用运行时把对象上所有「battery 相关、无参」的方法都调一遍，值收集到 out（key 为小写选择器名）
+/// 安全调用电池相关 getter：按方法返回类型分派，避免把 float/int 返回值当对象用到导致 SpringBoard 崩溃
+static id wc_callBatteryGetter(id obj, Method m) {
+    if (!obj || !m) return nil;
+    IMP imp = method_getImplementation(m);
+    SEL sel = method_getName(m);
+    const char *rt = method_copyReturnType(m);
+    char type = rt ? rt[0] : 'v';
+    id result = nil;
+    @try {
+        switch (type) {
+            case '@':
+                result = ((id (*)(id, SEL))imp)(obj, sel);
+                break;
+            case 'f':
+                result = @(((float (*)(id, SEL))imp)(obj, sel));
+                break;
+            case 'd':
+                result = @(((double (*)(id, SEL))imp)(obj, sel));
+                break;
+            case 'i': case 's': case 'c':
+                result = @(((int (*)(id, SEL))imp)(obj, sel));
+                break;
+            case 'I': case 'S': case 'C':
+                result = @(((unsigned int (*)(id, SEL))imp)(obj, sel));
+                break;
+            case 'q': case 'l':
+                result = @(((long long (*)(id, SEL))imp)(obj, sel));
+                break;
+            case 'Q': case 'L':
+                result = @(((unsigned long long (*)(id, SEL))imp)(obj, sel));
+                break;
+            case 'B':
+                result = @(((BOOL (*)(id, SEL))imp)(obj, sel));
+                break;
+            default:
+                break;
+        }
+    } @catch (NSException *e) {
+        result = nil;
+    }
+    if (rt) free((void *)rt);
+    return result;
+}
+
+/// 扫对象（含 2 层父类）上名字带 battery 的无参 getter，值收集到 out（key 为小写选择器名）
 static void wc_scrapeBattery(id obj, NSMutableDictionary *out, NSMutableArray<NSString *> *found, NSInteger depth) {
     if (!obj || depth > 2) return;
-    Class startCls = object_getClass(obj);
-    Class cls = startCls;
+    Class cls = object_getClass(obj);
     for (NSInteger level = 0; level < 3 && cls; level++, cls = class_getSuperclass(cls)) {
         unsigned int count = 0;
         Method *methods = class_copyMethodList(cls, &count);
+        if (!methods) continue;
         for (unsigned int i = 0; i < count; i++) {
             NSString *selName = NSStringFromSelector(method_getName(methods[i]));
             NSString *lower = selName.lowercaseString;
             if (![lower containsString:@"battery"]) continue;
+            if ([lower hasPrefix:@"set"]) continue;
             if (method_getNumberOfArguments(methods[i]) != 2) continue;
-            id val = wc_call0(obj, selName);
+            id val = wc_callBatteryGetter(obj, methods[i]);
             if ([val isKindOfClass:[NSNumber class]]) {
                 if (!out[lower]) {
                     out[lower] = val;
@@ -95,7 +140,7 @@ static void wc_scrapeBattery(id obj, NSMutableDictionary *out, NSMutableArray<NS
                 wc_scrapeBattery(val, out, found, depth + 1);
             }
         }
-        if (methods) free(methods);
+        free(methods);
     }
 }
 
