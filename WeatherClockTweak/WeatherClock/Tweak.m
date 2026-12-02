@@ -183,6 +183,7 @@ static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
     WeatherClockView *_panel;
     NSTimeInterval _panelBornAt;
     BOOL _panelIsland;
+    BOOL _islandBusy;
     CGFloat _panelCardW;
     NSLayoutConstraint *_islandXCon;
     NSLayoutConstraint *_islandYCon;
@@ -406,21 +407,89 @@ static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
     return CGRectMake(x, y, w, h);
 }
 
-/// 拦截视图总外框 + 分热区：灵动岛模式且开启「点时间」时，岛体与时间块两个区域都响应
+/// 灵动岛是否被系统/其它 App 占用（岛体被撑大或出现岛体内容）
+- (BOOL)wc_islandOccupied {
+    for (UIWindow *w in [UIApplication sharedApplication].windows) {
+        if (w == _win || w.hidden) continue;
+        if ([self wc_scanIslandInView:w depth:0]) return YES;
+    }
+    return NO;
+}
+
+- (BOOL)wc_scanIslandInView:(UIView *)v depth:(NSInteger)depth {
+    if (!v || depth > 8) return NO;
+    if (v.hidden || v.alpha < 0.02) return NO;
+    NSString *cls = [NSStringFromClass([v class]) lowercaseString];
+    if ([cls containsString:@"island"]) {
+        CGRect f = [v convertRect:v.bounds toView:nil];
+        // 岛体空闲时宽度约 126pt；被占用（通话/音乐/计时器等）会变宽，或高度明显变大
+        if (f.origin.y < 110 && (f.size.width > 135 || f.size.height > 50)) return YES;
+    }
+    for (UIView *sub in v.subviews) {
+        if ([self wc_scanIslandInView:sub depth:depth + 1]) return YES;
+    }
+    return NO;
+}
+
+/// 诊断：把岛体区域内类名带 island 的视图记到日志，便于校准占用判定（最多每 6 秒一次）
+- (void)wc_logIslandCandidates {
+    static NSTimeInterval lastLog = 0;
+    NSTimeInterval now = [[NSDate date] timeIntervalSince1970];
+    if (now - lastLog < 6.0) return;
+    lastLog = now;
+    NSMutableString *out = [NSMutableString stringWithFormat:@"island probe:"];
+    for (UIWindow *w in [UIApplication sharedApplication].windows) {
+        if (w == _win || w.hidden) continue;
+        [self wc_collectIslandInView:w depth:0 out:out];
+    }
+    wc_debug_write(out);
+}
+
+- (void)wc_collectIslandInView:(UIView *)v depth:(NSInteger)depth out:(NSMutableString *)out {
+    if (!v || depth > 6) return;
+    if (v.hidden || v.alpha < 0.02) return;
+    NSString *cls = NSStringFromClass([v class]);
+    if ([[cls lowercaseString] containsString:@"island"]) {
+        CGRect f = [v convertRect:v.bounds toView:nil];
+        [out appendFormat:@" %@(%.0f,%.0f,%.0fx%.0f)", cls, f.origin.x, f.origin.y, f.size.width, f.size.height];
+    }
+    for (UIView *sub in v.subviews) [self wc_collectIslandInView:sub depth:depth + 1 out:out];
+}
+
+/// 拦截视图总外框 + 分热区：灵动岛空闲时响应岛体；被占用时让位，改由状态栏时间块响应
 - (CGRect)wc_applyZones {
-    CGRect islandZone = [self wc_zoneRect];
     BOOL island = [WCPPrefs boolForKey:kWCDynamicIsland default:NO];
-    BOOL withTime = island && [WCPPrefs boolForKey:kWCIslandTimeTap default:YES];
-    CGRect unionRect = withTime ? CGRectUnion(islandZone, [self wc_timeRect]) : islandZone;
+    CGRect islandZone = [self wc_zoneRect];
+    CGRect timeZone = [self wc_timeRect];
+    BOOL busy = island ? [self wc_islandOccupied] : NO;
+    BOOL withIsland = island && !busy;
+    BOOL withTime = island ? busy || [WCPPrefs boolForKey:kWCIslandTimeTap default:YES] : NO;
+
+    if (busy != _islandBusy) {
+        _islandBusy = busy;
+        wc_debug_write([NSString stringWithFormat:@"island occupied=%d", busy]);
+    }
+    if (island) [self wc_logIslandCandidates];
+
+    NSMutableArray *rects = [NSMutableArray array];
+    CGRect unionRect = CGRectZero;
+    if (withIsland) { [rects addObject:[NSValue valueWithCGRect:islandZone]]; unionRect = islandZone; }
+    if (withTime) {
+        [rects addObject:[NSValue valueWithCGRect:timeZone]];
+        unionRect = CGRectIsEmpty(unionRect) ? timeZone : CGRectUnion(unionRect, timeZone);
+    }
+    if (!withIsland && !withTime && !island) {   // 非灵动岛模式：沿用状态栏时间块热区
+        [rects addObject:[NSValue valueWithCGRect:timeZone]];
+        unionRect = timeZone;
+    }
     if (_catcher) {
         _catcher.frame = unionRect;
-        NSMutableArray *rects = [NSMutableArray array];
-        [rects addObject:[NSValue valueWithCGRect:CGRectOffset(islandZone, -unionRect.origin.x, -unionRect.origin.y)]];
-        if (withTime) {
-            [rects addObject:[NSValue valueWithCGRect:CGRectOffset([self wc_timeRect], -unionRect.origin.x, -unionRect.origin.y)]];
+        NSMutableArray *local = [NSMutableArray array];
+        for (NSValue *v in rects) {
+            [local addObject:[NSValue valueWithCGRect:CGRectOffset(v.CGRectValue, -unionRect.origin.x, -unionRect.origin.y)]];
         }
         if ([_catcher isKindOfClass:[WCCatcherView class]]) {
-            ((WCCatcherView *)_catcher).zoneRects = rects;
+            ((WCCatcherView *)_catcher).zoneRects = local;
         }
     }
     return unionRect;
@@ -498,6 +567,7 @@ static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
 /// 定时复查：真视图丢失/重建后重新挂载，并同步放行区域
 - (void)wc_reprobeTimeTarget {
     @try {
+        if ([WCPPrefs boolForKey:kWCDynamicIsland default:NO]) [self wc_applyZones];
         [self wc_attachTimeView];
     } @catch (NSException *e) { }
 }
