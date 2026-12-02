@@ -448,10 +448,24 @@
     return col;
 }
 
+- (void)traitCollectionDidChange:(UITraitCollection *)previous {
+    [super traitCollectionDidChange:previous];
+    if (previous && previous.userInterfaceStyle != self.traitCollection.userInterfaceStyle) {
+        [self applyThemeColors];
+    }
+}
+
 - (void)applyThemeColors {
     BOOL custom = [WCPPrefs boolForKey:kWCCustomColor default:NO];
-    UIColor *defaultBg = [UIColor colorWithWhite:0.965 alpha:1];
-    UIColor *defaultTxt = [UIColor colorWithWhite:0.1 alpha:1];
+    // 默认配色跟随系统深浅色：浅色白卡黑字，深色深底白字
+    UIColor *defaultBg = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) {
+        if (t.userInterfaceStyle == UIUserInterfaceStyleDark) return [UIColor colorWithWhite:0.10 alpha:1];
+        return [UIColor colorWithWhite:0.965 alpha:1];
+    }];
+    UIColor *defaultTxt = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) {
+        if (t.userInterfaceStyle == UIUserInterfaceStyleDark) return [UIColor colorWithWhite:0.96 alpha:1];
+        return [UIColor colorWithWhite:0.10 alpha:1];
+    }];
     UIColor *bg = defaultBg;
     UIColor *txt = defaultTxt;
     if (custom) {
