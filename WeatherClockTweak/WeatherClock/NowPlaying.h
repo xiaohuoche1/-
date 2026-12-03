@@ -8,6 +8,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, copy) NSString *artist;
 @property (nonatomic, copy) NSString *album;
+/// 正在播放的 App bundle id（如 com.tencent.qqmusic），拿不到为空
+@property (nonatomic, copy) NSString *bundleId;
 @property (nonatomic, strong, nullable) UIImage *artwork;
 @property (nonatomic, assign) double duration;
 @property (nonatomic, assign) double elapsed;

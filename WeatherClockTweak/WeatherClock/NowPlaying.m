@@ -5,9 +5,11 @@
 
 typedef void (*WCGetInfoFn)(dispatch_queue_t queue, void (^block)(CFDictionaryRef info));
 typedef void (*WCIsPlayingFn)(dispatch_queue_t queue, void (^block)(Boolean playing));
+typedef void (*WCGetClientFn)(dispatch_queue_t queue, void (^block)(id client));
 
 static WCGetInfoFn wc_getInfo = NULL;
 static WCIsPlayingFn wc_isPlaying = NULL;
+static WCGetClientFn wc_getClient = NULL;
 static dispatch_queue_t wc_npQueue = NULL;
 static BOOL wc_mrLoaded = NO;
 
@@ -18,6 +20,7 @@ static void wc_loadMediaRemote(void) {
     if (!h) return;
     wc_getInfo = (WCGetInfoFn)dlsym(h, "MRMediaRemoteGetNowPlayingInfo");
     wc_isPlaying = (WCIsPlayingFn)dlsym(h, "MRMediaRemoteGetNowPlayingApplicationIsPlaying");
+    wc_getClient = (WCGetClientFn)dlsym(h, "MRMediaRemoteGetNowPlayingClient");
     wc_npQueue = dispatch_queue_create("com.jiboteng.weatherclock.nowplaying", DISPATCH_QUEUE_SERIAL);
 }
 
@@ -39,11 +42,22 @@ static void wc_loadMediaRemote(void) {
         dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(nil); });
         return;
     }
+    __block NSString *clientBundle = nil;
+    if (wc_getClient) {
+        wc_getClient(wc_npQueue, ^(id client) {
+            @try {
+                id v = [client valueForKey:@"bundleIdentifier"];
+                if ([v isKindOfClass:[NSString class]] && [(NSString *)v length] > 0) clientBundle = v;
+            } @catch (NSException *e) { }
+        });
+    }
+
     __block CFDictionaryRef info = NULL;
     wc_getInfo(wc_npQueue, ^(CFDictionaryRef d) {
         if (d) info = CFRetain(d);
         dispatch_async(dispatch_get_main_queue(), ^{
             WCNowPlayingItem *item = [self itemFromDictionary:(__bridge NSDictionary *)info];
+            if (item && item.bundleId.length == 0 && clientBundle.length > 0) item.bundleId = clientBundle;
             if (info) CFRelease(info);
             if (completion) completion(item);
         });
@@ -62,6 +76,9 @@ static void wc_loadMediaRemote(void) {
     it.title = title ?: @"";
     it.artist = artist ?: @"";
     it.album = album ?: @"";
+    it.bundleId = [self stringIn:d keys:@[@"kMRMediaRemoteNowPlayingInfoClientBundleIdentifier",
+                                          @"kMRMediaRemoteNowPlayingInfoBundleIdentifier",
+                                          @"ClientBundleIdentifier"]] ?: @"";
 
     NSNumber *elapsed = [self numberIn:d keys:@[@"kMRMediaRemoteNowPlayingInfoElapsedTime", @"ElapsedTime"]];
     NSNumber *duration = [self numberIn:d keys:@[@"kMRMediaRemoteNowPlayingInfoDuration", @"Duration"]];

@@ -863,13 +863,29 @@
             NSRange r = [item.artist rangeOfString:sep];
             if (r.location != NSNotFound) { sepR = r; break; }
         }
+        // 按播放来源 App 判断：汽水/QQ/酷狗/网易云这类把「当前歌词行」塞进标题字段
+        NSString *bundle = [(item.bundleId ?: @"") lowercaseString];
+        BOOL appLyricInTitle = ([bundle containsString:@"qqmusic"] || [bundle containsString:@"soda"] ||
+                                [bundle containsString:@"qishui"] || [bundle containsString:@"kugou"] ||
+                                [bundle containsString:@"163"] || [bundle containsString:@"netease"] ||
+                                [bundle containsString:@"douyin"]);
         BOOL artistIsSong = (sepR.location != NSNotFound);
+        // 识别不到 App 时用内容兜底：标题短且带歌词标点、歌手又没分隔符，就认为标题是歌词
+        BOOL titleLooksLikeLyric = NO;
+        if (bundle.length == 0 && !artistIsSong && item.artist.length > 0 && item.title.length > 0 && item.title.length <= 30) {
+            NSCharacterSet *punct = [NSCharacterSet characterSetWithCharactersInString:@"，,。？！?!"];
+            titleLooksLikeLyric = ([item.title rangeOfCharacterFromSet:punct].location != NSNotFound);
+        }
+        BOOL swap = artistIsSong || appLyricInTitle || titleLooksLikeLyric;
         NSString *topText = nil;
         NSString *bottomText = nil;
-        if (artistIsSong && item.title.length > 0) {
+        if (swap && item.title.length > 0) {
             // 上：破折号前的歌名部分（去掉歌手）；下：当前歌词行
-            NSString *songPart = [[item.artist substringToIndex:sepR.location]
-                                  stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            NSString *songPart = nil;
+            if (sepR.location != NSNotFound) {
+                songPart = [[item.artist substringToIndex:sepR.location]
+                            stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            }
             topText = (songPart.length > 0) ? songPart : item.artist;
             bottomText = item.title;
         } else {
