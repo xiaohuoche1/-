@@ -63,7 +63,10 @@
 @property (nonatomic, strong) NSArray<UIView *> *waveBars;
 @property (nonatomic, copy) NSString *lastSongKey;
 @property (nonatomic, strong) NSTimer *npTimer;
+- (void)wc_setLyricText:(NSString *)text duration:(NSTimeInterval)suggested;
 @property (nonatomic, assign) NSInteger lyricToken;
+@property (nonatomic, assign) double npLineEst;
+@property (nonatomic, assign) double npLineStart;
 @property (nonatomic, strong) UIView *brightnessFill;
 @property (nonatomic, strong) UIView *volumeFill;
 @property (nonatomic, strong) UILabel *brightnessPct;
@@ -885,14 +888,22 @@
         }
 
         if (newSong) {
-            // 歌词行变了（QQ 音乐会随播放句更新）就重扫一次，保证每句都从起点开始
-            [s wc_setLyricText:bottomText];
+            // QQ 音乐每唱一句就换一次标题字段，用上一句的实际停留时长估这一句的扫光时长
+            double now = CFAbsoluteTimeGetCurrent();
+            if (s.npLineStart > 0) {
+                double delta = now - s.npLineStart;
+                if (delta >= 1.0 && delta <= 12.0) {
+                    s.npLineEst = (s.npLineEst > 0) ? (s.npLineEst * 0.6 + delta * 0.4) : delta;
+                }
+            }
+            s.npLineStart = now;
+            [s wc_setLyricText:bottomText duration:s.npLineEst];
         }
         [s wc_startMusicAnim];
     }];
 }
 
-- (void)wc_setLyricText:(NSString *)text {
+- (void)wc_setLyricText:(NSString *)text duration:(NSTimeInterval)suggested {
     self.lyricBaseLabel.text = text;
     self.lyricHiLabel.text = text;
     self.lyricToken += 1;
@@ -901,7 +912,9 @@
     [self layoutIfNeeded];
 
     CGFloat full = MAX(1.0, self.lyricBox.bounds.size.width);
-    NSTimeInterval dur = MAX(2.6, MIN(9.0, text.length * 0.16));
+    // 优先用实测的「一句歌词停留时长」；没有实测就按字数估（每字 0.30 秒）
+    NSTimeInterval dur = (suggested > 0.5) ? suggested : MAX(2.6, MIN(9.0, text.length * 0.30));
+    dur = MAX(2.0, MIN(10.0, dur));
     // 提前量 0.01 秒：起点几乎从 0 开始，剩下时间线性扫完
     CGFloat lead = MIN(0.55, 0.01 / dur);
     self.lyricClipW.constant = full * lead;
