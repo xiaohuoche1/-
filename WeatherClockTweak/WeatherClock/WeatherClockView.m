@@ -852,9 +852,22 @@
         BOOL newSong = (s.lastSongKey == nil) || ![key isEqualToString:s.lastSongKey];
         s.lastSongKey = key;
 
-        // 上：歌曲名；下：歌词行（没有歌词接口时用歌手/专辑，且不与歌名重复）
-        NSString *song = (item.title.length > 0) ? item.title : item.artist;
-        s.songTitleLabel.text = (song.length > 0) ? song : @"正在播放";
+        // QQ 音乐：标题字段放的是「当前歌词行」，艺术家字段是「歌名 - 歌手」；
+        // 苹果音乐相反。按内容特征判断，保证上面永远是歌名、下面永远是歌词行。
+        BOOL artistIsSong = ([item.artist rangeOfString:@" - "].location != NSNotFound ||
+                             [item.artist rangeOfString:@"－"].location != NSNotFound);
+        NSString *topText = nil;
+        NSString *bottomText = nil;
+        if (artistIsSong && item.title.length > 0) {
+            topText = item.artist;      // 上：歌名
+            bottomText = item.title;    // 下：当前歌词行
+        } else {
+            topText = (item.title.length > 0) ? item.title : item.artist;
+            bottomText = (item.artist.length > 0 && ![item.artist isEqualToString:topText]) ? item.artist : nil;
+            if (!bottomText && item.album.length > 0) bottomText = item.album;
+            if (!bottomText) bottomText = @"♪";
+        }
+        s.songTitleLabel.text = (topText.length > 0) ? topText : @"正在播放";
 
         UIImage *fallback = [UIImage systemImageNamed:@"music.note"];
         if (item.artwork) {
@@ -864,13 +877,8 @@
         }
 
         if (newSong) {
-            // 苹果不开放逐句歌词时间轴，这里用歌手名做同款扫光；拿到歌名/歌手变化才重置
-            NSString *line = nil;
-            if (item.artist.length > 0 && ![item.artist isEqualToString:song]) line = item.artist;
-            else if (item.album.length > 0) line = item.album;
-            else if (![item.title isEqualToString:song]) line = item.title;
-            else line = @"♪";
-            [s wc_setLyricText:line];
+            // 歌词行变了（QQ 音乐会随播放句更新）就重扫一次，保证每句都从起点开始
+            [s wc_setLyricText:bottomText];
         }
         [s wc_startMusicAnim];
     }];
