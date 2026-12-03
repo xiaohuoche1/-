@@ -773,7 +773,7 @@
         [art.widthAnchor constraintEqualToConstant:32.0],
         [art.heightAnchor constraintEqualToConstant:32.0],
 
-        [title.centerYAnchor constraintEqualToAnchor:pill.centerYAnchor constant:-7.0],
+        [title.topAnchor constraintEqualToAnchor:pill.topAnchor constant:7.0],
         [title.leadingAnchor constraintEqualToAnchor:art.trailingAnchor constant:7.0],
         [title.trailingAnchor constraintEqualToAnchor:wave.leadingAnchor constant:-7.0],
 
@@ -852,7 +852,9 @@
         BOOL newSong = (s.lastSongKey == nil) || ![key isEqualToString:s.lastSongKey];
         s.lastSongKey = key;
 
-        s.songTitleLabel.text = (item.title.length > 0) ? item.title : item.artist;
+        // 上：歌曲名；下：歌词行（没有歌词接口时用歌手/专辑，且不与歌名重复）
+        NSString *song = (item.title.length > 0) ? item.title : item.artist;
+        s.songTitleLabel.text = (song.length > 0) ? song : @"正在播放";
 
         UIImage *fallback = [UIImage systemImageNamed:@"music.note"];
         if (item.artwork) {
@@ -863,7 +865,11 @@
 
         if (newSong) {
             // 苹果不开放逐句歌词时间轴，这里用歌手名做同款扫光；拿到歌名/歌手变化才重置
-            NSString *line = (item.artist.length > 0) ? item.artist : item.title;
+            NSString *line = nil;
+            if (item.artist.length > 0 && ![item.artist isEqualToString:song]) line = item.artist;
+            else if (item.album.length > 0) line = item.album;
+            else if (![item.title isEqualToString:song]) line = item.title;
+            else line = @"♪";
             [s wc_setLyricText:line];
         }
         [s wc_startMusicAnim];
