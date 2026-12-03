@@ -902,8 +902,8 @@
 
     CGFloat full = MAX(1.0, self.lyricBox.bounds.size.width);
     NSTimeInterval dur = MAX(2.6, MIN(9.0, text.length * 0.16));
-    // 扫光提前 0.30 秒：起点先补 0.3 秒的进度，剩下的时间线性扫完
-    CGFloat lead = MIN(0.55, 0.30 / dur);
+    // 提前量 0.01 秒：起点几乎从 0 开始，剩下时间线性扫完
+    CGFloat lead = MIN(0.55, 0.01 / dur);
     self.lyricClipW.constant = full * lead;
     [self.musicPill layoutIfNeeded];
     __weak typeof(self) weakSelf = self;
