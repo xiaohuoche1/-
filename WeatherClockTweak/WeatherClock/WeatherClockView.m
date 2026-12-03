@@ -854,13 +854,21 @@
 
         // QQ 音乐：标题字段放的是「当前歌词行」，艺术家字段是「歌名 - 歌手」；
         // 苹果音乐相反。按内容特征判断，保证上面永远是歌名、下面永远是歌词行。
-        BOOL artistIsSong = ([item.artist rangeOfString:@" - "].location != NSNotFound ||
-                             [item.artist rangeOfString:@"－"].location != NSNotFound);
+        // 分隔符不止 “-”：QQ 音乐常用全角破折号「—」，网易云用「-」或「－」
+        NSRange sepR = NSMakeRange(NSNotFound, 0);
+        for (NSString *sep in @[@" — ", @"—", @"–", @"－", @" - "]) {
+            NSRange r = [item.artist rangeOfString:sep];
+            if (r.location != NSNotFound) { sepR = r; break; }
+        }
+        BOOL artistIsSong = (sepR.location != NSNotFound);
         NSString *topText = nil;
         NSString *bottomText = nil;
         if (artistIsSong && item.title.length > 0) {
-            topText = item.artist;      // 上：歌名
-            bottomText = item.title;    // 下：当前歌词行
+            // 上：破折号前的歌名部分（去掉歌手）；下：当前歌词行
+            NSString *songPart = [[item.artist substringToIndex:sepR.location]
+                                  stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            topText = (songPart.length > 0) ? songPart : item.artist;
+            bottomText = item.title;
         } else {
             topText = (item.title.length > 0) ? item.title : item.artist;
             bottomText = (item.artist.length > 0 && ![item.artist isEqualToString:topText]) ? item.artist : nil;
