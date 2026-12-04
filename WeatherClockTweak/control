@@ -1,6 +1,6 @@
 Package: com.jiboteng.weatherclock
 Name: 时间卡片
-Version: 2.4.3
+Version: 2.4.4
 Architecture: iphoneos-arm64e
 Section: Tweaks
 Depends: mobilesubstrate, firmware (>= 15.0)

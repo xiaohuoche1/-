@@ -156,32 +156,6 @@ static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
 }
 
 
-/// 抓一张全屏图（含壁纸、桌面图标、下层 App），给卡片的“透背景玻璃”用
-static UIImage *wc_screenSnapshot(void) {
-    static CGImageRef (*createFn)(void) = NULL;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        void *h = dlopen("/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore", RTLD_LAZY);
-        if (h) {
-            createFn = (CGImageRef (*)(void))dlsym(h, "UICreateScreenImage");
-            if (!createFn) createFn = (CGImageRef (*)(void))dlsym(h, "_UICreateScreenImage");
-        }
-        if (!createFn) {
-            void *uikit = dlopen("/System/Library/Frameworks/UIKit.framework/UIKit", RTLD_LAZY);
-            if (uikit) createFn = (CGImageRef (*)(void))dlsym(uikit, "UICreateScreenImage");
-        }
-    });
-    if (!createFn) return nil;
-    CGImageRef img = NULL;
-    @try { img = createFn(); } @catch (NSException *e) { img = NULL; }
-    if (!img) return nil;
-    UIImage *ui = [UIImage imageWithCGImage:img
-                                      scale:[UIScreen mainScreen].scale
-                                orientation:UIImageOrientationUp];
-    CGImageRelease(img);
-    return ui;
-}
-
 @implementation WeatherClockController {
     WCCatcherWindow *_win;
     UIView *_catcher;
@@ -819,10 +793,6 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
             _islandWCon.constant = cardW;
             [root layoutIfNeeded];
         }
-        // 抓一张背景图给卡片做真实毛玻璃（跨窗口模糊只有这样才能采到壁纸）
-        UIImage *shot = wc_screenSnapshot();
-        if (shot) [_panel setBackdropSnapshot:shot];
-
         _panel.hidden = NO;
         _panelBornAt = CACurrentMediaTime();
         // 主屏上卡片外的触摸由本窗口吞下，抬手即收起卡片；在 App 内不吞，让触摸照常传下去

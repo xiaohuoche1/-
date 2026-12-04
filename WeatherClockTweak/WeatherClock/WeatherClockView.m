@@ -148,7 +148,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 @property (nonatomic, strong) CAShapeLayer *borderLayer;
 @property (nonatomic, assign) CGFloat borderPerimeter;
 @property (nonatomic, strong) UIColor *textColor;
-@property (nonatomic, strong) UIVisualEffectView *glassView;
+@property (nonatomic, strong) UIView *glassView;
 @property (nonatomic, strong) UIView *glassTint;
 @property (nonatomic, strong) CAShapeLayer *cardStrokeLayer;
 @property (nonatomic, strong) CAGradientLayer *glassHighlight;
@@ -159,9 +159,6 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 @property (nonatomic, strong) CAGradientLayer *glassShine;
 @property (nonatomic, assign) CGFloat shineLastWidth;
 @property (nonatomic, strong) CAShapeLayer *innerRing;
-@property (nonatomic, strong) UIImageView *backdropView;
-@property (nonatomic, strong) UIImage *backdropSnapshot;
-@property (nonatomic, copy) NSString *backdropKey;
 @end
 
 @implementation WeatherClockView
@@ -183,30 +180,21 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     self.layer.shadowRadius = 28;
     self.layer.shadowOffset = CGSizeMake(0, 14);
 
-    // 毛玻璃底：最底层铺系统材质，上面叠一层自定义色（浓度由透明度滑杆控制）
-    UIVisualEffectView *glass = [[UIVisualEffectView alloc]
-                                 initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterial]];
+    // 底色板：纯自绘半透明，能直接透出后面的壁纸/App（跨窗口模糊采不到背景，
+    // 系统材质在独立窗口里只会渲染成一块死灰，所以这里不用 UIVisualEffectView）
+    UIView *glass = [[UIView alloc] init];
     glass.translatesAutoresizingMaskIntoConstraints = NO;
     glass.layer.cornerRadius = kWCCardRadius;
     glass.layer.masksToBounds = YES;
     glass.userInteractionEnabled = NO;
+    glass.backgroundColor = [UIColor clearColor];
     [self addSubview:glass];
     self.glassView = glass;
-
-    // 真实背景：呼出时截一张全屏图，裁出卡片背后那块再模糊，跨窗口也能看到壁纸
-    UIImageView *bd = [[UIImageView alloc] init];
-    bd.translatesAutoresizingMaskIntoConstraints = NO;
-    bd.contentMode = UIViewContentModeScaleAspectFill;
-    bd.clipsToBounds = YES;
-    bd.userInteractionEnabled = NO;
-    bd.hidden = YES;
-    [glass.contentView addSubview:bd];
-    self.backdropView = bd;
 
     UIView *tint = [[UIView alloc] init];
     tint.translatesAutoresizingMaskIntoConstraints = NO;
     tint.userInteractionEnabled = NO;
-    [glass.contentView addSubview:tint];
+    [glass addSubview:tint];
     self.glassTint = tint;
 
     // 顶部高光：玻璃在浅色壁纸/设置页上也能看出层次
@@ -221,14 +209,14 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     hl.locations = @[@0.0, @0.22, @0.48];
     [hlHost.layer addSublayer:hl];
     self.glassHighlight = hl;
-    [glass.contentView addSubview:hlHost];
+    [glass addSubview:hlHost];
 
     // 底部内阴影：玻璃的“厚度”，上亮下暗才有块体感
     CAGradientLayer *shade = [CAGradientLayer layer];
     shade.colors = @[(id)[UIColor colorWithWhite:0.0 alpha:0.0].CGColor,
                      (id)[UIColor colorWithWhite:0.0 alpha:0.085].CGColor];
     shade.locations = @[@0.62, @1.0];
-    [glass.contentView.layer addSublayer:shade];
+    [glass.layer addSublayer:shade];
     self.bottomShade = shade;
 
     [NSLayoutConstraint activateConstraints:@[
@@ -237,20 +225,15 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
         [glass.topAnchor constraintEqualToAnchor:self.topAnchor],
         [glass.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
 
-        [bd.leadingAnchor constraintEqualToAnchor:glass.contentView.leadingAnchor],
-        [bd.trailingAnchor constraintEqualToAnchor:glass.contentView.trailingAnchor],
-        [bd.topAnchor constraintEqualToAnchor:glass.contentView.topAnchor],
-        [bd.bottomAnchor constraintEqualToAnchor:glass.contentView.bottomAnchor],
+        [tint.leadingAnchor constraintEqualToAnchor:glass.leadingAnchor],
+        [tint.trailingAnchor constraintEqualToAnchor:glass.trailingAnchor],
+        [tint.topAnchor constraintEqualToAnchor:glass.topAnchor],
+        [tint.bottomAnchor constraintEqualToAnchor:glass.bottomAnchor],
 
-        [tint.leadingAnchor constraintEqualToAnchor:glass.contentView.leadingAnchor],
-        [tint.trailingAnchor constraintEqualToAnchor:glass.contentView.trailingAnchor],
-        [tint.topAnchor constraintEqualToAnchor:glass.contentView.topAnchor],
-        [tint.bottomAnchor constraintEqualToAnchor:glass.contentView.bottomAnchor],
-
-        [hlHost.leadingAnchor constraintEqualToAnchor:glass.contentView.leadingAnchor],
-        [hlHost.trailingAnchor constraintEqualToAnchor:glass.contentView.trailingAnchor],
-        [hlHost.topAnchor constraintEqualToAnchor:glass.contentView.topAnchor],
-        [hlHost.bottomAnchor constraintEqualToAnchor:glass.contentView.bottomAnchor],
+        [hlHost.leadingAnchor constraintEqualToAnchor:glass.leadingAnchor],
+        [hlHost.trailingAnchor constraintEqualToAnchor:glass.trailingAnchor],
+        [hlHost.topAnchor constraintEqualToAnchor:glass.topAnchor],
+        [hlHost.bottomAnchor constraintEqualToAnchor:glass.bottomAnchor],
     ]];
 
     self.arrowLayer = [CAShapeLayer layer];
@@ -345,80 +328,6 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
                                                         cornerRadius:kWCCardRadius].CGPath;
 
     [self wc_layoutShine];
-    [self wc_updateBackdrop];
-}
-
-- (void)setBackdropSnapshot:(UIImage *)image {
-    _backdropSnapshot = image;
-    self.backdropKey = nil;
-    [self wc_updateBackdrop];
-}
-
-/// 从全屏截图里裁出卡片背后的区域并高斯模糊，做成真正的“透背景”玻璃
-- (void)wc_updateBackdrop {
-    UIImageView *bd = self.backdropView;
-    if (!bd) return;
-    UIImage *shot = self.backdropSnapshot;
-    if (!shot || self.glassView.hidden || self.bounds.size.width < 20.0) {
-        bd.image = nil;
-        bd.hidden = YES;
-        return;
-    }
-    UIView *host = self.window ?: self.superview;
-    if (!host) return;
-
-    CGRect r = [self.superview convertRect:self.frame toView:host];
-    NSString *key = NSStringFromCGRect(CGRectIntegral(r));
-    if (bd.image && [key isEqualToString:self.backdropKey]) return;
-    self.backdropKey = key;
-
-    CGImageRef src = shot.CGImage;
-    if (!src) return;
-    CGFloat pxW = (CGFloat)CGImageGetWidth(src);
-    CGFloat pxH = (CGFloat)CGImageGetHeight(src);
-    CGFloat ptW = host.bounds.size.width;
-    if (ptW <= 0 || pxW <= 0) return;
-    CGFloat ratio = pxW / ptW;
-
-    CGFloat pad = 24.0;
-    CGRect crop = CGRectMake((r.origin.x - pad) * ratio,
-                             (r.origin.y - pad) * ratio,
-                             (r.size.width + pad * 2.0) * ratio,
-                             (r.size.height + pad * 2.0) * ratio);
-    crop = CGRectIntegral(crop);
-    crop = CGRectIntersection(crop, CGRectMake(0, 0, pxW, pxH));
-    if (crop.size.width < 8.0 || crop.size.height < 8.0) return;
-
-    CGImageRef part = CGImageCreateWithImageInRect(src, crop);
-    if (!part) return;
-
-    static CIContext *ctx = nil;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ ctx = [CIContext contextWithOptions:nil]; });
-
-    UIImage *result = nil;
-    @try {
-        CIImage *ci = [CIImage imageWithCGImage:part];
-        CIFilter *blur = [CIFilter filterWithName:@"CIGaussianBlur"];
-        [blur setValue:ci forKey:kCIInputImageKey];
-        [blur setValue:@(15.0 * ratio) forKey:kCIInputRadiusKey];
-        CIImage *out = blur.outputImage;
-        if (out) {
-            CGImageRef cg = [ctx createCGImage:out fromRect:ci.extent];
-            if (cg) {
-                result = [UIImage imageWithCGImage:cg scale:ratio orientation:UIImageOrientationUp];
-                CGImageRelease(cg);
-            }
-        }
-    } @catch (NSException *e) { }
-    CGImageRelease(part);
-
-    if (!result) {
-        bd.hidden = YES;
-        return;
-    }
-    bd.image = result;
-    bd.hidden = NO;
 }
 
 /// 流光带尺寸与动画：只在宽度变化或动画缺失时重建，避免每次布局都跳一下
@@ -426,7 +335,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     CGRect b = self.bounds;
     BOOL on = [WCPPrefs boolForKey:kWCGlassEffect default:YES]
               && [WCPPrefs boolForKey:kWCGlassShine default:YES];
-    if (!on || b.size.width < 40.0 || self.glassView.hidden) {
+    if (!on || b.size.width < 40.0) {
         self.shineHost.hidden = YES;
         [self.glassShine removeAllAnimations];
         self.shineLastWidth = 0;
@@ -900,19 +809,18 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     }
     CGFloat alpha = [self bgAlpha];
     BOOL glassOn = [WCPPrefs boolForKey:kWCGlassEffect default:YES];
-    self.glassView.hidden = !glassOn;
+    self.backgroundColor = [UIColor clearColor];
     if (glassOn) {
-        // 毛玻璃：本身透明，靠上层叠色显色；叠色最多 78%，留出材质透光
-        self.backgroundColor = [UIColor clearColor];
-        CGFloat tintA = alpha * 0.32;
+        // 雾面玻璃：半透明主题色，后面的壁纸/App 直接透过来（可见但不刺眼）
+        CGFloat tintA = MAX(0.55, MIN(0.92, 0.40 + alpha * 0.42));
         self.glassTint.backgroundColor = [bg colorWithAlphaComponent:tintA];
-        self.arrowLayer.fillColor = [bg colorWithAlphaComponent:MAX(0.72, tintA)].CGColor;
+        self.arrowLayer.fillColor = [bg colorWithAlphaComponent:MAX(0.80, tintA)].CGColor;
     } else {
-        self.glassTint.backgroundColor = [UIColor clearColor];
-        self.backgroundColor = [bg colorWithAlphaComponent:alpha];
-        self.arrowLayer.fillColor = self.backgroundColor.CGColor;
+        // 关掉玻璃就是实底，完全挡背景
+        self.glassTint.backgroundColor = [bg colorWithAlphaComponent:MAX(0.96, alpha)];
+        self.arrowLayer.fillColor = bg.CGColor;
     }
-    self.glassHighlight.hidden = !glassOn;
+    self.glassHighlight.hidden = NO;
 
     // 镜面描边：浅色下白得亮、深色下压低，避免发灰
     BOOL darkMode = (self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
