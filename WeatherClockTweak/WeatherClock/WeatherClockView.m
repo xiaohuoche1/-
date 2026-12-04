@@ -1331,8 +1331,18 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
         // 标题明显长于歌手名（歌词是整句），或已经观察到标题在歌内频繁变化，也当歌词处理
         BOOL titleMuchLonger = (item.title.length >= 12 && item.title.length >= item.artist.length + 4);
         BOOL titleIsLyricByLearning = (s.npTitleChanges >= 2);
-        BOOL swap = artistIsSong || appLyricInTitle || titleLooksLikeLyric
-                    || titleMuchLonger || titleIsLyricByLearning;
+
+        // 现实里绝大多数第三方播放器（QQ/酷狗/网易云/汽水）都把「当前歌词行」塞进标题字段，
+        // 只有苹果自带音乐是「标题=歌名、艺术家=歌手」。所以默认按歌词处理，苹果音乐才反过来。
+        BOOL appleMusic = ([bundle containsString:@"mobileipod"] ||
+                           [bundle containsString:@"music.apple"] ||
+                           [bundle containsString:@"com.apple.music"]);
+        // 上面那些特征只用来佐证“标题确实是歌词”，结论对非苹果音乐都成立，所以直接取 YES
+        BOOL swap = appleMusic ? NO : YES;
+        if (!swap && (artistIsSong || appLyricInTitle || titleLooksLikeLyric
+                      || titleMuchLonger || titleIsLyricByLearning)) {
+            swap = YES;   // 万一包名误判成苹果音乐，特征仍可纠正
+        }
         // 手动纠偏：自动判断反了时，用户可在这里强制对调
         if ([WCPPrefs boolForKey:kWCLyricSwap default:NO]) swap = !swap;
         NSString *topText = nil;
