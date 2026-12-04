@@ -1169,21 +1169,22 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     [pill addSubview:wave];
     self.waveBars = bars;
 
-    // 点专辑图：播放 / 暂停；左右滑：上一首 / 下一首；长按：切简约模式
+    // 点专辑图：播放 / 暂停；左滑上一首、右滑下一首；长按：切简约模式
     art.userInteractionEnabled = YES;
     UITapGestureRecognizer *artTap = [[UITapGestureRecognizer alloc] initWithTarget:self
                                                                             action:@selector(wc_togglePlayPause)];
     [art addGestureRecognizer:artTap];
 
+    // 左滑 = 上一首，右滑 = 下一首
+    UISwipeGestureRecognizer *swPrev = [[UISwipeGestureRecognizer alloc] initWithTarget:self
+                                                                                 action:@selector(wc_swipePrev:)];
+    swPrev.direction = UISwipeGestureRecognizerDirectionLeft;
+    [pill addGestureRecognizer:swPrev];
+
     UISwipeGestureRecognizer *swNext = [[UISwipeGestureRecognizer alloc] initWithTarget:self
                                                                                 action:@selector(wc_swipeNext:)];
-    swNext.direction = UISwipeGestureRecognizerDirectionLeft;
+    swNext.direction = UISwipeGestureRecognizerDirectionRight;
     [pill addGestureRecognizer:swNext];
-
-    UISwipeGestureRecognizer *swPrev = [[UISwipeGestureRecognizer alloc] initWithTarget:self
-                                                                                action:@selector(wc_swipePrev:)];
-    swPrev.direction = UISwipeGestureRecognizerDirectionRight;
-    [pill addGestureRecognizer:swPrev];
 
     UILongPressGestureRecognizer *pillLP = [[UILongPressGestureRecognizer alloc] initWithTarget:self
                                                                                          action:@selector(wc_toggleCompact)];
