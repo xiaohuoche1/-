@@ -144,6 +144,7 @@ static void wc_debug_write(NSString *msg) {
 - (void)wc_handleOutsideTouch:(UIEvent *)event;
 - (CGRect)wc_zoneRect;
 - (void)wc_refreshZonePreview;
+- (void)wc_scheduleAutoDismiss;
 @end
 
 /// 设置页每次改动（或点右上角「生效」）都会发这个 Darwin 通知；
@@ -168,6 +169,7 @@ static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
     NSLayoutConstraint *_islandXCon;
     NSLayoutConstraint *_islandYCon;
     NSLayoutConstraint *_islandWCon;
+    NSTimer *_autoDismissTimer;
 }
 
 + (instancetype)shared {
@@ -796,6 +798,7 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
         [_panel refreshPreferences];
         [_panel startTicker];
         if (island) [self wc_animateIslandAppear];
+        [self wc_scheduleAutoDismiss];
     } @catch (NSException *e) {
         if (_panel) { [_panel stopTicker]; [_panel removeFromSuperview]; _panel = nil; }
     }
@@ -806,7 +809,7 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
     UIView *v = touch.view;
     while (v && v != _panel) {
         if ([v isKindOfClass:[UIControl class]]) return NO;
-        if (v.tag == 9901) return NO;
+        if (v.tag == 9901 || v.tag == 9902) return NO;
         v = v.superview;
     }
     return YES;
@@ -901,8 +904,24 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
     }];
 }
 
+- (void)wc_scheduleAutoDismiss {
+    [_autoDismissTimer invalidate];
+    _autoDismissTimer = nil;
+    NSInteger sec = [WCPPrefs integerForKey:kWCAutoDismiss default:0];
+    if (sec <= 0) return;
+    __weak typeof(self) weakSelf = self;
+    _autoDismissTimer = [NSTimer scheduledTimerWithTimeInterval:(NSTimeInterval)sec
+                                                       repeats:NO
+                                                         block:^(NSTimer *t) {
+        __strong typeof(weakSelf) s = weakSelf;
+        if (s) [s hidePanel];
+    }];
+}
+
 - (void)hidePanel {
     if (!_panel) return;
+    [_autoDismissTimer invalidate];
+    _autoDismissTimer = nil;
     _win.captureOutside = NO;
     @try {
         _panel.hidden = YES;

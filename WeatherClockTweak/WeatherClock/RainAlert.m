@@ -25,7 +25,7 @@ static NSString *const kRLTime = @"WCRL_Time";
     if (!url) { completion(nil); return; }
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
     req.timeoutInterval = 8.0;
-    [req setValue:@"WeatherClock/2.3.6" forHTTPHeaderField:@"User-Agent"];
+    [req setValue:@"WeatherClock/2.3.7" forHTTPHeaderField:@"User-Agent"];
     NSURLSessionDataTask *t = [[self wc_session] dataTaskWithRequest:req
         completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err) {
             id json = nil;
@@ -37,17 +37,26 @@ static NSString *const kRLTime = @"WCRL_Time";
     [t resume];
 }
 
-+ (void)requestForCity:(NSString *)city completion:(void (^)(NSInteger))completion {
+/// 从 "2026-12-04T07:12" 取 "07:12"
+static NSString *wc_shortTime(id v) {
+    if (![v isKindOfClass:[NSString class]]) return nil;
+    NSString *s = (NSString *)v;
+    if (s.length >= 5) return [s substringFromIndex:s.length - 5];
+    return s.length ? s : nil;
+}
+
++ (void)requestDailyInfoForCity:(NSString *)city
+                     completion:(void (^)(NSInteger, NSString *_Nullable, NSString *_Nullable))completion {
     NSString *name = [city stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (name.length == 0) {
-        dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(-1); });
+        dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(-1, nil, nil); });
         return;
     }
-    void (^done)(NSInteger) = ^(NSInteger m) {
-        dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(m); });
+    void (^done)(NSInteger, NSString *, NSString *) = ^(NSInteger m, NSString *rise, NSString *set) {
+        dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(m, rise, set); });
     };
 
-    // 缓存坐标 24 小时，避免每次呼出卡片都做一次地理编码
+    // 坐标缓存 24 小时，避免每次呼出都做地理编码
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
     NSString *cachedCity = [d stringForKey:kRLCity];
     double lat = [d doubleForKey:kRLLat];
@@ -56,28 +65,40 @@ static NSString *const kRLTime = @"WCRL_Time";
     BOOL cacheOK = [cachedCity isEqualToString:name] && lat != 0.0 && lon != 0.0
                    && ([[NSDate date] timeIntervalSince1970] - ts) < 86400.0;
 
-    void (^fetchForecast)(double, double) = ^(double la, double lo) {
+    void (^fetchDaily)(double, double) = ^(double la, double lo) {
         NSString *u = [NSString stringWithFormat:
             @"https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
-            @"&minutely_15=precipitation&forecast_minutely_15=4&timezone=Asia%%2FShanghai",
+            @"&minutely_15=precipitation&forecast_minutely_15=4"
+            @"&daily=sunrise,sunset&forecast_days=1&timezone=Asia%%2FShanghai",
             la, lo];
         [self wc_get:u completion:^(id json) {
-            if (![json isKindOfClass:[NSDictionary class]]) { done(-1); return; }
+            if (![json isKindOfClass:[NSDictionary class]]) { done(-1, nil, nil); return; }
+
+            NSInteger found = -1;
             NSDictionary *m15 = json[@"minutely_15"];
             NSArray *arr = [m15 isKindOfClass:[NSDictionary class]] ? m15[@"precipitation"] : nil;
-            if (![arr isKindOfClass:[NSArray class]] || arr.count == 0) { done(-1); return; }
-            NSInteger found = -1;
-            for (NSInteger i = 0; i < (NSInteger)arr.count && i < 4; i++) {
-                id v = arr[i];
-                double mm = [v isKindOfClass:[NSNumber class]] ? [v doubleValue] : 0.0;
-                if (mm > 0.05) { found = i * 15; break; }
+            if ([arr isKindOfClass:[NSArray class]]) {
+                for (NSInteger i = 0; i < (NSInteger)arr.count && i < 4; i++) {
+                    id v = arr[i];
+                    double mm = [v isKindOfClass:[NSNumber class]] ? [v doubleValue] : 0.0;
+                    if (mm > 0.05) { found = i * 15; break; }
+                }
             }
-            done(found);
+
+            NSString *rise = nil, *set = nil;
+            NSDictionary *daily = json[@"daily"];
+            if ([daily isKindOfClass:[NSDictionary class]]) {
+                NSArray *ra = daily[@"sunrise"];
+                NSArray *sa = daily[@"sunset"];
+                if ([ra isKindOfClass:[NSArray class]] && ra.count) rise = wc_shortTime(ra[0]);
+                if ([sa isKindOfClass:[NSArray class]] && sa.count) set = wc_shortTime(sa[0]);
+            }
+            done(found, rise, set);
         }];
     };
 
     if (cacheOK) {
-        fetchForecast(lat, lon);
+        fetchDaily(lat, lon);
         return;
     }
 
@@ -88,10 +109,10 @@ static NSString *const kRLTime = @"WCRL_Time";
     [self wc_get:geo completion:^(id json) {
         NSArray *results = [json isKindOfClass:[NSDictionary class]] ? json[@"results"] : nil;
         NSDictionary *first = ([results isKindOfClass:[NSArray class]] && results.count > 0) ? results[0] : nil;
-        if (![first isKindOfClass:[NSDictionary class]]) { done(-1); return; }
+        if (![first isKindOfClass:[NSDictionary class]]) { done(-1, nil, nil); return; }
         double la = [first[@"latitude"] doubleValue];
         double lo = [first[@"longitude"] doubleValue];
-        if (la == 0.0 && lo == 0.0) { done(-1); return; }
+        if (la == 0.0 && lo == 0.0) { done(-1, nil, nil); return; }
 
         NSUserDefaults *dd = [NSUserDefaults standardUserDefaults];
         [dd setObject:name forKey:kRLCity];
@@ -100,7 +121,7 @@ static NSString *const kRLTime = @"WCRL_Time";
         [dd setDouble:[[NSDate date] timeIntervalSince1970] forKey:kRLTime];
         [dd synchronize];
 
-        fetchForecast(la, lo);
+        fetchDaily(la, lo);
     }];
 }
 

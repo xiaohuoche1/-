@@ -17,9 +17,10 @@ WeatherClock_FILES = \
 	WeatherClock/SpeedMonitor.m \
 	WeatherClock/BatteryInfo.m \
 	WeatherClock/NowPlaying.m \
-	WeatherClock/RainAlert.m
+	WeatherClock/RainAlert.m \
+	WeatherClock/DeviceStatus.m
 
-WeatherClock_FRAMEWORKS = UIKit Foundation CoreFoundation QuartzCore IOKit CoreLocation
+WeatherClock_FRAMEWORKS = UIKit Foundation CoreFoundation QuartzCore IOKit CoreLocation SystemConfiguration
 WeatherClock_LIBRARIES = sqlite3
 WeatherClock_CFLAGS = -fobjc-arc -fno-exceptions -fno-rtti -Wno-unused-parameter -Wno-deprecated-declarations
 

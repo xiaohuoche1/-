@@ -35,6 +35,12 @@ typedef void (^WCWeatherCompletion)(WCCurrentCondition * _Nullable condition, NS
 /// 按设置填写的天气城市取天气（当前天气 + 未来三天预报 + 体感温度）；完成回调回主线程
 - (void)requestLocationAndWeather:(WCWeatherCompletion)completion;
 
+/// 指定城市取天气（多城市轮播用）；completion 回主线程
+- (void)requestWeatherForCity:(NSString *)city completion:(WCWeatherCompletion)completion;
+
+/// 丢弃缓存（手动刷新用）；传 nil 清全部
+- (void)clearCacheForCity:(nullable NSString *)city;
+
 @end
 
 NS_ASSUME_NONNULL_END

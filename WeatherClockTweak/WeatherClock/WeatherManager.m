@@ -33,10 +33,22 @@ static const NSTimeInterval WCCacheTTL = 600;
 #pragma mark - 对外入口
 
 - (void)requestLocationAndWeather:(WCWeatherCompletion)completion {
-    self.pending = completion;
-
     NSString *city = [[WCPPrefs stringForKey:kWCWeatherCity default:@""]
                       stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    [self requestWeatherForCity:city completion:completion];
+}
+
+- (void)clearCacheForCity:(NSString *)city {
+    if (city.length == 0 || [self.cachedCity isEqualToString:city]) {
+        self.cached = nil;
+        self.cachedCity = nil;
+    }
+}
+
+- (void)requestWeatherForCity:(NSString *)city completion:(WCWeatherCompletion)completion {
+    self.pending = completion;
+
+    city = [city stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 
     // 缓存有效期内、且对应同一城市才复用；改城市后丢弃旧缓存重新请求
     BOOL cacheHit = self.cached

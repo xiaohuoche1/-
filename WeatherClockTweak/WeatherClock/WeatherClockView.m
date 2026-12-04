@@ -4,6 +4,7 @@
 #import "BatteryInfo.h"
 #import "NowPlaying.h"
 #import "RainAlert.h"
+#import "DeviceStatus.h"
 #import <sys/sysctl.h>
 #import <math.h>
 
@@ -46,11 +47,21 @@
 @property (nonatomic, strong) UILabel *batteryLabel;
 @property (nonatomic, strong) UILabel *updateLabel;
 @property (nonatomic, strong) UILabel *deviceInfoLabel;
+@property (nonatomic, strong) UILabel *sunLabel;
+@property (nonatomic, strong) UILabel *statusLabel;
+@property (nonatomic, strong) UILabel *resourceLabel;
+@property (nonatomic, copy) NSString *activeWeatherCity;
+@property (nonatomic, assign) NSInteger rotateIndex;
+@property (nonatomic, strong) NSTimer *rotateTimer;
+@property (nonatomic, copy) NSString *rotateConfigKey;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, WCCurrentCondition *> *cityConditionCache;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *cityConditionTime;
 @property (nonatomic, strong) UILabel *rainLabel;
 @property (nonatomic, strong) UILabel *chargeETALabel;
 @property (nonatomic, assign) BOOL compactMode;
 @property (nonatomic, assign) CGFloat panStartValue;
 @property (nonatomic, assign) NSInteger rainMinutes;
+@property (nonatomic, assign) NSInteger statusTick;
 
 // 日期行两侧的亮度 / 音量竖条
 @property (nonatomic, strong) UIView *brightnessPill;
@@ -70,6 +81,12 @@
 @property (nonatomic, copy) NSString *lastSongKey;
 @property (nonatomic, strong) NSTimer *npTimer;
 - (void)wc_setLyricText:(NSString *)text duration:(NSTimeInterval)suggested;
+- (NSString *)wc_cityForIndex:(NSInteger)idx;
+- (void)wc_startRotationIfNeeded;
+- (void)wc_stopRotation;
+- (void)wc_manualRefreshWeather;
+- (void)refreshStatusLine;
+- (void)refreshResourceLine;
 @property (nonatomic, assign) NSInteger lyricToken;
 @property (nonatomic, assign) double npLineEst;
 @property (nonatomic, assign) double npLineStart;
@@ -406,6 +423,22 @@
     self.updateLabel.textAlignment = NSTextAlignmentRight;
     [self.bottomStack addArrangedSubview:self.updateLabel];
 
+    // 设备状态：闹钟 / 低电量模式 / 个人热点（有内容才显示）
+    self.statusLabel = [self makeLabel];
+    self.statusLabel.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightMedium];
+    self.statusLabel.textColor = [UIColor systemOrangeColor];
+    self.statusLabel.textAlignment = NSTextAlignmentCenter;
+    self.statusLabel.hidden = YES;
+    [self.mainStack addArrangedSubview:self.statusLabel];
+
+    // 存储 / 内存剩余
+    self.resourceLabel = [self makeLabel];
+    self.resourceLabel.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightMedium];
+    self.resourceLabel.textColor = [UIColor colorWithWhite:0.45 alpha:1];
+    self.resourceLabel.textAlignment = NSTextAlignmentCenter;
+    self.resourceLabel.hidden = YES;
+    [self.mainStack addArrangedSubview:self.resourceLabel];
+
     // 最底部一行：机型 · iOS 版本（设置里可手填，留空自动读取）
     self.deviceInfoLabel = [self makeLabel];
     self.deviceInfoLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
@@ -451,6 +484,17 @@
     self.dressLabel.adjustsFontSizeToFitWidth = NO;
     [self.weatherContainer addArrangedSubview:self.dressLabel];
 
+    // 日出日落（有数据才显示，双击天气行可手动刷新）
+    self.sunLabel = [self makeLabel];
+    self.sunLabel.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightMedium];
+    self.sunLabel.textColor = [UIColor colorWithWhite:0.5 alpha:1];
+    self.sunLabel.textAlignment = NSTextAlignmentCenter;
+    self.sunLabel.numberOfLines = 1;
+    self.sunLabel.adjustsFontSizeToFitWidth = YES;
+    self.sunLabel.minimumScaleFactor = 0.75;
+    self.sunLabel.hidden = YES;
+    [self.weatherContainer addArrangedSubview:self.sunLabel];
+
     // 未来一小时降雨提醒（有雨才显示）
     self.rainLabel = [self makeLabel];
     self.rainLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightSemibold];
@@ -463,6 +507,14 @@
     [self.weatherContainer addArrangedSubview:self.rainLabel];
 
     [self.mainStack addArrangedSubview:self.weatherContainer];
+
+    // 双击天气区：手动刷新（tag 供 Tweak 侧放行触摸）
+    self.weatherContainer.tag = 9902;
+    self.weatherContainer.userInteractionEnabled = YES;
+    UITapGestureRecognizer *dblTap = [[UITapGestureRecognizer alloc] initWithTarget:self
+                                                                            action:@selector(wc_manualRefreshWeather)];
+    dblTap.numberOfTapsRequired = 2;
+    [self.weatherContainer addGestureRecognizer:dblTap];
 }
 
 - (UIView *)makeDayColumn {
@@ -567,6 +619,8 @@
     self.updateLabel.textColor = weak;
     self.deviceInfoLabel.textColor = weak;
     self.dressLabel.textColor = weak;
+    self.sunLabel.textColor = weak;
+    self.resourceLabel.textColor = weak;
     for (UILabel *l in self.forecastWeekLabels) l.textColor = weak;
     for (UILabel *l in self.forecastCondLabels) l.textColor = txt;
     for (UILabel *l in self.forecastTempLabels) l.textColor = sub;
@@ -1250,6 +1304,9 @@ static BOOL wc_setHUDVolume(double v) {
     self.forecastStack.hidden = YES;
     self.dressLabel.hidden = YES;
     self.rainLabel.hidden = YES;
+    self.sunLabel.hidden = YES;
+    self.statusLabel.hidden = YES;
+    self.resourceLabel.hidden = YES;
     self.holidayLabel.hidden = YES;
     self.customHolidayLabel.hidden = YES;
     self.customHoliday2Label.hidden = YES;
@@ -1347,17 +1404,27 @@ static NSString *wc_currentSolarTerm(NSDate *now) {
 }
 
 - (void)refreshRainAlertForCity:(NSString *)city {
-    BOOL on = [WCPPrefs boolForKey:kWCShowRainAlert default:YES];
-    if (!on || city.length == 0 || self.compactMode) {
+    BOOL rainOn = [WCPPrefs boolForKey:kWCShowRainAlert default:YES];
+    BOOL sunOn = [WCPPrefs boolForKey:kWCShowSunTime default:YES];
+    if ((!rainOn && !sunOn) || city.length == 0 || self.compactMode) {
         self.rainLabel.hidden = YES;
+        self.sunLabel.hidden = YES;
         return;
     }
     __weak typeof(self) weakSelf = self;
-    [WCRainAlert requestForCity:city completion:^(NSInteger m) {
+    [WCRainAlert requestDailyInfoForCity:city completion:^(NSInteger m, NSString *rise, NSString *set) {
         WeatherClockView *s = weakSelf;
         if (!s) return;
+
+        if (sunOn && rise.length && set.length) {
+            s.sunLabel.text = [NSString stringWithFormat:@"日出 %@ · 日落 %@", rise, set];
+            s.sunLabel.hidden = s.compactMode || s.weatherContainer.hidden;
+        } else {
+            s.sunLabel.hidden = YES;
+        }
+
         s.rainMinutes = m;
-        if (m < 0 || m >= 60) {
+        if (!rainOn || m < 0 || m >= 60) {
             s.rainLabel.hidden = YES;
             return;
         }
@@ -1367,6 +1434,118 @@ static NSString *wc_currentSolarTerm(NSDate *now) {
             s.rainLabel.text = [NSString stringWithFormat:@"约 %ld 分钟后有雨", (long)m];
         }
         s.rainLabel.hidden = s.compactMode || s.weatherContainer.hidden;
+    }];
+}
+
+#pragma mark - 状态行 / 资源行 / 多城市轮播
+
+- (void)refreshStatusLine {
+    if (self.compactMode) { self.statusLabel.hidden = YES; return; }
+    if (![WCPPrefs boolForKey:kWCShowStatusLine default:YES]) {
+        self.statusLabel.hidden = YES;
+        return;
+    }
+    NSMutableArray<NSString *> *parts = [NSMutableArray array];
+    if ([WCPPrefs boolForKey:kWCShowAlarm default:YES]) {
+        NSString *alarm = [WCDeviceStatus nextAlarmText];
+        if (alarm.length) [parts addObject:alarm];
+    }
+    if ([WCPPrefs boolForKey:kWCShowPowerState default:YES]) {
+        if ([WCDeviceStatus isLowPowerMode]) [parts addObject:@"低电量模式"];
+        if ([WCDeviceStatus isPersonalHotspotActive]) [parts addObject:@"热点开启"];
+    }
+    if (parts.count == 0) {
+        self.statusLabel.hidden = YES;
+        return;
+    }
+    self.statusLabel.text = [parts componentsJoinedByString:@" · "];
+    self.statusLabel.hidden = NO;
+}
+
+- (void)refreshResourceLine {
+    if (self.compactMode) { self.resourceLabel.hidden = YES; return; }
+    if (![WCPPrefs boolForKey:kWCShowResource default:YES]) {
+        self.resourceLabel.hidden = YES;
+        return;
+    }
+    NSMutableArray<NSString *> *parts = [NSMutableArray array];
+    NSString *st = [WCDeviceStatus storageText];
+    NSString *mem = [WCDeviceStatus memoryText];
+    if (st.length) [parts addObject:st];
+    if (mem.length) [parts addObject:mem];
+    if (parts.count == 0) {
+        self.resourceLabel.hidden = YES;
+        return;
+    }
+    self.resourceLabel.text = [parts componentsJoinedByString:@" · "];
+    self.resourceLabel.hidden = NO;
+}
+
+/// 轮播城市：index 0 = 主城市，1 = 第二城市
+- (NSString *)wc_cityForIndex:(NSInteger)idx {
+    NSString *c1 = [[WCPPrefs stringForKey:kWCWeatherCity default:@""]
+                    stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSString *c2 = [[WCPPrefs stringForKey:kWCWeatherCity2 default:@""]
+                    stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (idx == 1 && c2.length) return c2;
+    return c1;
+}
+
+- (void)wc_startRotationIfNeeded {
+    BOOL on = [WCPPrefs boolForKey:kWCWeatherRotate default:NO];
+    NSString *c2 = [[WCPPrefs stringForKey:kWCWeatherCity2 default:@""]
+                    stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSString *key = [NSString stringWithFormat:@"%d|%@", on ? 1 : 0, c2];
+    // 配置没变就别重建定时器，否则每次刷新都会把轮播计时清零
+    if (self.rotateTimer && [key isEqualToString:self.rotateConfigKey]) return;
+    self.rotateConfigKey = key;
+
+    [self wc_stopRotation];
+    if (!on || c2.length == 0) {
+        self.rotateIndex = 0;
+        self.activeWeatherCity = nil;
+        return;
+    }
+    if (self.rotateIndex > 1) self.rotateIndex = 0;
+    self.activeWeatherCity = [self wc_cityForIndex:self.rotateIndex];
+
+    __weak typeof(self) weakSelf = self;
+    self.rotateTimer = [NSTimer scheduledTimerWithTimeInterval:20.0 repeats:YES block:^(NSTimer *t) {
+        __strong typeof(weakSelf) s = weakSelf;
+        if (!s) return;
+        if (![WCPPrefs boolForKey:kWCWeatherRotate default:NO]) { [s wc_stopRotation]; return; }
+        s.rotateIndex = (s.rotateIndex + 1) % 2;
+        s.activeWeatherCity = [s wc_cityForIndex:s.rotateIndex];
+        [s fetchWeather];
+    }];
+}
+
+- (void)wc_stopRotation {
+    [self.rotateTimer invalidate];
+    self.rotateTimer = nil;
+}
+
+/// 双击天气区：强制重新拉一次天气
+- (void)wc_manualRefreshWeather {
+    if (self.weatherContainer.hidden) return;
+    NSString *city = self.activeWeatherCity.length ? self.activeWeatherCity : [self wc_cityForIndex:0];
+    if (city.length == 0) return;
+
+    self.weatherNowLabel.text = @"正在刷新…";
+    [[WeatherManager shared] clearCacheForCity:city];
+    [self.cityConditionCache removeObjectForKey:city];
+    [self.cityConditionTime removeObjectForKey:city];
+
+    __weak typeof(self) weakSelf = self;
+    [[WeatherManager shared] requestWeatherForCity:city completion:^(WCCurrentCondition *c, NSError *e) {
+        WeatherClockView *s = weakSelf;
+        if (!s) return;
+        if (c) {
+            s.condition = c;
+            [s.cityConditionCache setObject:c forKey:city];
+            [s.cityConditionTime setObject:@([[NSDate date] timeIntervalSince1970]) forKey:city];
+        }
+        [s refreshPreferences];
     }];
 }
 
@@ -1389,8 +1568,7 @@ static NSString *wc_currentSolarTerm(NSDate *now) {
 
     // 天气区块：开关开启且填了天气城市才显示
     BOOL showWeather = [WCPPrefs boolForKey:kWCShowWeather default:NO];
-    NSString *wCity = [[WCPPrefs stringForKey:kWCWeatherCity default:@""]
-                       stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSString *wCity = self.activeWeatherCity.length ? self.activeWeatherCity : [self wc_cityForIndex:0];
     BOOL weatherOn = showWeather && (wCity.length > 0);
     self.weatherContainer.hidden = !weatherOn;
     if (weatherOn) [self refreshWeather];
@@ -1462,6 +1640,9 @@ static NSString *wc_currentSolarTerm(NSDate *now) {
     [self refreshChargeETA];
     [self applyCardScale];
     [self applyCompactMode];
+    [self refreshStatusLine];
+    [self refreshResourceLine];
+    [self wc_startRotationIfNeeded];
     [self wc_refreshNowPlaying];
     [self applyBorderEffect];
     [self setNeedsLayout];
@@ -1471,6 +1652,7 @@ static NSString *wc_currentSolarTerm(NSDate *now) {
         [self refreshRainAlertForCity:wCity];
     } else {
         self.rainLabel.hidden = YES;
+        self.sunLabel.hidden = YES;
     }
 }
 
@@ -1620,7 +1802,14 @@ static NSString *wc_cnNum(NSInteger n) {
     [self refreshClockWithSeconds:[WCPPrefs boolForKey:kWCShowSeconds default:YES]];
     self.npTimer = [NSTimer scheduledTimerWithTimeInterval:2.0 repeats:YES block:^(NSTimer * _Nonnull t) {
         __strong typeof(weakSelf) s = weakSelf;
-        if (s) [s wc_refreshNowPlaying];
+        if (!s) return;
+        [s wc_refreshNowPlaying];
+        // 每 30 秒刷一次状态行（闹钟 / 低电量 / 热点 / 存储内存）
+        s.statusTick = (s.statusTick + 1) % 15;
+        if (s.statusTick == 0) {
+            [s refreshStatusLine];
+            [s refreshResourceLine];
+        }
     }];
     [self wc_refreshNowPlaying];
     [self startSpeedMonitor];
@@ -1629,16 +1818,33 @@ static NSString *wc_cnNum(NSInteger n) {
 
 - (void)fetchWeather {
     BOOL showWeather = [WCPPrefs boolForKey:kWCShowWeather default:NO];
-    NSString *wCity = [[WCPPrefs stringForKey:kWCWeatherCity default:@""]
-                       stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSString *wCity = self.activeWeatherCity.length ? self.activeWeatherCity : [self wc_cityForIndex:0];
     if (!showWeather || wCity.length == 0) {
         self.condition = nil;
         return;
     }
+
+    // 城市级缓存 15 分钟：轮播来回切不重复打网络
+    if (!self.cityConditionCache) self.cityConditionCache = [NSMutableDictionary dictionary];
+    if (!self.cityConditionTime) self.cityConditionTime = [NSMutableDictionary dictionary];
+    NSNumber *ts = self.cityConditionTime[wCity];
+    WCCurrentCondition *cached = self.cityConditionCache[wCity];
+    if (cached && ts && ([[NSDate date] timeIntervalSince1970] - ts.doubleValue) < 900.0) {
+        self.condition = cached;
+        [self refreshPreferences];
+        return;
+    }
+
     __weak typeof(self) weakSelf = self;
-    [[WeatherManager shared] requestLocationAndWeather:^(WCCurrentCondition *c, NSError *e) {
-        weakSelf.condition = c;
-        [weakSelf refreshPreferences];
+    [[WeatherManager shared] requestWeatherForCity:wCity completion:^(WCCurrentCondition *c, NSError *e) {
+        __strong typeof(weakSelf) s = weakSelf;
+        if (!s) return;
+        s.condition = c;
+        if (c) {
+            [s.cityConditionCache setObject:c forKey:wCity];
+            [s.cityConditionTime setObject:@([[NSDate date] timeIntervalSince1970]) forKey:wCity];
+        }
+        [s refreshPreferences];
     }];
 }
 
@@ -1647,6 +1853,7 @@ static NSString *wc_cnNum(NSInteger n) {
     self.ticker = nil;
     [self.npTimer invalidate];
     self.npTimer = nil;
+    [self wc_stopRotation];
     [self wc_stopMusicAnim];
     [self stopSpeedMonitor];
 }

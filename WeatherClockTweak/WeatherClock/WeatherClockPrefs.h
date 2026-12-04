@@ -111,6 +111,22 @@ extern NSString *const kWCShowChargeETA;
 extern NSString *const kWCShowRainAlert;
 /// 开关：农历行后显示节气
 extern NSString *const kWCShowSolarTerm;
+/// 开关：天气区显示今日日出日落
+extern NSString *const kWCShowSunTime;
+/// 开关：底部状态行（闹钟 / 低电量 / 热点）
+extern NSString *const kWCShowStatusLine;
+/// 开关：状态行里显示下一个闹钟
+extern NSString *const kWCShowAlarm;
+/// 开关：状态行里显示低电量模式 / 个人热点
+extern NSString *const kWCShowPowerState;
+/// 开关：底部显示存储与内存剩余
+extern NSString *const kWCShowResource;
+/// 第二天气城市（轮播用）
+extern NSString *const kWCWeatherCity2;
+/// 开关：多城市轮播（主城市 ↔ 第二城市，20 秒切换）
+extern NSString *const kWCWeatherRotate;
+/// 卡片自动收起时间（秒，0 = 不自动收起）
+extern NSString *const kWCAutoDismiss;
 
 /// 开关：卡片最底部显示「机型 · iOS 版本」
 extern NSString *const kWCShowDevice;
