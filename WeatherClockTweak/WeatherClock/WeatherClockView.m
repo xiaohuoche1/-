@@ -1289,16 +1289,21 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
         }
         // 按播放来源 App 判断：汽水/QQ/酷狗/网易云这类把「当前歌词行」塞进标题字段
         NSString *bundle = [(item.bundleId ?: @"") lowercaseString];
+        // 汽水音乐真实 bundle 是 com.luna.music，不含 soda/qishui 字样，必须显式列出
         BOOL appLyricInTitle = ([bundle containsString:@"qqmusic"] || [bundle containsString:@"soda"] ||
-                                [bundle containsString:@"qishui"] || [bundle containsString:@"kugou"] ||
-                                [bundle containsString:@"163"] || [bundle containsString:@"netease"] ||
-                                [bundle containsString:@"douyin"]);
+                                [bundle containsString:@"qishui"] || [bundle containsString:@"luna"] ||
+                                [bundle containsString:@"kugou"] || [bundle containsString:@"kuwo"] ||
+                                [bundle containsString:@"migu"] || [bundle containsString:@"163"] ||
+                                [bundle containsString:@"netease"] || [bundle containsString:@"douyin"]);
         BOOL artistIsSong = (sepR.location != NSNotFound);
-        // 识别不到 App 时用内容兜底：标题短且带歌词标点、歌手又没分隔符，就认为标题是歌词
+        // 不在上述名单里也再用内容兜底：标题带歌词标点，或标题明显比歌手长，就认为标题是歌词
         BOOL titleLooksLikeLyric = NO;
-        if (bundle.length == 0 && !artistIsSong && item.artist.length > 0 && item.title.length > 0 && item.title.length <= 30) {
+        if (!appLyricInTitle && !artistIsSong
+            && item.artist.length > 0 && item.title.length > 0 && item.title.length <= 40) {
             NSCharacterSet *punct = [NSCharacterSet characterSetWithCharactersInString:@"，,。？！?!"];
-            titleLooksLikeLyric = ([item.title rangeOfCharacterFromSet:punct].location != NSNotFound);
+            BOOL hasPunct = ([item.title rangeOfCharacterFromSet:punct].location != NSNotFound);
+            BOOL titleLonger = (item.title.length >= 12 && item.title.length > item.artist.length + 2);
+            titleLooksLikeLyric = (hasPunct || titleLonger);
         }
         BOOL swap = artistIsSong || appLyricInTitle || titleLooksLikeLyric;
         NSString *topText = nil;
