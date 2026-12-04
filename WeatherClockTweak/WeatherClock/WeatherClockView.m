@@ -159,6 +159,9 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 @property (nonatomic, strong) CAGradientLayer *glassShine;
 @property (nonatomic, assign) CGFloat shineLastWidth;
 @property (nonatomic, strong) CAShapeLayer *innerRing;
+@property (nonatomic, strong) UIImageView *backdropView;
+@property (nonatomic, strong) UIImage *backdropSnapshot;
+@property (nonatomic, copy) NSString *backdropKey;
 @end
 
 @implementation WeatherClockView
@@ -189,6 +192,16 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     glass.userInteractionEnabled = NO;
     [self addSubview:glass];
     self.glassView = glass;
+
+    // 真实背景：呼出时截一张全屏图，裁出卡片背后那块再模糊，跨窗口也能看到壁纸
+    UIImageView *bd = [[UIImageView alloc] init];
+    bd.translatesAutoresizingMaskIntoConstraints = NO;
+    bd.contentMode = UIViewContentModeScaleAspectFill;
+    bd.clipsToBounds = YES;
+    bd.userInteractionEnabled = NO;
+    bd.hidden = YES;
+    [glass.contentView addSubview:bd];
+    self.backdropView = bd;
 
     UIView *tint = [[UIView alloc] init];
     tint.translatesAutoresizingMaskIntoConstraints = NO;
@@ -223,6 +236,11 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
         [glass.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
         [glass.topAnchor constraintEqualToAnchor:self.topAnchor],
         [glass.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+
+        [bd.leadingAnchor constraintEqualToAnchor:glass.contentView.leadingAnchor],
+        [bd.trailingAnchor constraintEqualToAnchor:glass.contentView.trailingAnchor],
+        [bd.topAnchor constraintEqualToAnchor:glass.contentView.topAnchor],
+        [bd.bottomAnchor constraintEqualToAnchor:glass.contentView.bottomAnchor],
 
         [tint.leadingAnchor constraintEqualToAnchor:glass.contentView.leadingAnchor],
         [tint.trailingAnchor constraintEqualToAnchor:glass.contentView.trailingAnchor],
@@ -327,6 +345,80 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
                                                         cornerRadius:kWCCardRadius].CGPath;
 
     [self wc_layoutShine];
+    [self wc_updateBackdrop];
+}
+
+- (void)setBackdropSnapshot:(UIImage *)image {
+    self.backdropSnapshot = image;
+    self.backdropKey = nil;
+    [self wc_updateBackdrop];
+}
+
+/// 从全屏截图里裁出卡片背后的区域并高斯模糊，做成真正的“透背景”玻璃
+- (void)wc_updateBackdrop {
+    UIImageView *bd = self.backdropView;
+    if (!bd) return;
+    UIImage *shot = self.backdropSnapshot;
+    if (!shot || self.glassView.hidden || self.bounds.size.width < 20.0) {
+        bd.image = nil;
+        bd.hidden = YES;
+        return;
+    }
+    UIView *host = self.window ?: self.superview;
+    if (!host) return;
+
+    CGRect r = [self.superview convertRect:self.frame toView:host];
+    NSString *key = NSStringFromCGRect(CGRectIntegral(r));
+    if (bd.image && [key isEqualToString:self.backdropKey]) return;
+    self.backdropKey = key;
+
+    CGImageRef src = shot.CGImage;
+    if (!src) return;
+    CGFloat pxW = (CGFloat)CGImageGetWidth(src);
+    CGFloat pxH = (CGFloat)CGImageGetHeight(src);
+    CGFloat ptW = host.bounds.size.width;
+    if (ptW <= 0 || pxW <= 0) return;
+    CGFloat ratio = pxW / ptW;
+
+    CGFloat pad = 24.0;
+    CGRect crop = CGRectMake((r.origin.x - pad) * ratio,
+                             (r.origin.y - pad) * ratio,
+                             (r.size.width + pad * 2.0) * ratio,
+                             (r.size.height + pad * 2.0) * ratio);
+    crop = CGRectIntegral(crop);
+    crop = CGRectIntersection(crop, CGRectMake(0, 0, pxW, pxH));
+    if (crop.size.width < 8.0 || crop.size.height < 8.0) return;
+
+    CGImageRef part = CGImageCreateWithImageInRect(src, crop);
+    if (!part) return;
+
+    static CIContext *ctx = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ ctx = [CIContext contextWithOptions:nil]; });
+
+    UIImage *result = nil;
+    @try {
+        CIImage *ci = [CIImage imageWithCGImage:part];
+        CIFilter *blur = [CIFilter filterWithName:@"CIGaussianBlur"];
+        [blur setValue:ci forKey:kCIInputImageKey];
+        [blur setValue:@(15.0 * ratio) forKey:kCIInputRadiusKey];
+        CIImage *out = blur.outputImage;
+        if (out) {
+            CGImageRef cg = [ctx createCGImage:out fromRect:ci.extent];
+            if (cg) {
+                result = [UIImage imageWithCGImage:cg scale:ratio orientation:UIImageOrientationUp];
+                CGImageRelease(cg);
+            }
+        }
+    } @catch (NSException *e) { }
+    CGImageRelease(part);
+
+    if (!result) {
+        bd.hidden = YES;
+        return;
+    }
+    bd.image = result;
+    bd.hidden = NO;
 }
 
 /// 流光带尺寸与动画：只在宽度变化或动画缺失时重建，避免每次布局都跳一下
@@ -812,7 +904,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     if (glassOn) {
         // 毛玻璃：本身透明，靠上层叠色显色；叠色最多 78%，留出材质透光
         self.backgroundColor = [UIColor clearColor];
-        CGFloat tintA = alpha * 0.42;
+        CGFloat tintA = alpha * 0.32;
         self.glassTint.backgroundColor = [bg colorWithAlphaComponent:tintA];
         self.arrowLayer.fillColor = [bg colorWithAlphaComponent:MAX(0.72, tintA)].CGColor;
     } else {
@@ -1047,6 +1139,16 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 
     self.dressLabel.hidden = (c.dressTip.length == 0);
     self.dressLabel.text = c.dressTip;
+
+    // 日出日落：国内天气接口自带，不再依赖境外接口
+    BOOL sunOn = [WCPPrefs boolForKey:kWCShowSunTime default:YES];
+    if (sunOn && c.sunrise.length && c.sunset.length
+        && !self.compactMode && !self.weatherContainer.hidden) {
+        self.sunLabel.text = [NSString stringWithFormat:@"日出 %@ · 日落 %@", c.sunrise, c.sunset];
+        self.sunLabel.hidden = NO;
+    } else if (![WCPPrefs boolForKey:kWCShowRainAlert default:YES]) {
+        self.sunLabel.hidden = YES;
+    }
 }
 
 #pragma mark - 灵动岛音乐条
@@ -1671,7 +1773,6 @@ static NSString *wc_currentSolarTerm(NSDate *now) {
     BOOL sunOn = [WCPPrefs boolForKey:kWCShowSunTime default:YES];
     if ((!rainOn && !sunOn) || city.length == 0 || self.compactMode) {
         self.rainLabel.hidden = YES;
-        self.sunLabel.hidden = YES;
         return;
     }
     __weak typeof(self) weakSelf = self;
@@ -1679,11 +1780,10 @@ static NSString *wc_currentSolarTerm(NSDate *now) {
         WeatherClockView *s = weakSelf;
         if (!s) return;
 
-        if (sunOn && rise.length && set.length) {
+        // 仅当天气接口没给日出日落时，才用这条兜底
+        if (sunOn && s.sunLabel.text.length == 0 && rise.length && set.length) {
             s.sunLabel.text = [NSString stringWithFormat:@"日出 %@ · 日落 %@", rise, set];
             s.sunLabel.hidden = s.compactMode || s.weatherContainer.hidden;
-        } else {
-            s.sunLabel.hidden = YES;
         }
 
         s.rainMinutes = m;

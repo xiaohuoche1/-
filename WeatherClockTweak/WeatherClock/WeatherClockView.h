@@ -10,6 +10,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setCurrentCondition:(nullable WCCurrentCondition *)condition;
 /// 按偏好设置刷新显隐与内容
 - (void)refreshPreferences;
+/// 传入一张全屏截图：卡片会裁出自己背后的那块、模糊后当作真实背景玻璃
+- (void)setBackdropSnapshot:(nullable UIImage *)image;
+
 /// 灵动岛模式（YES 时卡片顶部三角居中、宽度由外部约束控制）
 @property (nonatomic, assign) BOOL islandMode;
 

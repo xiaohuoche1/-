@@ -207,7 +207,18 @@ static NSArray *wc_collectAlarms(NSMutableString *probe) {
         }
     }
 
-    [probe appendFormat:@"命中:%lu", (unsigned long)out.count];
+    // 明细：前 3 条的开关状态与时间，便于判断字段是否解析对了
+    NSMutableString *detail = [NSMutableString string];
+    NSInteger shown = 0;
+    for (id a in out) {
+        if (shown >= 3) break;
+        shown++;
+        NSInteger mins = wc_alarmMinutes(a);
+        [detail appendFormat:@"#%ld(%@,%02ld:%02ld)",
+         (long)shown, wc_alarmIsOn(a) ? @"on" : @"off",
+         (long)(mins < 0 ? -1 : mins / 60), (long)(mins < 0 ? -1 : mins % 60)];
+    }
+    [probe appendFormat:@"%@命中:%lu", detail, (unsigned long)out.count];
     return out;
 }
 
@@ -234,10 +245,17 @@ static NSArray *wc_collectAlarms(NSMutableString *probe) {
                                       fromDate:[NSDate date]];
     NSInteger nowMin = nowC.hour * 60 + nowC.minute;
 
+    // 只要有一条明确是开启的，就按开启的挑；全都读成关闭时退化为“取最近的一条”，
+    // 避免字段名对不上导致整行消失
+    BOOL anyOn = NO;
+    for (id a in alarms) {
+        if (wc_alarmIsOn(a)) { anyOn = YES; break; }
+    }
+
     NSInteger bestDelta = -1, bestMinOfDay = -1;
     for (id a in alarms) {
         @try {
-            if (!wc_alarmIsOn(a)) continue;
+            if (anyOn && !wc_alarmIsOn(a)) continue;
             NSInteger mins = wc_alarmMinutes(a);
             if (mins < 0) continue;
             NSInteger delta = mins - nowMin;

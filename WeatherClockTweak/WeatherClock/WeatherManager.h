@@ -24,6 +24,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy)   NSString *aqiLevel; // 空气优 / 良 ...
 @property (nonatomic, copy)   NSString *windText; // 西南风 2级
 @property (nonatomic, copy)   NSString *dressTip;  // 穿衣提醒
+@property (nonatomic, copy)   NSString *sunrise;   // 07:21
+@property (nonatomic, copy)   NSString *sunset;    // 16:52
 @property (nonatomic, copy)   NSArray<WCDayForecast *> *forecasts;
 @end
 

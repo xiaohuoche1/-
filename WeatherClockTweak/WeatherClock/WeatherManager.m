@@ -296,6 +296,16 @@ static const NSTimeInterval WCCacheTTL = 600;
     }
     cond.forecasts = days;
     cond.dressTip = [self dressTipForLow:cond.lowC condition:cond.conditionText];
+
+    // 日出日落：国内接口 data 里自带，省掉一次境外请求
+    for (NSString *key in @[@"sunrise", @"sunriseTime"]) {
+        id v = d[key];
+        if ([v isKindOfClass:[NSString class]] && [v length]) { cond.sunrise = v; break; }
+    }
+    for (NSString *key in @[@"sunset", @"sunsetTime"]) {
+        id v = d[key];
+        if ([v isKindOfClass:[NSString class]] && [v length]) { cond.sunset = v; break; }
+    }
     return cond;
 }
 
