@@ -148,6 +148,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 @property (nonatomic, strong) UIVisualEffectView *glassView;
 @property (nonatomic, strong) UIView *glassTint;
 @property (nonatomic, strong) CAShapeLayer *cardStrokeLayer;
+@property (nonatomic, strong) CAGradientLayer *glassHighlight;
 @end
 
 @implementation WeatherClockView
@@ -171,7 +172,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 
     // 毛玻璃底：最底层铺系统材质，上面叠一层自定义色（浓度由透明度滑杆控制）
     UIVisualEffectView *glass = [[UIVisualEffectView alloc]
-                                 initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThinMaterial]];
+                                 initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterial]];
     glass.translatesAutoresizingMaskIntoConstraints = NO;
     glass.layer.cornerRadius = 24;
     glass.layer.masksToBounds = YES;
@@ -185,6 +186,20 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     [glass.contentView addSubview:tint];
     self.glassTint = tint;
 
+    // 顶部高光：玻璃在浅色壁纸/设置页上也能看出层次
+    UIView *hlHost = [[UIView alloc] init];
+    hlHost.translatesAutoresizingMaskIntoConstraints = NO;
+    hlHost.userInteractionEnabled = NO;
+    hlHost.layer.masksToBounds = YES;
+    CAGradientLayer *hl = [CAGradientLayer layer];
+    hl.colors = @[(id)[UIColor colorWithWhite:1.0 alpha:0.34].CGColor,
+                  (id)[UIColor colorWithWhite:1.0 alpha:0.08].CGColor,
+                  (id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor];
+    hl.locations = @[@0.0, @0.28, @0.55];
+    [hlHost.layer addSublayer:hl];
+    self.glassHighlight = hl;
+    [glass.contentView addSubview:hlHost];
+
     [NSLayoutConstraint activateConstraints:@[
         [glass.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
         [glass.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
@@ -195,6 +210,11 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
         [tint.trailingAnchor constraintEqualToAnchor:glass.contentView.trailingAnchor],
         [tint.topAnchor constraintEqualToAnchor:glass.contentView.topAnchor],
         [tint.bottomAnchor constraintEqualToAnchor:glass.contentView.bottomAnchor],
+
+        [hlHost.leadingAnchor constraintEqualToAnchor:glass.contentView.leadingAnchor],
+        [hlHost.trailingAnchor constraintEqualToAnchor:glass.contentView.trailingAnchor],
+        [hlHost.topAnchor constraintEqualToAnchor:glass.contentView.topAnchor],
+        [hlHost.bottomAnchor constraintEqualToAnchor:glass.contentView.bottomAnchor],
     ]];
 
     self.arrowLayer = [CAShapeLayer layer];
@@ -228,6 +248,9 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     if (inset.size.width <= 1.0 || inset.size.height <= 1.0) return;
     self.cardStrokeLayer.frame = self.bounds;
     self.cardStrokeLayer.path = [UIBezierPath bezierPathWithRoundedRect:inset cornerRadius:23.75].CGPath;
+    self.glassHighlight.frame = self.bounds;
+    // 背景可能是透明的（玻璃模式），显式给阴影路径，否则阴影会变淡
+    self.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:self.bounds cornerRadius:24].CGPath;
 }
 
 - (void)layoutBorder {
@@ -679,7 +702,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     if (glassOn) {
         // 毛玻璃：本身透明，靠上层叠色显色；叠色最多 78%，留出材质透光
         self.backgroundColor = [UIColor clearColor];
-        CGFloat tintA = alpha * 0.78;
+        CGFloat tintA = alpha * 0.52;
         self.glassTint.backgroundColor = [bg colorWithAlphaComponent:tintA];
         self.arrowLayer.fillColor = [bg colorWithAlphaComponent:MAX(0.72, tintA)].CGColor;
     } else {
@@ -687,6 +710,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
         self.backgroundColor = [bg colorWithAlphaComponent:alpha];
         self.arrowLayer.fillColor = self.backgroundColor.CGColor;
     }
+    self.glassHighlight.hidden = !glassOn;
 
     // 内描边：浅色下白色更明显，深色下压到 0.14 避免发灰
     BOOL darkMode = (self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);

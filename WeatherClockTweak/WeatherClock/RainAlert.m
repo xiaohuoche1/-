@@ -102,27 +102,65 @@ static NSString *wc_shortTime(id v) {
         return;
     }
 
-    NSString *enc = [name stringByAddingPercentEncodingWithAllowedCharacters:
-                     [NSCharacterSet URLQueryAllowedCharacterSet]];
-    NSString *geo = [NSString stringWithFormat:
-        @"https://geocoding-api.open-meteo.com/v1/search?name=%@&count=1&language=zh&format=json", enc];
-    [self wc_get:geo completion:^(id json) {
-        NSArray *results = [json isKindOfClass:[NSDictionary class]] ? json[@"results"] : nil;
-        NSDictionary *first = ([results isKindOfClass:[NSArray class]] && results.count > 0) ? results[0] : nil;
-        if (![first isKindOfClass:[NSDictionary class]]) { done(-1, nil, nil); return; }
-        double la = [first[@"latitude"] doubleValue];
-        double lo = [first[@"longitude"] doubleValue];
-        if (la == 0.0 && lo == 0.0) { done(-1, nil, nil); return; }
+    // 依次尝试：原名 → 去行政区后缀 → 前两字，逐个查地理编码
+    NSMutableArray<NSString *> *cands = [NSMutableArray array];
+    void (^push)(NSString *) = ^(NSString *v) {
+        if (v.length >= 2 && ![cands containsObject:v]) [cands addObject:v];
+    };
+    push(name);
+    NSArray *suffixes = @[@"特别行政区", @"自治区", @"自治州", @"自治县", @"地区", @"新区", @"省", @"市", @"区", @"县", @"盟", @"旗"];
+    for (NSString *suf in suffixes) {
+        if ([name hasSuffix:suf] && name.length > suf.length) {
+            push([name substringToIndex:name.length - suf.length]);
+        }
+    }
+    if (name.length >= 4) push([name substringToIndex:2]);
 
-        NSUserDefaults *dd = [NSUserDefaults standardUserDefaults];
-        [dd setObject:name forKey:kRLCity];
-        [dd setDouble:la forKey:kRLLat];
-        [dd setDouble:lo forKey:kRLLon];
-        [dd setDouble:[[NSDate date] timeIntervalSince1970] forKey:kRLTime];
-        [dd synchronize];
+    // 全部城市名都解析不出来时，用 IP 粗定位兜底（日出日落差几分钟，不影响体验）
+    void (^ipFallback)(void) = ^{
+        [self wc_get:@"http://ip-api.com/json/?fields=status,lat,lon&lang=zh-CN" completion:^(id json) {
+            NSDictionary *d = [json isKindOfClass:[NSDictionary class]] ? json : nil;
+            double la = [d[@"lat"] doubleValue];
+            double lo = [d[@"lon"] doubleValue];
+            if (![d[@"status"] isEqual:@"success"] || (la == 0.0 && lo == 0.0)) {
+                done(-1, nil, nil);
+                return;
+            }
+            fetchDaily(la, lo);
+        }];
+    };
 
-        fetchDaily(la, lo);
-    }];
+    __block NSInteger idx = 0;
+    __block __weak void (^weakNext)(void);
+    void (^tryNext)(void);
+    weakNext = tryNext = ^{
+        if (idx >= (NSInteger)cands.count) { ipFallback(); return; }
+        NSString *q = cands[idx];
+        idx++;
+        NSString *enc = [q stringByAddingPercentEncodingWithAllowedCharacters:
+                         [NSCharacterSet URLQueryAllowedCharacterSet]];
+        NSString *geo = [NSString stringWithFormat:
+            @"https://geocoding-api.open-meteo.com/v1/search?name=%@&count=1&language=zh&format=json", enc];
+        [self wc_get:geo completion:^(id json) {
+            NSArray *results = [json isKindOfClass:[NSDictionary class]] ? json[@"results"] : nil;
+            NSDictionary *first = ([results isKindOfClass:[NSArray class]] && results.count > 0) ? results[0] : nil;
+            double la = [first[@"latitude"] doubleValue];
+            double lo = [first[@"longitude"] doubleValue];
+            if (![first isKindOfClass:[NSDictionary class]] || (la == 0.0 && lo == 0.0)) {
+                void (^nxt)(void) = weakNext;
+                if (nxt) nxt();
+                return;
+            }
+            NSUserDefaults *dd = [NSUserDefaults standardUserDefaults];
+            [dd setObject:name forKey:kRLCity];
+            [dd setDouble:la forKey:kRLLat];
+            [dd setDouble:lo forKey:kRLLon];
+            [dd setDouble:[[NSDate date] timeIntervalSince1970] forKey:kRLTime];
+            [dd synchronize];
+            fetchDaily(la, lo);
+        }];
+    };
+    tryNext();
 }
 
 @end
