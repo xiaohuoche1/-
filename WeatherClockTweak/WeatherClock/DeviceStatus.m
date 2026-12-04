@@ -130,8 +130,6 @@ static void wc_scanForAlarms(id obj, NSMutableArray *out, NSInteger depth) {
     }
 }
 
-static NSString *wc_lastProbe = nil;
-
 /// 收集所有可能的闹钟对象；同时把探测过程写进 probe
 static NSArray *wc_collectAlarms(NSMutableString *probe) {
     NSMutableArray *out = [NSMutableArray array];
@@ -226,17 +224,6 @@ static NSArray *wc_collectAlarms(NSMutableString *probe) {
     NSMutableString *probe = [NSMutableString string];
     NSArray *alarms = @[];
     @try { alarms = wc_collectAlarms(probe) ?: @[]; } @catch (NSException *e) { alarms = @[]; }
-
-    // 把探测结果留给设置页的「闹钟诊断」看
-    NSString *probeStr = [probe copy];
-    if (![probeStr isEqualToString:wc_lastProbe]) {
-        wc_lastProbe = probeStr;
-        @try {
-            CFPreferencesSetAppValue(CFSTR("WCAlarmProbe"), (__bridge CFStringRef)probeStr,
-                                     CFSTR("com.jiboteng.weatherclock"));
-            CFPreferencesAppSynchronize(CFSTR("com.jiboteng.weatherclock"));
-        } @catch (NSException *e) { }
-    }
 
     if (alarms.count == 0) return nil;
 

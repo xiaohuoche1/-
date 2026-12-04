@@ -264,37 +264,6 @@ static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
     }
 }
 
-/// 闹钟探测结果：卡片侧每 30 秒把探测过程写进偏好，这里直接弹出来看
-- (void)showAlarmProbe {
-    NSString *probe = nil;
-    @try {
-        CFPropertyListRef v = CFPreferencesCopyAppValue(CFSTR("WCAlarmProbe"),
-                                                        CFSTR("com.jiboteng.weatherclock"));
-        if (v) {
-            probe = [[(__bridge NSString *)v copy] autorelease];
-            CFRelease(v);
-        }
-    } @catch (NSException *e) { }
-    if (probe.length == 0) {
-        NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
-        probe = [d stringForKey:@"WCAlarmProbe"];
-    }
-    if (probe.length == 0) {
-        NSDictionary *d = [NSDictionary dictionaryWithContentsOfFile:
-                           @"/var/mobile/Library/Preferences/com.jiboteng.weatherclock.plist"];
-        id v = [d isKindOfClass:[NSDictionary class]] ? d[@"WCAlarmProbe"] : nil;
-        if ([v isKindOfClass:[NSString class]]) probe = v;
-    }
-    if (probe.length == 0) {
-        probe = @"还没有探测结果。先在锁屏呼出一次卡片，再回来点这里。";
-    }
-    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"闹钟诊断"
-                                                                message:probe
-                                                         preferredStyle:UIAlertControllerStyleAlert];
-    [ac addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleCancel handler:nil]];
-    [self presentViewController:ac animated:YES completion:nil];
-}
-
 - (void)dismissSponsor {
     [self dismissViewControllerAnimated:YES completion:nil];
 }
