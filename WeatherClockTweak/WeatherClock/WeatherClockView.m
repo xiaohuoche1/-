@@ -349,7 +349,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 }
 
 - (void)setBackdropSnapshot:(UIImage *)image {
-    self.backdropSnapshot = image;
+    _backdropSnapshot = image;
     self.backdropKey = nil;
     [self wc_updateBackdrop];
 }
