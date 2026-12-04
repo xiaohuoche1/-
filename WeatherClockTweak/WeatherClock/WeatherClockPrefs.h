@@ -31,6 +31,8 @@ extern NSString *const kWCShowCycle;
 extern NSString *const kWCShowCurrent;
 /// 开关：卡片显示当前播放（专辑图/歌名/歌词扫光/节奏），无播放时整行隐藏
 extern NSString *const kWCIislandLyrics;
+/// YES 时歌名/歌词上下强制对调（自动判断反了时手动纠偏）
+extern NSString *const kWCLyricSwap;
 /// 开关：灵动岛模式（从灵动岛弹出卡片，关闭则仍用状态栏热区）
 extern NSString *const kWCDynamicIsland;
 /// 灵动岛模式：岛体触发红区宽度（pt）

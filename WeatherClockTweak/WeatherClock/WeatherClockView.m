@@ -1282,10 +1282,13 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
         // QQ 音乐：标题字段放的是「当前歌词行」，艺术家字段是「歌名 - 歌手」；
         // 苹果音乐相反。按内容特征判断，保证上面永远是歌名、下面永远是歌词行。
         // 分隔符不止 “-”：QQ 音乐常用全角破折号「—」，网易云用「-」或「－」
+        // 连接符放宽成字符集：QQ 音乐常见“歌名 - 歌手”“歌名-歌手”，全角半角破折号都可能出现
         NSRange sepR = NSMakeRange(NSNotFound, 0);
-        for (NSString *sep in @[@" — ", @"—", @"–", @"－", @" - "]) {
-            NSRange r = [item.artist rangeOfString:sep];
-            if (r.location != NSNotFound) { sepR = r; break; }
+        NSRange anySep = [item.artist rangeOfCharacterFromSet:
+                          [NSCharacterSet characterSetWithCharactersInString:@"-—–－~～"]];
+        if (anySep.location != NSNotFound && anySep.location > 0
+            && anySep.location + 1 < item.artist.length) {
+            sepR = anySep;
         }
         // 按播放来源 App 判断：汽水/QQ/酷狗/网易云这类把「当前歌词行」塞进标题字段
         NSString *bundle = [(item.bundleId ?: @"") lowercaseString];
@@ -1300,12 +1303,15 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
         BOOL titleLooksLikeLyric = NO;
         if (!appLyricInTitle && !artistIsSong
             && item.artist.length > 0 && item.title.length > 0 && item.title.length <= 40) {
-            NSCharacterSet *punct = [NSCharacterSet characterSetWithCharactersInString:@"，,。？！?!"];
+            NSCharacterSet *punct = [NSCharacterSet characterSetWithCharactersInString:@"，,。？！?!、"];
             BOOL hasPunct = ([item.title rangeOfCharacterFromSet:punct].location != NSNotFound);
-            BOOL titleLonger = (item.title.length >= 12 && item.title.length > item.artist.length + 2);
+            // 歌词是一整句，通常比“歌手名”长；歌名一般短短几个字
+            BOOL titleLonger = (item.title.length >= 10 && item.title.length > item.artist.length);
             titleLooksLikeLyric = (hasPunct || titleLonger);
         }
         BOOL swap = artistIsSong || appLyricInTitle || titleLooksLikeLyric;
+        // 手动纠偏：自动判断反了时，用户可在这里强制对调
+        if ([WCPPrefs boolForKey:kWCLyricSwap default:NO]) swap = !swap;
         NSString *topText = nil;
         NSString *bottomText = nil;
         if (swap && item.title.length > 0) {

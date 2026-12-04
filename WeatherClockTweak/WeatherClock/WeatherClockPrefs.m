@@ -15,6 +15,7 @@ NSString *const kWCShowCycle      = @"WCShowCycle";
 
 NSString *const kWCShowCurrent   = @"WCShowCurrent";
 NSString *const kWCIislandLyrics = @"WCIslandLyrics";
+NSString *const kWCLyricSwap = @"WCLyricSwap";
 NSString *const kWCDynamicIsland = @"WCDynamicIsland";
 NSString *const kWCIslandZoneW = @"WCIslandZoneW";
 NSString *const kWCIslandZoneH = @"WCIslandZoneH";
