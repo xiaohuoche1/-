@@ -484,6 +484,18 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCGlassEffect</string>
+			<key>label</key>
+			<string>毛玻璃质感</string>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSLinkListCell</string>
 			<key>default</key>
 			<string>default</string>
@@ -494,8 +506,7 @@
 			<key>key</key>
 			<string>WCThemePreset</string>
 			<key>label</key>
-			<string>主题预设</string>
-			<key>validTitles</key>
+			<string>主题预设</string>			<key>validTitles</key>
 			<array>
 				<string>跟随系统 / 自定义</string>
 				<string>白卡</string>

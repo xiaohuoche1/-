@@ -8,6 +8,42 @@
 #import <sys/sysctl.h>
 #import <math.h>
 
+/// 天气文字 → SF Symbol 名
+static NSString *wc_weatherSymbol(NSString *cond) {
+    if (cond.length == 0) return @"cloud.fill";
+    if ([cond containsString:@"雷"]) return @"cloud.bolt.fill";
+    if ([cond containsString:@"雪"]) return @"cloud.snow.fill";
+    if ([cond containsString:@"雨"]) return @"cloud.rain.fill";
+    if ([cond containsString:@"雾"] || [cond containsString:@"霾"]) return @"cloud.fog.fill";
+    if ([cond containsString:@"阴"]) return @"cloud.fill";
+    if ([cond containsString:@"云"]) return @"cloud.sun.fill";
+    if ([cond containsString:@"晴"]) return @"sun.max.fill";
+    return @"cloud.fill";
+}
+
+/// 给一行文字加前置小图标（富文本实现，不改布局）
+static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
+                                           NSString *text, UIFont *font) {
+    UIFont *f = font ?: [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    NSMutableAttributedString *out = [[NSMutableAttributedString alloc] init];
+    UIImageConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:f.pointSize + 0.5
+                                                                              weight:UIImageSymbolWeightSemibold];
+    UIImage *img = [UIImage systemImageNamed:symbol withConfiguration:cfg];
+    if (img) {
+        UIImage *tinted = [img imageWithTintColor:color renderingMode:UIImageRenderingModeAlwaysOriginal];
+        NSTextAttachment *att = [[NSTextAttachment alloc] init];
+        att.image = tinted;
+        att.bounds = CGRectMake(0, -1.5, tinted.size.width, tinted.size.height);
+        [out appendAttributedString:[NSAttributedString attributedStringWithAttachment:att]];
+        [out appendAttributedString:[[NSAttributedString alloc] initWithString:@"  "]];
+    }
+    [out appendAttributedString:[[NSAttributedString alloc] initWithString:(text ?: @"") attributes:@{
+        NSFontAttributeName: f,
+        NSForegroundColorAttributeName: color ?: [UIColor labelColor],
+    }]];
+    return out;
+}
+
 @interface WeatherClockView ()
 @property (nonatomic, strong) UIStackView *mainStack;
 
@@ -19,6 +55,8 @@
 // 天气区块
 @property (nonatomic, strong) UIStackView *weatherContainer;
 @property (nonatomic, strong) UILabel *weatherNowLabel;
+@property (nonatomic, copy) NSString *weatherLineText;
+@property (nonatomic, copy) NSString *weatherSymbolName;
 @property (nonatomic, strong) UIStackView *forecastStack;
 @property (nonatomic, strong) NSMutableArray<UILabel *> *forecastWeekLabels;
 @property (nonatomic, strong) NSMutableArray<UILabel *> *forecastCondLabels;
@@ -107,6 +145,9 @@
 @property (nonatomic, strong) CAShapeLayer *borderLayer;
 @property (nonatomic, assign) CGFloat borderPerimeter;
 @property (nonatomic, strong) UIColor *textColor;
+@property (nonatomic, strong) UIVisualEffectView *glassView;
+@property (nonatomic, strong) UIView *glassTint;
+@property (nonatomic, strong) CAShapeLayer *cardStrokeLayer;
 @end
 
 @implementation WeatherClockView
@@ -124,13 +165,47 @@
     self.backgroundColor = [UIColor colorWithWhite:0.965 alpha:1];
     self.layer.cornerRadius = 24;
     self.layer.shadowColor = [UIColor blackColor].CGColor;
-    self.layer.shadowOpacity = 0.16;
-    self.layer.shadowRadius = 18;
-    self.layer.shadowOffset = CGSizeMake(0, 8);
+    self.layer.shadowOpacity = 0.15;
+    self.layer.shadowRadius = 20;
+    self.layer.shadowOffset = CGSizeMake(0, 10);
+
+    // 毛玻璃底：最底层铺系统材质，上面叠一层自定义色（浓度由透明度滑杆控制）
+    UIVisualEffectView *glass = [[UIVisualEffectView alloc]
+                                 initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThinMaterial]];
+    glass.translatesAutoresizingMaskIntoConstraints = NO;
+    glass.layer.cornerRadius = 24;
+    glass.layer.masksToBounds = YES;
+    glass.userInteractionEnabled = NO;
+    [self addSubview:glass];
+    self.glassView = glass;
+
+    UIView *tint = [[UIView alloc] init];
+    tint.translatesAutoresizingMaskIntoConstraints = NO;
+    tint.userInteractionEnabled = NO;
+    [glass.contentView addSubview:tint];
+    self.glassTint = tint;
+
+    [NSLayoutConstraint activateConstraints:@[
+        [glass.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
+        [glass.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
+        [glass.topAnchor constraintEqualToAnchor:self.topAnchor],
+        [glass.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+
+        [tint.leadingAnchor constraintEqualToAnchor:glass.contentView.leadingAnchor],
+        [tint.trailingAnchor constraintEqualToAnchor:glass.contentView.trailingAnchor],
+        [tint.topAnchor constraintEqualToAnchor:glass.contentView.topAnchor],
+        [tint.bottomAnchor constraintEqualToAnchor:glass.contentView.bottomAnchor],
+    ]];
 
     self.arrowLayer = [CAShapeLayer layer];
     self.arrowLayer.fillColor = self.backgroundColor.CGColor;
     [self.layer addSublayer:self.arrowLayer];
+
+    // 0.5pt 内描边：让卡片从壁纸上浮起来
+    self.cardStrokeLayer = [CAShapeLayer layer];
+    self.cardStrokeLayer.fillColor = [UIColor clearColor].CGColor;
+    self.cardStrokeLayer.lineWidth = 0.5;
+    [self.layer addSublayer:self.cardStrokeLayer];
 
     // 边框跑马灯层：圆角矩形描边，dash 段沿边框循环转动（开关控制显隐与动画）
     self.borderLayer = [CAShapeLayer layer];
@@ -145,6 +220,14 @@
     [super layoutSubviews];
     [self layoutArrow];
     [self layoutBorder];
+    [self layoutCardStroke];
+}
+
+- (void)layoutCardStroke {
+    CGRect inset = CGRectInset(self.bounds, 0.25, 0.25);
+    if (inset.size.width <= 1.0 || inset.size.height <= 1.0) return;
+    self.cardStrokeLayer.frame = self.bounds;
+    self.cardStrokeLayer.path = [UIBezierPath bezierPathWithRoundedRect:inset cornerRadius:23.75].CGPath;
 }
 
 - (void)layoutBorder {
@@ -313,7 +396,7 @@
 
     // 时钟
     self.clockLabel = [self makeLabel];
-    self.clockLabel.font = [UIFont systemFontOfSize:28 weight:UIFontWeightHeavy];
+    self.clockLabel.font = [UIFont monospacedDigitSystemFontOfSize:30 weight:UIFontWeightHeavy];
     self.clockLabel.textColor = [UIColor colorWithWhite:0.1 alpha:1];
     self.clockLabel.textAlignment = NSTextAlignmentCenter;
     self.clockLabel.minimumScaleFactor = 0.62;
@@ -590,9 +673,34 @@
             txt = [self wc_colorFromHex:pt default:defaultTxt];
         }
     }
-    self.backgroundColor = [bg colorWithAlphaComponent:[self bgAlpha]];
-    self.arrowLayer.fillColor = self.backgroundColor.CGColor;
+    CGFloat alpha = [self bgAlpha];
+    BOOL glassOn = [WCPPrefs boolForKey:kWCGlassEffect default:YES];
+    self.glassView.hidden = !glassOn;
+    if (glassOn) {
+        // 毛玻璃：本身透明，靠上层叠色显色；叠色最多 78%，留出材质透光
+        self.backgroundColor = [UIColor clearColor];
+        CGFloat tintA = alpha * 0.78;
+        self.glassTint.backgroundColor = [bg colorWithAlphaComponent:tintA];
+        self.arrowLayer.fillColor = [bg colorWithAlphaComponent:MAX(0.72, tintA)].CGColor;
+    } else {
+        self.glassTint.backgroundColor = [UIColor clearColor];
+        self.backgroundColor = [bg colorWithAlphaComponent:alpha];
+        self.arrowLayer.fillColor = self.backgroundColor.CGColor;
+    }
+
+    // 内描边：浅色下白色更明显，深色下压到 0.14 避免发灰
+    BOOL darkMode = (self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
+    self.cardStrokeLayer.strokeColor =
+        [UIColor colorWithWhite:1.0 alpha:(darkMode ? 0.14 : 0.42)].CGColor;
     self.textColor = txt;
+
+    // 富文本（前置天气图标）不吃 textColor，按新主题重建一次
+    if (self.weatherLineText.length && self.weatherSymbolName.length) {
+        self.weatherNowLabel.attributedText = wc_textWithIcon(self.weatherSymbolName,
+                                                             txt,
+                                                             self.weatherLineText,
+                                                             self.weatherNowLabel.font);
+    }
 
     self.clockLabel.textColor = txt;
     self.weatherNowLabel.textColor = txt;
@@ -757,9 +865,18 @@
 
     BOOL valid = c.conditionText.length && ![c.conditionText isEqualToString:@"--"];
     if (valid) {
-        self.weatherNowLabel.text = [NSString stringWithFormat:@"%@  %ld°  体感%ld°  %@",
-                                     c.locationName, (long)c.tempC, (long)c.feelsLikeC, c.conditionText];
+        NSString *line = [NSString stringWithFormat:@"%@  %ld°  体感%ld°  %@",
+                          c.locationName, (long)c.tempC, (long)c.feelsLikeC, c.conditionText];
+        self.weatherLineText = line;
+        self.weatherSymbolName = wc_weatherSymbol(c.conditionText);
+        self.weatherNowLabel.attributedText = wc_textWithIcon(self.weatherSymbolName,
+                                                             self.textColor,
+                                                             line,
+                                                             self.weatherNowLabel.font);
     } else {
+        self.weatherLineText = nil;
+        self.weatherSymbolName = nil;
+        self.weatherNowLabel.attributedText = nil;
         self.weatherNowLabel.text = @"天气暂不可用";
     }
 

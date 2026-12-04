@@ -127,6 +127,8 @@ extern NSString *const kWCWeatherCity2;
 extern NSString *const kWCWeatherRotate;
 /// 卡片自动收起时间（秒，0 = 不自动收起）
 extern NSString *const kWCAutoDismiss;
+/// 开关：毛玻璃质感背景（关闭则回退纯色实底）
+extern NSString *const kWCGlassEffect;
 
 /// 开关：卡片最底部显示「机型 · iOS 版本」
 extern NSString *const kWCShowDevice;
