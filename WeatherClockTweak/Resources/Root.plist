@@ -1045,6 +1045,16 @@
 		</dict>
 		<dict>
 			<key>action</key>
+			<string>showAlarmProbe</string>
+			<key>alignment</key>
+			<integer>1</integer>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>闹钟诊断（点开看探测结果）</string>
+		</dict>
+		<dict>
+			<key>action</key>
 			<string>joinQQGroup</string>
 			<key>alignment</key>
 			<integer>1</integer>

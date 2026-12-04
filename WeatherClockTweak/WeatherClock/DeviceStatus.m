@@ -62,7 +62,7 @@
 static BOOL wc_alarmIsOn(id a) {
     if ([a isKindOfClass:[NSDictionary class]]) {
         NSDictionary *d = (NSDictionary *)a;
-        id v = d[@"enabled"] ?: d[@"MTAlarmEnabled"];
+        id v = d[@"enabled"] ?: d[@"MTAlarmEnabled"] ?: d[@"Enabled"];
         if (!v) return YES;
         return [v boolValue];
     }
@@ -101,69 +101,131 @@ static NSInteger wc_alarmMinutes(id a) {
     return h * 60 + m;
 }
 
-static void wc_collectAlarms(id raw, NSMutableArray *out) {
-    if ([raw isKindOfClass:[NSSet class]]) raw = [(NSSet *)raw allObjects];
-    if (![raw isKindOfClass:[NSArray class]]) return;
-    for (id a in (NSArray *)raw) { if (a) [out addObject:a]; }
+static BOOL wc_dictLooksLikeAlarm(NSDictionary *d) {
+    if (![d isKindOfClass:[NSDictionary class]]) return NO;
+    BOOL hasH = d[@"hour"] != nil || d[@"MTAlarmHour"] != nil || d[@"Hour"] != nil;
+    BOOL hasM = d[@"minute"] != nil || d[@"MTAlarmMinute"] != nil || d[@"Minute"] != nil;
+    return hasH && hasM;
+}
+
+/// 递归扒任何 plist 结构，找出像闹钟的字典（不依赖具体键名与层级）
+static void wc_scanForAlarms(id obj, NSMutableArray *out, NSInteger depth) {
+    if (!obj || depth > 5) return;
+    if ([obj isKindOfClass:[NSDictionary class]]) {
+        NSDictionary *d = (NSDictionary *)obj;
+        if (wc_dictLooksLikeAlarm(d)) [out addObject:d];
+        for (id k in d) wc_scanForAlarms(d[k], out, depth + 1);
+    } else if ([obj isKindOfClass:[NSArray class]]) {
+        for (id v in (NSArray *)obj) wc_scanForAlarms(v, out, depth + 1);
+    } else if ([obj isKindOfClass:[NSSet class]]) {
+        for (id v in [(NSSet *)obj allObjects]) wc_scanForAlarms(v, out, depth + 1);
+    } else if ([obj isKindOfClass:[NSData class]]) {
+        NSData *data = (NSData *)obj;
+        if (data.length > 4 && data.length < 400000) {
+            id plist = [NSPropertyListSerialization propertyListWithData:data
+                                                                options:NSPropertyListImmutable
+                                                                 format:NULL error:NULL];
+            if (plist) wc_scanForAlarms(plist, out, depth + 1);
+        }
+    }
+}
+
+static NSString *wc_lastProbe = nil;
+
+/// 收集所有可能的闹钟对象；同时把探测过程写进 probe
+static NSArray *wc_collectAlarms(NSMutableString *probe) {
+    NSMutableArray *out = [NSMutableArray array];
+
+    // 1) MobileTimer 私有类
+    @try {
+        dlopen("/System/Library/PrivateFrameworks/MobileTimer.framework/MobileTimer", RTLD_LAZY);
+    } @catch (NSException *e) { }
+    Class mgrClass = NSClassFromString(@"MTAlarmManager");
+    [probe appendFormat:@"MT:%@;", mgrClass ? @"有" : @"无"];
+    if (mgrClass) {
+        id mgr = nil;
+        @try { mgr = [[mgrClass alloc] init]; } @catch (NSException *e) { }
+        for (NSString *name in @[@"alarmsIncludingSleepAlarms", @"alarms"]) {
+            SEL sel = NSSelectorFromString(name);
+            if (mgr && [mgr respondsToSelector:sel]) {
+                @try {
+                    id v = ((id (*)(id, SEL))[mgr methodForSelector:sel])(mgr, sel);
+                    NSUInteger before = out.count;
+                    wc_scanForAlarms(v, out, 0);
+                    [probe appendFormat:@"%@:%lu;", name, (unsigned long)(out.count - before)];
+                } @catch (NSException *e) {
+                    [probe appendFormat:@"%@:异常;", name];
+                }
+            } else {
+                [probe appendFormat:@"%@:无;", name];
+            }
+        }
+    }
+
+    // 2) 时钟偏好域：不猜键名，全部键扫一遍
+    if (out.count == 0) {
+        CFStringRef domain = CFSTR("com.apple.mobiletimer");
+        CFArrayRef keys = CFPreferencesCopyKeyList(domain, kCFPreferencesCurrentUser,
+                                                   kCFPreferencesAnyHost);
+        [probe appendFormat:@"keys:%ld;", keys ? (long)CFArrayGetCount(keys) : -1L];
+        if (keys) {
+            for (CFIndex i = 0; i < CFArrayGetCount(keys); i++) {
+                CFStringRef k = (CFStringRef)CFArrayGetValueAtIndex(keys, i);
+                CFPropertyListRef v = CFPreferencesCopyAppValue(k, domain);
+                if (v) {
+                    if (out.count == 0) wc_scanForAlarms((__bridge id)v, out, 0);
+                    CFRelease(v);
+                }
+            }
+            CFRelease(keys);
+        }
+    }
+
+    // 3) 磁盘 plist：已知路径 + MobileTimer 目录下所有 plist
+    if (out.count == 0) {
+        NSFileManager *fm = [NSFileManager defaultManager];
+        NSMutableArray<NSString *> *paths = [NSMutableArray arrayWithObjects:
+            @"/var/mobile/Library/Preferences/com.apple.mobiletimer.plist", nil];
+        NSArray *dirs = @[@"/var/mobile/Library/MobileTimer",
+                          @"/var/mobile/Library/Preferences"];
+        for (NSString *dir in dirs) {
+            NSArray *files = [fm contentsOfDirectoryAtPath:dir error:nil];
+            for (NSString *f in files) {
+                if (![[f pathExtension] isEqualToString:@"plist"]) continue;
+                if ([dir hasSuffix:@"Preferences"]) {
+                    NSString *low = f.lowercaseString;
+                    if (![low containsString:@"timer"] && ![low containsString:@"clock"]) continue;
+                }
+                [paths addObject:[dir stringByAppendingPathComponent:f]];
+            }
+        }
+        for (NSString *path in paths) {
+            NSDictionary *d = [NSDictionary dictionaryWithContentsOfFile:path];
+            if (!d) continue;
+            [probe appendFormat:@"%@;", [path lastPathComponent]];
+            wc_scanForAlarms(d, out, 0);
+        }
+    }
+
+    [probe appendFormat:@"命中:%lu", (unsigned long)out.count];
+    return out;
 }
 
 + (nullable NSString *)nextAlarmText {
-    NSMutableArray *alarms = [NSMutableArray array];
-    @try {
-        // 1) MobileTimer 私有类：正常情况下最准，被沙盒挡时返回空
-        static dispatch_once_t once;
-        dispatch_once(&once, ^{
-            dlopen("/System/Library/PrivateFrameworks/MobileTimer.framework/MobileTimer", RTLD_LAZY);
-        });
-        Class mgrClass = NSClassFromString(@"MTAlarmManager");
-        if (mgrClass) {
-            id mgr = [[mgrClass alloc] init];
-            for (NSString *name in @[@"alarmsIncludingSleepAlarms", @"alarms"]) {
-                SEL s = NSSelectorFromString(name);
-                if (mgr && [mgr respondsToSelector:s]) {
-                    @try {
-                        id v = ((id (*)(id, SEL))[mgr methodForSelector:s])(mgr, s);
-                        wc_collectAlarms(v, alarms);
-                    } @catch (NSException *e) { }
-                }
-            }
-            if (alarms.count == 0 && mgr) {
-                @try { wc_collectAlarms([mgr valueForKey:@"alarms"], alarms); } @catch (NSException *e) { }
-            }
-        }
+    NSMutableString *probe = [NSMutableString string];
+    NSArray *alarms = @[];
+    @try { alarms = wc_collectAlarms(probe) ?: @[]; } @catch (NSException *e) { alarms = @[]; }
 
-        // 2) 时钟 App 的偏好域（越狱下 SpringBoard 通常可读）
-        if (alarms.count == 0) {
-            CFPropertyListRef v = CFPreferencesCopyAppValue(CFSTR("alarms"),
-                                                            CFSTR("com.apple.mobiletimer"));
-            if (v) {
-                wc_collectAlarms((__bridge id)v, alarms);
-                CFRelease(v);
-            }
-        }
-
-        // 3) 直接读 plist，键名不确定时模糊扫一遍数组
-        if (alarms.count == 0) {
-            NSDictionary *d = [NSDictionary dictionaryWithContentsOfFile:
-                               @"/var/mobile/Library/Preferences/com.apple.mobiletimer.plist"];
-            if ([d isKindOfClass:[NSDictionary class]]) {
-                wc_collectAlarms(d[@"alarms"], alarms);
-                wc_collectAlarms(d[@"Alarms"], alarms);
-                if (alarms.count == 0) {
-                    for (id key in d) {
-                        NSArray *arr = d[key];
-                        if (![arr isKindOfClass:[NSArray class]] || arr.count == 0) continue;
-                        id first = arr[0];
-                        if ([first isKindOfClass:[NSDictionary class]] &&
-                            (first[@"hour"] || first[@"MTAlarmHour"])) {
-                            wc_collectAlarms(arr, alarms);
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-    } @catch (NSException *e) { }
+    // 把探测结果留给设置页的「闹钟诊断」看
+    NSString *probeStr = [probe copy];
+    if (![probeStr isEqualToString:wc_lastProbe]) {
+        wc_lastProbe = probeStr;
+        @try {
+            CFPreferencesSetAppValue(CFSTR("WCAlarmProbe"), (__bridge CFStringRef)probeStr,
+                                     CFSTR("com.jiboteng.weatherclock"));
+            CFPreferencesAppSynchronize(CFSTR("com.jiboteng.weatherclock"));
+        } @catch (NSException *e) { }
+    }
 
     if (alarms.count == 0) return nil;
 
