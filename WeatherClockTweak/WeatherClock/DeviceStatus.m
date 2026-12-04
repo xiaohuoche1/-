@@ -59,59 +59,136 @@
     return NO;
 }
 
-+ (nullable NSString *)nextAlarmText {
+static BOOL wc_alarmIsOn(id a) {
+    if ([a isKindOfClass:[NSDictionary class]]) {
+        NSDictionary *d = (NSDictionary *)a;
+        id v = d[@"enabled"] ?: d[@"MTAlarmEnabled"];
+        if (!v) return YES;
+        return [v boolValue];
+    }
     @try {
+        id v = nil;
+        @try { v = [a valueForKey:@"enabled"]; } @catch (NSException *e) { v = nil; }
+        if (v) return [v boolValue];
+        SEL s = NSSelectorFromString(@"isEnabled");
+        if ([a respondsToSelector:s]) {
+            return ((BOOL (*)(id, SEL))[a methodForSelector:s])(a, s);
+        }
+    } @catch (NSException *e) { }
+    return YES;
+}
+
+/// 返回闹钟的“当天第几分钟”，解析失败返回 -1
+static NSInteger wc_alarmMinutes(id a) {
+    NSInteger h = -1, m = -1;
+    if ([a isKindOfClass:[NSDictionary class]]) {
+        NSDictionary *d = (NSDictionary *)a;
+        for (NSString *k in @[@"hour", @"MTAlarmHour", @"Hour"]) {
+            id v = d[k]; if (v) { h = [v integerValue]; break; }
+        }
+        for (NSString *k in @[@"minute", @"MTAlarmMinute", @"Minute"]) {
+            id v = d[k]; if (v) { m = [v integerValue]; break; }
+        }
+    } else {
+        @try {
+            SEL sh = NSSelectorFromString(@"hour");
+            SEL sm = NSSelectorFromString(@"minute");
+            if ([a respondsToSelector:sh]) h = [[a valueForKey:@"hour"] integerValue];
+            if ([a respondsToSelector:sm]) m = [[a valueForKey:@"minute"] integerValue];
+        } @catch (NSException *e) { return -1; }
+    }
+    if (h < 0 || h > 23 || m < 0 || m > 59) return -1;
+    return h * 60 + m;
+}
+
+static void wc_collectAlarms(id raw, NSMutableArray *out) {
+    if ([raw isKindOfClass:[NSSet class]]) raw = [(NSSet *)raw allObjects];
+    if (![raw isKindOfClass:[NSArray class]]) return;
+    for (id a in (NSArray *)raw) { if (a) [out addObject:a]; }
+}
+
++ (nullable NSString *)nextAlarmText {
+    NSMutableArray *alarms = [NSMutableArray array];
+    @try {
+        // 1) MobileTimer 私有类：正常情况下最准，被沙盒挡时返回空
         static dispatch_once_t once;
         dispatch_once(&once, ^{
             dlopen("/System/Library/PrivateFrameworks/MobileTimer.framework/MobileTimer", RTLD_LAZY);
         });
-
         Class mgrClass = NSClassFromString(@"MTAlarmManager");
-        if (!mgrClass) return nil;
-        id mgr = [[mgrClass alloc] init];
-        if (!mgr) return nil;
-
-        id raw = nil;
-        @try { raw = [mgr valueForKey:@"alarms"]; } @catch (NSException *e) { raw = nil; }
-        NSArray *alarms = nil;
-        if ([raw isKindOfClass:[NSSet class]]) alarms = [(NSSet *)raw allObjects];
-        else if ([raw isKindOfClass:[NSArray class]]) alarms = raw;
-        if (alarms.count == 0) return nil;
-
-        NSCalendar *cal = [NSCalendar currentCalendar];
-        NSDateComponents *nowC = [cal components:(NSCalendarUnitHour | NSCalendarUnitMinute) fromDate:[NSDate date]];
-        NSInteger nowMin = nowC.hour * 60 + nowC.minute;
-
-        NSInteger bestDelta = -1;
-        NSInteger bestHour = 0, bestMin = 0;
-        for (id a in alarms) {
-            @try {
-                BOOL enabled = NO;
-                for (NSString *k in @[@"isEnabled", @"enabled"]) {
-                    id v = nil;
-                    @try { v = [a valueForKey:k]; } @catch (NSException *e) { v = nil; }
-                    if (v) { enabled = [v boolValue]; break; }
+        if (mgrClass) {
+            id mgr = [[mgrClass alloc] init];
+            for (NSString *name in @[@"alarmsIncludingSleepAlarms", @"alarms"]) {
+                SEL s = NSSelectorFromString(name);
+                if (mgr && [mgr respondsToSelector:s]) {
+                    @try {
+                        id v = ((id (*)(id, SEL))[mgr methodForSelector:s])(mgr, s);
+                        wc_collectAlarms(v, alarms);
+                    } @catch (NSException *e) { }
                 }
-                if (!enabled) continue;
-
-                NSInteger h = [[a valueForKey:@"hour"] integerValue];
-                NSInteger m = [[a valueForKey:@"minute"] integerValue];
-                if (h < 0 || h > 23 || m < 0 || m > 59) continue;
-
-                NSInteger delta = (h * 60 + m) - nowMin;
-                if (delta <= 0) delta += 1440;
-                if (bestDelta < 0 || delta < bestDelta) {
-                    bestDelta = delta;
-                    bestHour = h;
-                    bestMin = m;
-                }
-            } @catch (NSException *e) { }
+            }
+            if (alarms.count == 0 && mgr) {
+                @try { wc_collectAlarms([mgr valueForKey:@"alarms"], alarms); } @catch (NSException *e) { }
+            }
         }
-        if (bestDelta < 0) return nil;
-        return [NSString stringWithFormat:@"闹钟 %02ld:%02ld", (long)bestHour, (long)bestMin];
-    } @catch (NSException *e) {
-        return nil;
+
+        // 2) 时钟 App 的偏好域（越狱下 SpringBoard 通常可读）
+        if (alarms.count == 0) {
+            CFPropertyListRef v = CFPreferencesCopyAppValue(CFSTR("alarms"),
+                                                            CFSTR("com.apple.mobiletimer"));
+            if (v) {
+                wc_collectAlarms((__bridge id)v, alarms);
+                CFRelease(v);
+            }
+        }
+
+        // 3) 直接读 plist，键名不确定时模糊扫一遍数组
+        if (alarms.count == 0) {
+            NSDictionary *d = [NSDictionary dictionaryWithContentsOfFile:
+                               @"/var/mobile/Library/Preferences/com.apple.mobiletimer.plist"];
+            if ([d isKindOfClass:[NSDictionary class]]) {
+                wc_collectAlarms(d[@"alarms"], alarms);
+                wc_collectAlarms(d[@"Alarms"], alarms);
+                if (alarms.count == 0) {
+                    for (id key in d) {
+                        NSArray *arr = d[key];
+                        if (![arr isKindOfClass:[NSArray class]] || arr.count == 0) continue;
+                        id first = arr[0];
+                        if ([first isKindOfClass:[NSDictionary class]] &&
+                            (first[@"hour"] || first[@"MTAlarmHour"])) {
+                            wc_collectAlarms(arr, alarms);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    } @catch (NSException *e) { }
+
+    if (alarms.count == 0) return nil;
+
+    NSCalendar *cal = [NSCalendar currentCalendar];
+    NSDateComponents *nowC = [cal components:(NSCalendarUnitHour | NSCalendarUnitMinute)
+                                      fromDate:[NSDate date]];
+    NSInteger nowMin = nowC.hour * 60 + nowC.minute;
+
+    NSInteger bestDelta = -1, bestMinOfDay = -1;
+    for (id a in alarms) {
+        @try {
+            if (!wc_alarmIsOn(a)) continue;
+            NSInteger mins = wc_alarmMinutes(a);
+            if (mins < 0) continue;
+            NSInteger delta = mins - nowMin;
+            if (delta <= 0) delta += 1440;
+            if (bestDelta < 0 || delta < bestDelta) {
+                bestDelta = delta;
+                bestMinOfDay = mins;
+            }
+        } @catch (NSException *e) { }
     }
+    if (bestMinOfDay < 0) return nil;
+    return [NSString stringWithFormat:@"闹钟 %02ld:%02ld",
+            (long)(bestMinOfDay / 60), (long)(bestMinOfDay % 60)];
 }
 
 + (nullable NSString *)storageText {
