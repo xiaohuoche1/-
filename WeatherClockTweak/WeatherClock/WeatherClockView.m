@@ -130,6 +130,10 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 - (void)refreshResourceLine;
 @property (nonatomic, assign) NSInteger lyricToken;
 @property (nonatomic, assign) double npLineEst;
+// 行为学习：同一首歌里标题频繁变、歌手不变，说明标题字段装的是歌词
+@property (nonatomic, assign) NSInteger npTitleChanges;
+@property (nonatomic, copy) NSString *npPrevTitle;
+@property (nonatomic, copy) NSString *npPrevArtist;
 @property (nonatomic, assign) double npLineStart;
 @property (nonatomic, strong) UIView *brightnessFill;
 @property (nonatomic, strong) UIView *volumeFill;
@@ -1273,12 +1277,26 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
             s.musicRow.hidden = YES;
             [s wc_stopMusicAnim];
             s.lastSongKey = nil;
+            s.npPrevTitle = nil; s.npPrevArtist = nil;
+            s.npTitleChanges = 0;
             return;
         }
         s.musicRow.hidden = NO;
         NSString *key = [NSString stringWithFormat:@"%@|%@", item.title ?: @"", item.artist ?: @""];
         BOOL newSong = (s.lastSongKey == nil) || ![key isEqualToString:s.lastSongKey];
         s.lastSongKey = key;
+
+        // 歌手字段变了就是换歌，计数清零；同一首歌里标题每句都变，说明标题装的是歌词
+        NSString *curTitle = item.title ?: @"";
+        NSString *curArtist = item.artist ?: @"";
+        BOOL artistChanged = (s.npPrevArtist != nil && ![s.npPrevArtist isEqualToString:curArtist]);
+        if (artistChanged) {
+            s.npTitleChanges = 0;
+        } else if (s.npPrevTitle != nil && ![s.npPrevTitle isEqualToString:curTitle]) {
+            s.npTitleChanges++;
+        }
+        s.npPrevTitle = curTitle;
+        s.npPrevArtist = curArtist;
 
         // QQ 音乐：标题字段放的是「当前歌词行」，艺术家字段是「歌名 - 歌手」；
         // 苹果音乐相反。按内容特征判断，保证上面永远是歌名、下面永远是歌词行。
@@ -1310,7 +1328,11 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
             BOOL titleLonger = (item.title.length >= 10 && item.title.length > item.artist.length);
             titleLooksLikeLyric = (hasPunct || titleLonger);
         }
-        BOOL swap = artistIsSong || appLyricInTitle || titleLooksLikeLyric;
+        // 标题明显长于歌手名（歌词是整句），或已经观察到标题在歌内频繁变化，也当歌词处理
+        BOOL titleMuchLonger = (item.title.length >= 12 && item.title.length >= item.artist.length + 4);
+        BOOL titleIsLyricByLearning = (s.npTitleChanges >= 2);
+        BOOL swap = artistIsSong || appLyricInTitle || titleLooksLikeLyric
+                    || titleMuchLonger || titleIsLyricByLearning;
         // 手动纠偏：自动判断反了时，用户可在这里强制对调
         if ([WCPPrefs boolForKey:kWCLyricSwap default:NO]) swap = !swap;
         NSString *topText = nil;

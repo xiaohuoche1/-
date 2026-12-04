@@ -59,8 +59,15 @@ static void wc_loadMediaRemote(void) {
     if (wc_getClient) {
         wc_getClient(wc_npQueue, ^(id client) {
             @try {
-                id v = [client valueForKey:@"bundleIdentifier"];
-                if ([v isKindOfClass:[NSString class]] && [(NSString *)v length] > 0) clientBundle = v;
+                // 不同系统版本里这个属性名不一样，逐个试
+                for (NSString *k in @[@"bundleIdentifier", @"clientApplicationBundleIdentifier",
+                                      @"_bundleIdentifier", @"bundleID"]) {
+                    id v = [client valueForKey:k];
+                    if ([v isKindOfClass:[NSString class]] && [(NSString *)v length] > 0) {
+                        clientBundle = v;
+                        break;
+                    }
+                }
             } @catch (NSException *e) { }
         });
     }
@@ -91,7 +98,9 @@ static void wc_loadMediaRemote(void) {
     it.album = album ?: @"";
     it.bundleId = [self stringIn:d keys:@[@"kMRMediaRemoteNowPlayingInfoClientBundleIdentifier",
                                           @"kMRMediaRemoteNowPlayingInfoBundleIdentifier",
-                                          @"ClientBundleIdentifier"]] ?: @"";
+                                          @"kMRNowPlayingClientBundleIdentifier",
+                                          @"ClientBundleIdentifier",
+                                          @"bundleIdentifier"]] ?: @"";
 
     NSNumber *elapsed = [self numberIn:d keys:@[@"kMRMediaRemoteNowPlayingInfoElapsedTime", @"ElapsedTime"]];
     NSNumber *duration = [self numberIn:d keys:@[@"kMRMediaRemoteNowPlayingInfoDuration", @"Duration"]];
