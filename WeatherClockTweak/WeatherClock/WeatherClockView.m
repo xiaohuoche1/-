@@ -8,6 +8,9 @@
 #import <sys/sysctl.h>
 #import <math.h>
 
+/// 液态玻璃卡片的统一圆角
+static const CGFloat kWCCardRadius = 30.0;
+
 /// 天气文字 → SF Symbol 名
 static NSString *wc_weatherSymbol(NSString *cond) {
     if (cond.length == 0) return @"cloud.fill";
@@ -149,6 +152,13 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 @property (nonatomic, strong) UIView *glassTint;
 @property (nonatomic, strong) CAShapeLayer *cardStrokeLayer;
 @property (nonatomic, strong) CAGradientLayer *glassHighlight;
+@property (nonatomic, strong) CAGradientLayer *strokeGradient;
+@property (nonatomic, strong) CAGradientLayer *bottomShade;
+@property (nonatomic, strong) CALayer *shineHost;
+@property (nonatomic, strong) CAShapeLayer *shineMask;
+@property (nonatomic, strong) CAGradientLayer *glassShine;
+@property (nonatomic, assign) CGFloat shineLastWidth;
+@property (nonatomic, strong) CAShapeLayer *innerRing;
 @end
 
 @implementation WeatherClockView
@@ -164,17 +174,17 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 
 - (void)setupCard {
     self.backgroundColor = [UIColor colorWithWhite:0.965 alpha:1];
-    self.layer.cornerRadius = 24;
+    self.layer.cornerRadius = kWCCardRadius;
     self.layer.shadowColor = [UIColor blackColor].CGColor;
-    self.layer.shadowOpacity = 0.15;
-    self.layer.shadowRadius = 20;
-    self.layer.shadowOffset = CGSizeMake(0, 10);
+    self.layer.shadowOpacity = 0.18;
+    self.layer.shadowRadius = 28;
+    self.layer.shadowOffset = CGSizeMake(0, 14);
 
     // 毛玻璃底：最底层铺系统材质，上面叠一层自定义色（浓度由透明度滑杆控制）
     UIVisualEffectView *glass = [[UIVisualEffectView alloc]
                                  initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterial]];
     glass.translatesAutoresizingMaskIntoConstraints = NO;
-    glass.layer.cornerRadius = 24;
+    glass.layer.cornerRadius = kWCCardRadius;
     glass.layer.masksToBounds = YES;
     glass.userInteractionEnabled = NO;
     [self addSubview:glass];
@@ -192,13 +202,21 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     hlHost.userInteractionEnabled = NO;
     hlHost.layer.masksToBounds = YES;
     CAGradientLayer *hl = [CAGradientLayer layer];
-    hl.colors = @[(id)[UIColor colorWithWhite:1.0 alpha:0.34].CGColor,
-                  (id)[UIColor colorWithWhite:1.0 alpha:0.08].CGColor,
+    hl.colors = @[(id)[UIColor colorWithWhite:1.0 alpha:0.46].CGColor,
+                  (id)[UIColor colorWithWhite:1.0 alpha:0.10].CGColor,
                   (id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor];
-    hl.locations = @[@0.0, @0.28, @0.55];
+    hl.locations = @[@0.0, @0.22, @0.48];
     [hlHost.layer addSublayer:hl];
     self.glassHighlight = hl;
     [glass.contentView addSubview:hlHost];
+
+    // 底部内阴影：玻璃的“厚度”，上亮下暗才有块体感
+    CAGradientLayer *shade = [CAGradientLayer layer];
+    shade.colors = @[(id)[UIColor colorWithWhite:0.0 alpha:0.0].CGColor,
+                     (id)[UIColor colorWithWhite:0.0 alpha:0.085].CGColor];
+    shade.locations = @[@0.62, @1.0];
+    [glass.contentView.layer addSublayer:shade];
+    self.bottomShade = shade;
 
     [NSLayoutConstraint activateConstraints:@[
         [glass.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
@@ -221,11 +239,46 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     self.arrowLayer.fillColor = self.backgroundColor.CGColor;
     [self.layer addSublayer:self.arrowLayer];
 
-    // 0.5pt 内描边：让卡片从壁纸上浮起来
+    // 内环：卡内 4pt 处一条极细亮线，做出玻璃的“厚度台阶”
+    self.innerRing = [CAShapeLayer layer];
+    self.innerRing.fillColor = [UIColor clearColor].CGColor;
+    self.innerRing.lineWidth = 0.5;
+    self.innerRing.strokeColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
+    [self.layer addSublayer:self.innerRing];
+
+    // 镜面描边：1pt 一圈，颜色由渐变给（左上亮 → 右下暗），像玻璃边缘折光
     self.cardStrokeLayer = [CAShapeLayer layer];
     self.cardStrokeLayer.fillColor = [UIColor clearColor].CGColor;
-    self.cardStrokeLayer.lineWidth = 0.5;
-    [self.layer addSublayer:self.cardStrokeLayer];
+    self.cardStrokeLayer.strokeColor = [UIColor whiteColor].CGColor;
+    self.cardStrokeLayer.lineWidth = 1.0;
+
+    CAGradientLayer *sg = [CAGradientLayer layer];
+    sg.startPoint = CGPointMake(0.08, 0.0);
+    sg.endPoint = CGPointMake(0.92, 1.0);
+    sg.locations = @[@0.0, @0.32, @0.62, @1.0];
+    sg.mask = self.cardStrokeLayer;
+    [self.layer addSublayer:sg];
+    self.strokeGradient = sg;
+
+    // 液态流光：一条极淡的斜向高光，慢慢扫过卡片表面（像玻璃在动）
+    CALayer *host = [CALayer layer];
+    host.masksToBounds = NO;
+    CAShapeLayer *hm = [CAShapeLayer layer];
+    hm.fillColor = [UIColor whiteColor].CGColor;
+    host.mask = hm;
+    [self.layer addSublayer:host];
+    self.shineHost = host;
+    self.shineMask = hm;
+
+    CAGradientLayer *shine = [CAGradientLayer layer];
+    shine.colors = @[(id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor,
+                     (id)[UIColor colorWithWhite:1.0 alpha:0.16].CGColor,
+                     (id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor];
+    shine.locations = @[@0.0, @0.5, @1.0];
+    shine.startPoint = CGPointMake(0.0, 0.15);
+    shine.endPoint = CGPointMake(1.0, 0.85);
+    [host addSublayer:shine];
+    self.glassShine = shine;
 
     // 边框跑马灯层：圆角矩形描边，dash 段沿边框循环转动（开关控制显隐与动画）
     self.borderLayer = [CAShapeLayer layer];
@@ -244,19 +297,76 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 }
 
 - (void)layoutCardStroke {
-    CGRect inset = CGRectInset(self.bounds, 0.25, 0.25);
+    CGRect b = self.bounds;
+    CGRect inset = CGRectInset(b, 0.5, 0.5);
     if (inset.size.width <= 1.0 || inset.size.height <= 1.0) return;
-    self.cardStrokeLayer.frame = self.bounds;
-    self.cardStrokeLayer.path = [UIBezierPath bezierPathWithRoundedRect:inset cornerRadius:23.75].CGPath;
-    self.glassHighlight.frame = self.bounds;
+
+    self.strokeGradient.frame = b;
+    self.cardStrokeLayer.frame = b;
+    self.cardStrokeLayer.path = [UIBezierPath bezierPathWithRoundedRect:inset
+                                                             cornerRadius:(kWCCardRadius - 0.5)].CGPath;
+
+    self.innerRing.frame = b;
+    CGRect ringRect = CGRectInset(b, 4.0, 4.0);
+    if (ringRect.size.width > 2 && ringRect.size.height > 2) {
+        self.innerRing.path = [UIBezierPath bezierPathWithRoundedRect:ringRect
+                                                          cornerRadius:(kWCCardRadius - 4.0)].CGPath;
+    }
+
+    self.glassHighlight.frame = b;
+    self.bottomShade.frame = b;
+
+    // 流光容器与裁切
+    self.shineHost.frame = b;
+    self.shineMask.frame = b;
+    self.shineMask.path = [UIBezierPath bezierPathWithRoundedRect:b
+                                                      cornerRadius:kWCCardRadius].CGPath;
+
     // 背景可能是透明的（玻璃模式），显式给阴影路径，否则阴影会变淡
-    self.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:self.bounds cornerRadius:24].CGPath;
+    self.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:b
+                                                        cornerRadius:kWCCardRadius].CGPath;
+
+    [self wc_layoutShine];
+}
+
+/// 流光带尺寸与动画：只在宽度变化或动画缺失时重建，避免每次布局都跳一下
+- (void)wc_layoutShine {
+    CGRect b = self.bounds;
+    BOOL on = [WCPPrefs boolForKey:kWCGlassEffect default:YES]
+              && [WCPPrefs boolForKey:kWCGlassShine default:YES];
+    if (!on || b.size.width < 40.0 || self.glassView.hidden) {
+        self.shineHost.hidden = YES;
+        [self.glassShine removeAllAnimations];
+        self.shineLastWidth = 0;
+        return;
+    }
+    self.shineHost.hidden = NO;
+
+    CGFloat sw = b.size.width * 0.42;
+    CGFloat sh = b.size.height * 1.3;
+    if (fabs(self.shineLastWidth - b.size.width) < 0.5
+        && [self.glassShine animationForKey:@"shine"]) {
+        return;
+    }
+    self.shineLastWidth = b.size.width;
+
+    self.glassShine.bounds = CGRectMake(0, 0, sw, sh);
+    self.glassShine.position = CGPointMake(-sw, b.size.height / 2.0);
+    [self.glassShine removeAllAnimations];
+
+    CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"position.x"];
+    a.fromValue = @(-sw);
+    a.toValue = @(b.size.width + sw);
+    a.duration = 9.5;
+    a.repeatCount = HUGE_VALF;
+    a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
+    [self.glassShine addAnimation:a forKey:@"shine"];
 }
 
 - (void)layoutBorder {
     CGRect inset = CGRectInset(self.bounds, 1, 1);
     if (inset.size.width <= 0 || inset.size.height <= 0) return;
-    UIBezierPath *p = [UIBezierPath bezierPathWithRoundedRect:inset cornerRadius:23];
+    UIBezierPath *p = [UIBezierPath bezierPathWithRoundedRect:inset cornerRadius:(kWCCardRadius - 1.0)];
     self.borderLayer.path = p.CGPath;
     self.borderPerimeter = 2 * (inset.size.width + inset.size.height);
     NSString *style = [WCPPrefs stringForKey:kWCBorderStyle default:@"marquee"];
@@ -702,7 +812,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     if (glassOn) {
         // 毛玻璃：本身透明，靠上层叠色显色；叠色最多 78%，留出材质透光
         self.backgroundColor = [UIColor clearColor];
-        CGFloat tintA = alpha * 0.52;
+        CGFloat tintA = alpha * 0.42;
         self.glassTint.backgroundColor = [bg colorWithAlphaComponent:tintA];
         self.arrowLayer.fillColor = [bg colorWithAlphaComponent:MAX(0.72, tintA)].CGColor;
     } else {
@@ -712,10 +822,22 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     }
     self.glassHighlight.hidden = !glassOn;
 
-    // 内描边：浅色下白色更明显，深色下压到 0.14 避免发灰
+    // 镜面描边：浅色下白得亮、深色下压低，避免发灰
     BOOL darkMode = (self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
-    self.cardStrokeLayer.strokeColor =
-        [UIColor colorWithWhite:1.0 alpha:(darkMode ? 0.14 : 0.42)].CGColor;
+    if (darkMode) {
+        self.strokeGradient.colors = @[(id)[UIColor colorWithWhite:1.0 alpha:0.58].CGColor,
+                                       (id)[UIColor colorWithWhite:1.0 alpha:0.10].CGColor,
+                                       (id)[UIColor colorWithWhite:1.0 alpha:0.34].CGColor,
+                                       (id)[UIColor colorWithWhite:1.0 alpha:0.06].CGColor];
+    } else {
+        self.strokeGradient.colors = @[(id)[UIColor colorWithWhite:1.0 alpha:0.82].CGColor,
+                                       (id)[UIColor colorWithWhite:1.0 alpha:0.24].CGColor,
+                                       (id)[UIColor colorWithWhite:1.0 alpha:0.52].CGColor,
+                                       (id)[UIColor colorWithWhite:1.0 alpha:0.14].CGColor];
+    }
+    self.innerRing.strokeColor =
+        [UIColor colorWithWhite:1.0 alpha:(darkMode ? 0.10 : 0.20)].CGColor;
+    [self wc_layoutShine];
     self.textColor = txt;
 
     // 富文本（前置天气图标）不吃 textColor，按新主题重建一次

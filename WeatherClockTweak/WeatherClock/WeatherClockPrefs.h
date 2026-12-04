@@ -129,6 +129,8 @@ extern NSString *const kWCWeatherRotate;
 extern NSString *const kWCAutoDismiss;
 /// 开关：毛玻璃质感背景（关闭则回退纯色实底）
 extern NSString *const kWCGlassEffect;
+/// 开关：液态流光（卡片表面缓慢扫过的高光）
+extern NSString *const kWCGlassShine;
 
 /// 开关：卡片最底部显示「机型 · iOS 版本」
 extern NSString *const kWCShowDevice;

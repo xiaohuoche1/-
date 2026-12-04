@@ -68,6 +68,7 @@ NSString *const kWCWeatherCity2     = @"WCWeatherCity2";
 NSString *const kWCWeatherRotate    = @"WCWeatherRotate";
 NSString *const kWCAutoDismiss      = @"WCAutoDismiss";
 NSString *const kWCGlassEffect      = @"WCGlassEffect";
+NSString *const kWCGlassShine       = @"WCGlassShine";
 NSString *const kWCShowDevice      = @"WCShowDevice";
 NSString *const kWCDeviceModel     = @"WCDeviceModel";
 NSString *const kWCDeviceiOS       = @"WCDeviceiOS";
