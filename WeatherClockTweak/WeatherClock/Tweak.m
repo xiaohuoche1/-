@@ -136,7 +136,7 @@ static void wc_debug_write(NSString *msg) {
 
 #pragma mark - 控制器
 
-@interface WeatherClockController : NSObject
+@interface WeatherClockController : NSObject <UIGestureRecognizerDelegate>
 + (instancetype)shared;
 + (void)wc_installSendEventHook;
 - (void)preferencesChanged;
@@ -776,6 +776,8 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
             UITapGestureRecognizer *tp = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handlePanelTap:)];
             tp.cancelsTouchesInView = NO;
             [tp requireGestureRecognizerToFail:lp];   // 长按优先（跳设置）
+            tp.delegate = self;
+            lp.delegate = self;
             [_panel addGestureRecognizer:tp];
             [_panel addGestureRecognizer:lp];
             _win.panelView = _panel;
@@ -797,6 +799,17 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
     } @catch (NSException *e) {
         if (_panel) { [_panel stopTicker]; [_panel removeFromSuperview]; _panel = nil; }
     }
+}
+
+/// 点亮/长按卡片的手势要让位给可交互子控件：亮度条、音量条（UIControl）、音乐条（tag 9901）
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldReceiveTouch:(UITouch *)touch {
+    UIView *v = touch.view;
+    while (v && v != _panel) {
+        if ([v isKindOfClass:[UIControl class]]) return NO;
+        if (v.tag == 9901) return NO;
+        v = v.superview;
+    }
+    return YES;
 }
 
 /// 轻点卡片：收起卡片

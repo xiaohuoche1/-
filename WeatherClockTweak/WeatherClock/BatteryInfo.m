@@ -92,6 +92,52 @@
     return nil;
 }
 
+- (NSInteger)batteryPercent {
+    @try {
+        UIDevice *dev = [UIDevice currentDevice];
+        dev.batteryMonitoringEnabled = YES;
+        float lv = dev.batteryLevel;
+        if (lv >= 0.0f && lv <= 1.0f) return (NSInteger)lround(lv * 100.0);
+        NSDictionary *src = [self currentBatterySource];
+        NSNumber *cur = src[@"Current Capacity"] ?: src[@"CurrentCapacity"];
+        if (cur && cur.doubleValue > 0) {
+            double v = cur.doubleValue;
+            return (NSInteger)lround(v > 1.0 ? v : v * 100.0);
+        }
+    } @catch (NSException *e) { }
+    return -1;
+}
+
+- (NSInteger)minutesToFull {
+    @try {
+        if (![self isCharging]) return -1;
+        double p = [self chargingPowerW];
+        if (isnan(p) || p <= 0.05) return -1;
+
+        NSInteger pct = [self batteryPercent];
+        if (pct < 0) return -1;
+        if (pct >= 100) return 0;
+
+        NSDictionary *src = [self currentBatterySource];
+        NSNumber *cap = src[@"AppleRawMaxCapacity"] ?: src[@"NominalChargeCapacity"]
+                        ?: src[@"DesignCapacity"] ?: src[@"BatteryCapacity"];
+        double mah = cap ? cap.doubleValue : 4400.0;
+        if (mah < 1000.0 || mah > 12000.0) mah = 4400.0;   // 过滤掉「百分比」型字段
+
+        NSNumber *volt = [self valueForKey:src keys:@[@"Voltage", @"VoltageNow", @"BatteryVoltage"]];
+        double v = volt ? volt.doubleValue / 1000.0 : 3.87;
+        if (v < 2.5 || v > 5.5) v = 3.87;
+
+        double needWh = (1.0 - pct / 100.0) * (mah / 1000.0) * v;
+        double hours = needWh / (p * 0.85);      // 按 85% 充电效率折算
+        double mins = hours * 60.0;
+        if (mins < 1.0) return 0;
+        if (mins > 300.0) return 300;
+        return (NSInteger)lround(mins);
+    } @catch (NSException *e) { }
+    return -1;
+}
+
 - (double)chargingCurrentA {
     @try {
         NSDictionary *src = [self currentBatterySource];

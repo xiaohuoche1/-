@@ -3,6 +3,7 @@
 #import "SpeedMonitor.h"
 #import "BatteryInfo.h"
 #import "NowPlaying.h"
+#import "RainAlert.h"
 #import <sys/sysctl.h>
 #import <math.h>
 
@@ -45,6 +46,11 @@
 @property (nonatomic, strong) UILabel *batteryLabel;
 @property (nonatomic, strong) UILabel *updateLabel;
 @property (nonatomic, strong) UILabel *deviceInfoLabel;
+@property (nonatomic, strong) UILabel *rainLabel;
+@property (nonatomic, strong) UILabel *chargeETALabel;
+@property (nonatomic, assign) BOOL compactMode;
+@property (nonatomic, assign) CGFloat panStartValue;
+@property (nonatomic, assign) NSInteger rainMinutes;
 
 // 日期行两侧的亮度 / 音量竖条
 @property (nonatomic, strong) UIView *brightnessPill;
@@ -257,6 +263,9 @@
                                       pct:&_brightnessPct
                                 heightCon:&_brightnessFillH];
     [bPill addTarget:self action:@selector(wc_touchBrightness) forControlEvents:UIControlEventTouchUpInside];
+    UIPanGestureRecognizer *bPan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(wc_panBrightness:)];
+    bPan.maximumNumberOfTouches = 1;
+    [bPill addGestureRecognizer:bPan];
     self.brightnessPill = bPill;
 
     UIControl *vPill = [self wc_buildPill:[UIColor systemTealColor]
@@ -264,6 +273,9 @@
                                      fill:&_volumeFill
                                       pct:&_volumePct
                                 heightCon:&_volumeFillH];
+    UIPanGestureRecognizer *vPan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(wc_panVolume:)];
+    vPan.maximumNumberOfTouches = 1;
+    [vPill addGestureRecognizer:vPan];
     self.volumePill = vPill;
 
     @try {
@@ -361,6 +373,14 @@
     self.cycleRowStack = [self infoRowWithCell:self.cycleCell right:self.batteryCell];
     [self.mainStack addArrangedSubview:self.cycleRowStack];
 
+    // 充电剩余时间（仅充电时显示）
+    self.chargeETALabel = [self makeLabel];
+    self.chargeETALabel.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightMedium];
+    self.chargeETALabel.textColor = [UIColor systemGreenColor];
+    self.chargeETALabel.textAlignment = NSTextAlignmentCenter;
+    self.chargeETALabel.hidden = YES;
+    [self.mainStack addArrangedSubview:self.chargeETALabel];
+
     // 底部行：开机时长靠左、更新时间靠右
     self.bottomStack = [[UIStackView alloc] init];
     self.bottomStack.axis = UILayoutConstraintAxisHorizontal;
@@ -431,6 +451,17 @@
     self.dressLabel.adjustsFontSizeToFitWidth = NO;
     [self.weatherContainer addArrangedSubview:self.dressLabel];
 
+    // 未来一小时降雨提醒（有雨才显示）
+    self.rainLabel = [self makeLabel];
+    self.rainLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightSemibold];
+    self.rainLabel.textColor = [UIColor systemBlueColor];
+    self.rainLabel.textAlignment = NSTextAlignmentCenter;
+    self.rainLabel.numberOfLines = 1;
+    self.rainLabel.adjustsFontSizeToFitWidth = YES;
+    self.rainLabel.minimumScaleFactor = 0.7;
+    self.rainLabel.hidden = YES;
+    [self.weatherContainer addArrangedSubview:self.rainLabel];
+
     [self.mainStack addArrangedSubview:self.weatherContainer];
 }
 
@@ -485,6 +516,27 @@
     if (custom) {
         bg = [self wc_colorFromHex:[WCPPrefs stringForKey:kWCCardBgColor default:@""] default:defaultBg];
         txt = [self wc_colorFromHex:[WCPPrefs stringForKey:kWCCardTextColor default:@""] default:defaultTxt];
+    }
+
+    // 主题预设优先于自定义配色（选了预设就用预设，选「跟随系统」才走上面的自定义）
+    NSString *preset = [WCPPrefs stringForKey:kWCThemePreset default:@"default"];
+    if (preset.length && ![preset isEqualToString:@"default"]) {
+        NSString *pb = nil, *pt = nil;
+        if ([preset isEqualToString:@"white"]) {
+            pb = @"#FFFFFF"; pt = @"#111111";
+        } else if ([preset isEqualToString:@"gray"]) {
+            pb = @"#1C1C1E"; pt = @"#F2F2F7";
+        } else if ([preset isEqualToString:@"morandi"]) {
+            pb = @"#EFE9E3"; pt = @"#4A4340";
+        } else if ([preset isEqualToString:@"black"]) {
+            pb = @"#000000"; pt = @"#FFFFFF";
+        } else if ([preset isEqualToString:@"beige"]) {
+            pb = @"#F7F1E3"; pt = @"#3E3A33";
+        }
+        if (pb && pt) {
+            bg = [self wc_colorFromHex:pb default:defaultBg];
+            txt = [self wc_colorFromHex:pt default:defaultTxt];
+        }
     }
     self.backgroundColor = [bg colorWithAlphaComponent:[self bgAlpha]];
     self.arrowLayer.fillColor = self.backgroundColor.CGColor;
@@ -689,6 +741,7 @@
     pill.backgroundColor = [UIColor colorWithWhite:0.05 alpha:0.94];
     pill.layer.cornerRadius = 23.0;
     pill.layer.masksToBounds = YES;
+    pill.tag = 9901;   // 音乐条标记：Tweak 侧据此不把点击当成「点卡片收起」
     self.musicPill = pill;
 
     UIImageView *art = [[UIImageView alloc] init];
@@ -766,6 +819,28 @@
     }
     [pill addSubview:wave];
     self.waveBars = bars;
+
+    // 点专辑图：播放 / 暂停；左右滑：上一首 / 下一首；长按：切简约模式
+    art.userInteractionEnabled = YES;
+    UITapGestureRecognizer *artTap = [[UITapGestureRecognizer alloc] initWithTarget:self
+                                                                            action:@selector(wc_togglePlayPause)];
+    [art addGestureRecognizer:artTap];
+
+    UISwipeGestureRecognizer *swNext = [[UISwipeGestureRecognizer alloc] initWithTarget:self
+                                                                                action:@selector(wc_swipeNext:)];
+    swNext.direction = UISwipeGestureRecognizerDirectionLeft;
+    [pill addGestureRecognizer:swNext];
+
+    UISwipeGestureRecognizer *swPrev = [[UISwipeGestureRecognizer alloc] initWithTarget:self
+                                                                                action:@selector(wc_swipePrev:)];
+    swPrev.direction = UISwipeGestureRecognizerDirectionRight;
+    [pill addGestureRecognizer:swPrev];
+
+    UILongPressGestureRecognizer *pillLP = [[UILongPressGestureRecognizer alloc] initWithTarget:self
+                                                                                         action:@selector(wc_toggleCompact)];
+    pillLP.minimumPressDuration = 0.6;
+    pillLP.cancelsTouchesInView = NO;
+    [pill addGestureRecognizer:pillLP];
 
     NSLayoutConstraint *clipW = [clip.widthAnchor constraintEqualToConstant:0.0];
     self.lyricClipW = clipW;
@@ -1076,6 +1151,225 @@ static double wc_hudVolume(void) {
     [self refreshHUD];
 }
 
+#pragma mark - 亮度 / 音量拖动
+
+/// 设置系统音量（AVSystemController 私有接口），成功返回 YES
+static BOOL wc_setHUDVolume(double v) {
+    @try {
+        Class avsc = NSClassFromString(@"AVSystemController");
+        SEL shared = NSSelectorFromString(@"sharedAVSystemController");
+        if (!avsc || ![avsc respondsToSelector:shared]) return NO;
+        id sys = ((id (*)(id, SEL))[avsc methodForSelector:shared])(avsc, shared);
+        SEL setVol = NSSelectorFromString(@"setVolumeTo:forCategory:");
+        if (sys && [sys respondsToSelector:setVol]) {
+            return ((BOOL (*)(id, SEL, float, NSString *))[sys methodForSelector:setVol])(sys, setVol, (float)v, @"Audio/Video");
+        }
+    } @catch (NSException *e) { }
+    return NO;
+}
+
+- (void)wc_panBrightness:(UIPanGestureRecognizer *)g {
+    UIView *v = g.view;
+    if (g.state == UIGestureRecognizerStateBegan) {
+        @try { self.panStartValue = [UIScreen mainScreen].brightness; } @catch (NSException *e) { self.panStartValue = 0.5; }
+    } else if (g.state == UIGestureRecognizerStateChanged) {
+        CGFloat h = MAX(1.0, v.bounds.size.height);
+        CGFloat nv = self.panStartValue - [g translationInView:v].y / h;
+        nv = MAX(0.0, MIN(1.0, nv));
+        @try { [UIScreen mainScreen].brightness = nv; } @catch (NSException *e) { }
+        self.brightnessFillH.constant = self.pillFillMax * nv;
+        self.brightnessPct.text = [NSString stringWithFormat:@"%.0f%%", nv * 100];
+    }
+}
+
+- (void)wc_panVolume:(UIPanGestureRecognizer *)g {
+    UIView *v = g.view;
+    if (g.state == UIGestureRecognizerStateBegan) {
+        double cur = wc_hudVolume();
+        self.panStartValue = (cur < 0) ? 0.5 : cur;
+    } else if (g.state == UIGestureRecognizerStateChanged) {
+        CGFloat h = MAX(1.0, v.bounds.size.height);
+        CGFloat nv = self.panStartValue - [g translationInView:v].y / h;
+        nv = MAX(0.0, MIN(1.0, nv));
+        wc_setHUDVolume(nv);
+        self.volumeFill.hidden = NO;
+        self.volumeFillH.constant = self.pillFillMax * nv;
+        self.volumePct.text = [NSString stringWithFormat:@"%.0f%%", nv * 100];
+    }
+}
+
+#pragma mark - 音乐控制
+
+- (void)wc_togglePlayPause {
+    [WCNowPlaying sendCommand:2];   // 2 = 播放/暂停切换
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [weakSelf wc_refreshNowPlaying];
+    });
+}
+
+- (void)wc_swipeNext:(UISwipeGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateEnded) return;
+    [WCNowPlaying sendCommand:4];   // 4 = 下一首
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [weakSelf wc_refreshNowPlaying];
+    });
+}
+
+- (void)wc_swipePrev:(UISwipeGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateEnded) return;
+    [WCNowPlaying sendCommand:5];   // 5 = 上一首
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [weakSelf wc_refreshNowPlaying];
+    });
+}
+
+#pragma mark - 简约模式 / 缩放
+
+- (void)wc_toggleCompact {
+    BOOL c = ![WCPPrefs boolForKey:kWCCompactMode default:NO];
+    [WCPPrefs setBool:c forKey:kWCCompactMode];
+    self.compactMode = c;
+    [self refreshPreferences];
+}
+
+/// 简约模式：只留城市、日期、时间、当前天气、音乐条
+- (void)applyCompactMode {
+    self.compactMode = [WCPPrefs boolForKey:kWCCompactMode default:NO];
+    if (!self.compactMode) {
+        // 退出简约：把没有独立开关的几行放回来（其余行由 refreshPreferences 统一决定）
+        self.forecastStack.hidden = NO;
+        self.dressLabel.hidden = NO;
+        self.bottomStack.hidden = NO;
+        return;
+    }
+
+    self.lunarLabel.hidden = YES;
+    self.forecastStack.hidden = YES;
+    self.dressLabel.hidden = YES;
+    self.rainLabel.hidden = YES;
+    self.holidayLabel.hidden = YES;
+    self.customHolidayLabel.hidden = YES;
+    self.customHoliday2Label.hidden = YES;
+    self.speedLabel.hidden = YES;
+    self.infoRowStack.hidden = YES;
+    self.cycleRowStack.hidden = YES;
+    self.chargeETALabel.hidden = YES;
+    self.bottomStack.hidden = YES;
+    self.deviceInfoLabel.hidden = YES;
+    for (UIView *d in self.dividers) d.hidden = YES;
+}
+
+- (void)applyCardScale {
+    NSInteger p = [WCPPrefs integerForKey:kWCScale default:100];
+    if (p < 80) p = 80;
+    if (p > 125) p = 125;
+    CGFloat s = (CGFloat)p / 100.0;
+    if (fabs(s - 1.0) < 0.001) {
+        self.transform = CGAffineTransformIdentity;
+    } else {
+        self.transform = CGAffineTransformMakeScale(s, s);
+    }
+}
+
+#pragma mark - 节气
+
+static NSString *const kWCSolarTermNames[24] = {
+    @"小寒", @"大寒", @"立春", @"雨水", @"惊蛰", @"春分",
+    @"清明", @"谷雨", @"立夏", @"小满", @"芒种", @"夏至",
+    @"小暑", @"大暑", @"立秋", @"处暑", @"白露", @"秋分",
+    @"寒露", @"霜降", @"立冬", @"小雪", @"大雪", @"冬至"
+};
+
+static const long long kWCSolarTermInfo[24] = {
+    0, 21208, 42467, 63836, 85337, 107014, 128867, 150921,
+    173149, 195551, 218072, 240693, 263343, 285989, 308563, 331033,
+    353350, 375494, 397447, 419210, 440795, 462224, 483532, 504758
+};
+
+/// 某年第 idx 个节气（0=小寒）发生的时刻（北京时间按 NSDate 表示）
+static NSDate *wc_solarTermDate(NSInteger year, NSInteger idx) {
+    // 基准：1900-01-06 02:05 UTC（小寒），回归年 31556925.9747 秒
+    double sec = 31556925.9747 * (year - 1900) + kWCSolarTermInfo[idx] * 60.0 - 2208559300.0;
+    return [NSDate dateWithTimeIntervalSince1970:sec];
+}
+
+/// 今天所处的节气名（如 小雪）；算不出返回 nil
+static NSString *wc_currentSolarTerm(NSDate *now) {
+    @try {
+        NSCalendar *cal = [[NSCalendar alloc] initWithCalendarIdentifier:NSCalendarIdentifierGregorian];
+        cal.timeZone = [NSTimeZone timeZoneWithName:@"Asia/Shanghai"] ?: [NSTimeZone localTimeZone];
+        NSDateComponents *dc = [cal components:(NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay) fromDate:now];
+        NSInteger year = dc.year;
+
+        NSDate *best = nil;
+        NSString *bestName = nil;
+        for (NSInteger y = year - 1; y <= year + 1; y++) {
+            for (NSInteger i = 0; i < 24; i++) {
+                NSDate *t = wc_solarTermDate(y, i);
+                if ([t compare:now] == NSOrderedDescending) continue;
+                if (!best || [t compare:best] == NSOrderedDescending) {
+                    best = t;
+                    bestName = kWCSolarTermNames[i];
+                }
+            }
+        }
+        return bestName;
+    } @catch (NSException *e) {
+        return nil;
+    }
+}
+
+#pragma mark - 充电剩余 / 降雨
+
+- (void)refreshChargeETA {
+    if (self.compactMode) { self.chargeETALabel.hidden = YES; return; }
+    BOOL on = [WCPPrefs boolForKey:kWCShowChargeETA default:YES];
+    if (!on) { self.chargeETALabel.hidden = YES; return; }
+
+    NSInteger m = [[BatteryInfo shared] minutesToFull];
+    if (m < 0) { self.chargeETALabel.hidden = YES; return; }
+
+    NSString *t = nil;
+    if (m == 0) {
+        t = @"电量已满";
+    } else if (m >= 300) {
+        t = @"充电中 · 预计 5 小时以上";
+    } else if (m >= 60) {
+        t = [NSString stringWithFormat:@"充满还需 %ld 小时 %ld 分", (long)(m / 60), (long)(m % 60)];
+    } else {
+        t = [NSString stringWithFormat:@"充满还需 %ld 分钟", (long)m];
+    }
+    self.chargeETALabel.text = t;
+    self.chargeETALabel.hidden = (t.length == 0);
+}
+
+- (void)refreshRainAlertForCity:(NSString *)city {
+    BOOL on = [WCPPrefs boolForKey:kWCShowRainAlert default:YES];
+    if (!on || city.length == 0 || self.compactMode) {
+        self.rainLabel.hidden = YES;
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    [WCRainAlert requestForCity:city completion:^(NSInteger m) {
+        WeatherClockView *s = weakSelf;
+        if (!s) return;
+        s.rainMinutes = m;
+        if (m < 0 || m >= 60) {
+            s.rainLabel.hidden = YES;
+            return;
+        }
+        if (m == 0) {
+            s.rainLabel.text = @"正在下雨，出门带伞";
+        } else {
+            s.rainLabel.text = [NSString stringWithFormat:@"约 %ld 分钟后有雨", (long)m];
+        }
+        s.rainLabel.hidden = s.compactMode || s.weatherContainer.hidden;
+    }];
+}
+
 - (void)refreshPreferences {
     [self applyThemeColors];
     BOOL showSeconds = [WCPPrefs boolForKey:kWCShowSeconds default:YES];
@@ -1165,9 +1459,19 @@ static double wc_hudVolume(void) {
     }
 
     [self refreshHUD];
+    [self refreshChargeETA];
+    [self applyCardScale];
+    [self applyCompactMode];
     [self wc_refreshNowPlaying];
     [self applyBorderEffect];
     [self setNeedsLayout];
+
+    // 降雨提醒：有天气且开了开关才查（内部有 24 小时坐标缓存，不会每次都打网络）
+    if (weatherOn) {
+        [self refreshRainAlertForCity:wCity];
+    } else {
+        self.rainLabel.hidden = YES;
+    }
 }
 
 #pragma mark - 时钟
@@ -1185,7 +1489,7 @@ static double wc_hudVolume(void) {
     df.locale = [[NSLocale alloc] initWithLocaleIdentifier:@"zh_CN"];
     df.dateFormat = @"yyyy年M月d日 EEEE";
     self.dateLabel.text = [df stringFromDate:[NSDate date]];
-    self.lunarLabel.text = [self lunarTextForDate:[NSDate date]];
+    self.lunarLabel.text = [self lunarTextWithSolarTermForDate:[NSDate date]];
 
     NSDateFormatter *uf = [[NSDateFormatter alloc] init];
     uf.locale = posix;
@@ -1286,6 +1590,16 @@ static NSString *wc_cnNum(NSInteger n) {
     NSArray<NSString *> *dz = @[@"子", @"丑", @"寅", @"卯", @"辰", @"巳", @"午", @"未", @"申", @"酉", @"戌", @"亥"];
     NSString *gz = [NSString stringWithFormat:@"%@%@", tg[(gYear - 4) % 10], dz[(gYear - 4) % 12]];
     return [NSString stringWithFormat:@"%@年 %@%@", gz, mo, da];
+}
+
+/// 农历行：农历日期 + 当前节气（开关控制，如「丙午年 十月廿五 · 小雪」）
+- (NSString *)lunarTextWithSolarTermForDate:(NSDate *)date {
+    NSString *base = [self lunarTextForDate:date];
+    BOOL showTerm = [WCPPrefs boolForKey:kWCShowSolarTerm default:YES];
+    if (!showTerm) return base;
+    NSString *term = wc_currentSolarTerm(date);
+    if (term.length == 0) return base;
+    return [NSString stringWithFormat:@"%@ · %@", base, term];
 }
 
 - (void)startTicker {

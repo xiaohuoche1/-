@@ -16,7 +16,8 @@ WeatherClock_FILES = \
 	WeatherClock/WeatherClockPrefs.m \
 	WeatherClock/SpeedMonitor.m \
 	WeatherClock/BatteryInfo.m \
-	WeatherClock/NowPlaying.m
+	WeatherClock/NowPlaying.m \
+	WeatherClock/RainAlert.m
 
 WeatherClock_FRAMEWORKS = UIKit Foundation CoreFoundation QuartzCore IOKit CoreLocation
 WeatherClock_LIBRARIES = sqlite3

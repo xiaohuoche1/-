@@ -20,6 +20,10 @@ NS_ASSUME_NONNULL_BEGIN
 
 + (instancetype)shared;
 
+/// 发送播放控制命令：0=播放 1=暂停 2=播放/暂停切换 4=下一首 5=上一首
+/// 返回命令是否成功投递给正在播放的 App
++ (BOOL)sendCommand:(NSInteger)command;
+
 /// 拉一次当前播放信息（异步，回调在主线程）；无播放时 item 为 nil
 - (void)fetch:(void (^)(WCNowPlayingItem *_Nullable item))completion;
 

@@ -99,6 +99,19 @@ extern NSString *const kWCZoneW;
 /// 触发热区：高度（pt）
 extern NSString *const kWCZoneH;
 
+/// 主题预设：default=跟随系统 / white=白卡 / gray=深灰 / morandi=莫兰迪 / black=纯黑 / beige=米黄
+extern NSString *const kWCThemePreset;
+/// 整卡缩放（百分比 80-125，默认 100）
+extern NSString *const kWCScale;
+/// 开关：简约模式（只留时间、天气当前、音乐条）
+extern NSString *const kWCCompactMode;
+/// 开关：充电剩余时间（充电时显示约多少分钟充满）
+extern NSString *const kWCShowChargeETA;
+/// 开关：未来一小时降雨提醒
+extern NSString *const kWCShowRainAlert;
+/// 开关：农历行后显示节气
+extern NSString *const kWCShowSolarTerm;
+
 /// 开关：卡片最底部显示「机型 · iOS 版本」
 extern NSString *const kWCShowDevice;
 /// 手填机型名称（留空自动读取硬件型号，如 iPhone14,3）

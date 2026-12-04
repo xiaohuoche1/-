@@ -194,6 +194,18 @@
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCShowSolarTerm</string>
+			<key>label</key>
+			<string>节气（农历行尾）</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
 			<false/>
 			<key>defaults</key>
 			<string>com.jiboteng.weatherclock</string>
@@ -259,6 +271,18 @@
 			<string>WCShowForecast</string>
 			<key>label</key>
 			<string>三天预报</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCShowRainAlert</string>
+			<key>label</key>
+			<string>未来一小时降雨提醒</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -381,6 +405,76 @@
 			<integer>160</integer>
 			<key>showValue</key>
 			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>长按音乐条可快速切换简约模式（只留时间、当前天气和音乐条），设置里的开关是同一项。</string>
+			<key>label</key>
+			<string>外观</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<string>default</string>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>key</key>
+			<string>WCThemePreset</string>
+			<key>label</key>
+			<string>主题预设</string>
+			<key>validTitles</key>
+			<array>
+				<string>跟随系统 / 自定义</string>
+				<string>白卡</string>
+				<string>深灰</string>
+				<string>莫兰迪</string>
+				<string>纯黑 OLED</string>
+				<string>米黄护眼</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>default</string>
+				<string>white</string>
+				<string>gray</string>
+				<string>morandi</string>
+				<string>black</string>
+				<string>beige</string>
+			</array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<integer>100</integer>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCScale</string>
+			<key>label</key>
+			<string>整卡缩放（%）</string>
+			<key>max</key>
+			<integer>125</integer>
+			<key>min</key>
+			<integer>80</integer>
+			<key>showValue</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCCompactMode</string>
+			<key>label</key>
+			<string>简约模式</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -547,6 +641,18 @@
 			<string>WCShowPower</string>
 			<key>label</key>
 			<string>充电功率</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCShowChargeETA</string>
+			<key>label</key>
+			<string>充电剩余时间</string>
 		</dict>
 		<dict>
 			<key>cell</key>

@@ -6,10 +6,12 @@
 typedef void (*WCGetInfoFn)(dispatch_queue_t queue, void (^block)(CFDictionaryRef info));
 typedef void (*WCIsPlayingFn)(dispatch_queue_t queue, void (^block)(Boolean playing));
 typedef void (*WCGetClientFn)(dispatch_queue_t queue, void (^block)(id client));
+typedef BOOL (*WCSendCommandFn)(int command, CFDictionaryRef userInfo);
 
 static WCGetInfoFn wc_getInfo = NULL;
 static WCIsPlayingFn wc_isPlaying = NULL;
 static WCGetClientFn wc_getClient = NULL;
+static WCSendCommandFn wc_sendCommand = NULL;
 static dispatch_queue_t wc_npQueue = NULL;
 static BOOL wc_mrLoaded = NO;
 
@@ -21,6 +23,7 @@ static void wc_loadMediaRemote(void) {
     wc_getInfo = (WCGetInfoFn)dlsym(h, "MRMediaRemoteGetNowPlayingInfo");
     wc_isPlaying = (WCIsPlayingFn)dlsym(h, "MRMediaRemoteGetNowPlayingApplicationIsPlaying");
     wc_getClient = (WCGetClientFn)dlsym(h, "MRMediaRemoteGetNowPlayingClient");
+    wc_sendCommand = (WCSendCommandFn)dlsym(h, "MRMediaRemoteSendCommand");
     wc_npQueue = dispatch_queue_create("com.jiboteng.weatherclock.nowplaying", DISPATCH_QUEUE_SERIAL);
 }
 
@@ -34,6 +37,16 @@ static void wc_loadMediaRemote(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{ s = [[WCNowPlaying alloc] init]; });
     return s;
+}
+
++ (BOOL)sendCommand:(NSInteger)command {
+    wc_loadMediaRemote();
+    if (!wc_sendCommand) return NO;
+    @try {
+        return wc_sendCommand((int)command, NULL) ? YES : NO;
+    } @catch (NSException *e) {
+        return NO;
+    }
 }
 
 - (void)fetch:(void (^)(WCNowPlayingItem *_Nullable item))completion {

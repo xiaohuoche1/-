@@ -17,4 +17,13 @@
 /// 充电电流（安培）；读不到返回 NAN
 - (double)chargingCurrentA;
 
+/// 估算充满剩余时间（分钟）；未充电、已充满或读不到功率时返回 -1
+- (NSInteger)minutesToFull;
+
+/// 当前电量百分比（0-100）；读不到返回 -1
+- (NSInteger)batteryPercent;
+
+/// 是否正在充电
+- (BOOL)isCharging;
+
 @end
