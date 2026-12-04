@@ -159,6 +159,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 @property (nonatomic, strong) CAGradientLayer *glassShine;
 @property (nonatomic, assign) CGFloat shineLastWidth;
 @property (nonatomic, strong) CAShapeLayer *innerRing;
+@property (nonatomic, assign) BOOL shineRaised;
 @end
 
 @implementation WeatherClockView
@@ -273,7 +274,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 
     CAGradientLayer *shine = [CAGradientLayer layer];
     shine.colors = @[(id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor,
-                     (id)[UIColor colorWithWhite:1.0 alpha:0.16].CGColor,
+                     (id)[UIColor colorWithWhite:1.0 alpha:0.22].CGColor,
                      (id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor];
     shine.locations = @[@0.0, @0.5, @1.0];
     shine.startPoint = CGPointMake(0.0, 0.15);
@@ -298,6 +299,14 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 }
 
 - (void)layoutCardStroke {
+    // 流光要盖在内容之上才像玻璃表面的反光；只在首次提升层级，避免反复移动打断动画
+    if (!self.shineRaised && self.shineHost) {
+        self.shineRaised = YES;
+        [self.layer addSublayer:self.shineHost];
+        [self.layer addSublayer:self.borderLayer];
+        [self.layer addSublayer:self.arrowLayer];
+    }
+
     CGRect b = self.bounds;
     CGRect inset = CGRectInset(b, 0.5, 0.5);
     if (inset.size.width <= 1.0 || inset.size.height <= 1.0) return;
@@ -343,7 +352,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     }
     self.shineHost.hidden = NO;
 
-    CGFloat sw = b.size.width * 0.42;
+    CGFloat sw = b.size.width * 0.52;
     CGFloat sh = b.size.height * 1.3;
     if (fabs(self.shineLastWidth - b.size.width) < 0.5
         && [self.glassShine animationForKey:@"shine"]) {
@@ -358,7 +367,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"position.x"];
     a.fromValue = @(-sw);
     a.toValue = @(b.size.width + sw);
-    a.duration = 9.5;
+    a.duration = 7.0;
     a.repeatCount = HUGE_VALF;
     a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
     [self.glassShine addAnimation:a forKey:@"shine"];

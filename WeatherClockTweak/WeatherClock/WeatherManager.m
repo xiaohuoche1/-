@@ -297,14 +297,19 @@ static const NSTimeInterval WCCacheTTL = 600;
     cond.forecasts = days;
     cond.dressTip = [self dressTipForLow:cond.lowC condition:cond.conditionText];
 
-    // 日出日落：国内接口 data 里自带，省掉一次境外请求
-    for (NSString *key in @[@"sunrise", @"sunriseTime"]) {
-        id v = d[key];
-        if ([v isKindOfClass:[NSString class]] && [v length]) { cond.sunrise = v; break; }
-    }
-    for (NSString *key in @[@"sunset", @"sunsetTime"]) {
-        id v = d[key];
-        if ([v isKindOfClass:[NSString class]] && [v length]) { cond.sunset = v; break; }
+    // 日出日落：国内接口把它们放在 data.forecast[0] 里，不在 data 顶层
+    NSMutableArray<NSDictionary *> *sunSrc = [NSMutableArray array];
+    if ([today isKindOfClass:[NSDictionary class]]) [sunSrc addObject:today];
+    if ([d isKindOfClass:[NSDictionary class]]) [sunSrc addObject:d];
+    for (NSDictionary *src in sunSrc) {
+        for (NSString *key in @[@"sunrise", @"sunriseTime"]) {
+            id v = src[key];
+            if ([v isKindOfClass:[NSString class]] && [v length] && !cond.sunrise) cond.sunrise = v;
+        }
+        for (NSString *key in @[@"sunset", @"sunsetTime"]) {
+            id v = src[key];
+            if ([v isKindOfClass:[NSString class]] && [v length] && !cond.sunset) cond.sunset = v;
+        }
     }
     return cond;
 }
