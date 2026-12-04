@@ -367,7 +367,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"position.x"];
     a.fromValue = @(-sw);
     a.toValue = @(b.size.width + sw);
-    a.duration = 7.0;
+    a.duration = 3.0;
     a.repeatCount = HUGE_VALF;
     a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
     [self.glassShine addAnimation:a forKey:@"shine"];
@@ -1057,13 +1057,26 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     self.dressLabel.hidden = (c.dressTip.length == 0);
     self.dressLabel.text = c.dressTip;
 
-    // 日出日落：国内天气接口自带，不再依赖境外接口
+    // 日出日落：接口在 data.forecast[0] 里给；取不到就回退到上次成功的缓存，再不行给一行灰字说明缺数据
     BOOL sunOn = [WCPPrefs boolForKey:kWCShowSunTime default:YES];
-    if (sunOn && c.sunrise.length && c.sunset.length
-        && !self.compactMode && !self.weatherContainer.hidden) {
-        self.sunLabel.text = [NSString stringWithFormat:@"日出 %@ · 日落 %@", c.sunrise, c.sunset];
+    NSString *rise = c.sunrise, *set = c.sunset;
+    if (!(rise.length && set.length)) {
+        NSString *cached = [[NSUserDefaults standardUserDefaults] stringForKey:@"WCSunCache"];
+        NSArray *parts = [cached componentsSeparatedByString:@"|"];
+        if (parts.count == 2 && [parts[0] length] && [parts[1] length]) { rise = parts[0]; set = parts[1]; }
+    }
+    NSLog(@"[WC] sun on=%d rise=%@ set=%@ code=%@ compact=%d hidden=%d",
+          sunOn, c.sunrise, c.sunset, c.cityCode, self.compactMode, self.weatherContainer.hidden);
+    if (sunOn && !self.compactMode && !self.weatherContainer.hidden) {
+        if (rise.length && set.length) {
+            self.sunLabel.text = [NSString stringWithFormat:@"日出 %@ · 日落 %@", rise, set];
+            [[NSUserDefaults standardUserDefaults] setObject:[NSString stringWithFormat:@"%@|%@", rise, set]
+                                                      forKey:@"WCSunCache"];
+        } else {
+            self.sunLabel.text = [NSString stringWithFormat:@"日出日落暂无 · 码%@", c.cityCode.length ? c.cityCode : @"?"];
+        }
         self.sunLabel.hidden = NO;
-    } else if (![WCPPrefs boolForKey:kWCShowRainAlert default:YES]) {
+    } else if (!sunOn) {
         self.sunLabel.hidden = YES;
     }
 }
