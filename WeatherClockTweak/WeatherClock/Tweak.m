@@ -171,6 +171,8 @@ static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
     NSLayoutConstraint *_islandXCon;
     NSLayoutConstraint *_islandYCon;
     NSLayoutConstraint *_islandWCon;
+    NSLayoutConstraint *_plainWCon;
+    NSLayoutConstraint *_plainLeadCon;
     NSTimer *_autoDismissTimer;
 }
 
@@ -738,6 +740,28 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
     });
 }
 
+/// 卡片大小（%）→ 真实布局宽度；transform 缩放只放大像素，截断照样存在
+- (CGFloat)wc_scaledCardWidth:(CGFloat)base {
+    NSInteger p = [WCPPrefs integerForKey:kWCScale default:100];
+    if (p < 80) p = 80;
+    if (p > 150) p = 150;
+    return base * (CGFloat)p / 100.0;
+}
+
+/// 时间呼出卡片的水平位置：slider 值(pt) + 夹取，保证整卡不出屏
+- (CGFloat)wc_plainCardOffsetForWidth:(CGFloat)w inRoot:(UIView *)root {
+    CGFloat x = (CGFloat)[WCPPrefs integerForKey:kWCCardX default:0];
+    if (x < -80) x = -80;
+    if (x > 120) x = 120;
+    CGFloat screenW = root.bounds.size.width;
+    CGFloat minX = -(w * 0.65);              // 允许左移一点，最多出屏 1/3
+    CGFloat maxX = screenW - w - 24.0 - 12.0; // 右边留 12pt
+    if (maxX < minX) maxX = minX;
+    if (x < minX) x = minX;
+    if (x > maxX) x = maxX;
+    return x;
+}
+
 - (void)showPanel {
     @try {
         if ([self wc_isLandscape]) return;  // 横屏不弹出卡片
@@ -761,14 +785,18 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
                 // 灵动岛模式：卡片水平居中挂在岛体下方，dot 位置由三个约束随时更新
                 _islandXCon = [_panel.centerXAnchor constraintEqualToAnchor:root.centerXAnchor constant:dx];
                 _islandYCon = [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:8 + dy];
-                _islandWCon = [_panel.widthAnchor constraintEqualToConstant:cardW];
+                _islandWCon = [_panel.widthAnchor constraintEqualToConstant:[self wc_scaledCardWidth:cardW]];
                 [NSLayoutConstraint activateConstraints:@[_islandXCon, _islandYCon, _islandWCon]];
             } else {
+                CGFloat pw = [self wc_scaledCardWidth:190.0];
+                CGFloat px = [self wc_plainCardOffsetForWidth:pw inRoot:root];
+                _plainWCon = [_panel.widthAnchor constraintEqualToConstant:pw];
+                // 左右位置：基准 12pt 左对齐 + 设置里的偏移
+                _plainLeadCon = [_panel.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:12 + px];
                 [NSLayoutConstraint activateConstraints:@[
-                    // 卡片左缘与时间区左缘对齐，挂在时间正下方，窄幅并上移紧贴时间
-                    [_panel.leadingAnchor constraintEqualToAnchor:root.leadingAnchor constant:12],
+                    _plainLeadCon,
                     [_panel.topAnchor constraintEqualToAnchor:root.safeAreaLayoutGuide.topAnchor constant:6],
-                    [_panel.widthAnchor constraintEqualToConstant:190],
+                    _plainWCon,
                 ]];
             }
             // 长按卡片：直接跳设置页
@@ -786,11 +814,17 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
             [_panel addGestureRecognizer:lp];
             _win.panelView = _panel;
         }
-        if (_panel && island) {
+        if (_panel) {
             // 每次呼出都按当前设置重新摆位（滑块改了立刻生效）
-            _islandXCon.constant = dx;
-            _islandYCon.constant = 8 + dy;
-            _islandWCon.constant = cardW;
+            if (island) {
+                _islandXCon.constant = dx;
+                _islandYCon.constant = 8 + dy;
+                _islandWCon.constant = [self wc_scaledCardWidth:cardW];
+            } else if (_plainWCon) {
+                CGFloat pw = [self wc_scaledCardWidth:190.0];
+                _plainWCon.constant = pw;
+                _plainLeadCon.constant = 12 + [self wc_plainCardOffsetForWidth:pw inRoot:root];
+            }
             [root layoutIfNeeded];
         }
         _panel.hidden = NO;
@@ -959,6 +993,8 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
                 self->_islandXCon = nil;
                 self->_islandYCon = nil;
                 self->_islandWCon = nil;
+                self->_plainWCon = nil;
+                self->_plainLeadCon = nil;
             }
             if (self->_panel && islandNow) {
                 CGFloat dx = (CGFloat)[WCPPrefs integerForKey:kWCIslandX default:0];
@@ -966,8 +1002,14 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
                 CGFloat dw = (CGFloat)[WCPPrefs integerForKey:kWCIslandCardW default:230];
                 self->_islandXCon.constant = dx;
                 self->_islandYCon.constant = 8 + dy;
-                self->_islandWCon.constant = dw;
+                self->_islandWCon.constant = [self wc_scaledCardWidth:dw];
                 self->_panelCardW = dw;
+                [self->_win layoutIfNeeded];
+            }
+            if (self->_panel && !islandNow && self->_plainWCon && self->_win) {
+                CGFloat pw = [self wc_scaledCardWidth:190.0];
+                self->_plainWCon.constant = pw;
+                self->_plainLeadCon.constant = 12 + [self wc_plainCardOffsetForWidth:pw inRoot:self->_win];
                 [self->_win layoutIfNeeded];
             }
             if (self->_panel) [self->_panel refreshPreferences];

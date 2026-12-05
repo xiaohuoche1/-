@@ -103,8 +103,10 @@ extern NSString *const kWCZoneH;
 
 /// 主题预设：default=跟随系统 / white=白卡 / gray=深灰 / morandi=莫兰迪 / black=纯黑 / beige=米黄
 extern NSString *const kWCThemePreset;
-/// 整卡缩放（百分比 80-125，默认 100）
+/// 卡片大小（百分比 80-150，默认 100）：缩放卡片真实布局宽度，不是 transform
 extern NSString *const kWCScale;
+/// 时间呼出卡片的左右位置（pt 偏移，-80~120，默认 0）
+extern NSString *const kWCCardX;
 /// 开关：简约模式（只留时间、天气当前、音乐条）
 extern NSString *const kWCCompactMode;
 /// 开关：充电剩余时间（充电时显示约多少分钟充满）

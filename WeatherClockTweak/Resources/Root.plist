@@ -490,7 +490,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>长按音乐条可快速切换简约模式（只留时间、当前天气和音乐条），设置里的开关是同一项。</string>
+			<string>「卡片大小」调的是卡片真实宽度，调大后文字有更多空间，更不容易被截断；「卡片左右位置」以默认靠左为 0，往右为正、往左为负，单位 pt，卡片不会移出屏幕。</string>
 			<key>label</key>
 			<string>外观</string>
 		</dict>
@@ -530,7 +530,8 @@
 			<key>key</key>
 			<string>WCThemePreset</string>
 			<key>label</key>
-			<string>主题预设</string>			<key>validTitles</key>
+			<string>主题预设</string>
+			<key>validTitles</key>
 			<array>
 				<string>跟随系统 / 自定义</string>
 				<string>白卡</string>
@@ -559,11 +560,29 @@
 			<key>key</key>
 			<string>WCScale</string>
 			<key>label</key>
-			<string>整卡缩放（%）</string>
+			<string>卡片大小（%）</string>
 			<key>max</key>
-			<integer>125</integer>
+			<integer>150</integer>
 			<key>min</key>
 			<integer>80</integer>
+			<key>showValue</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<integer>0</integer>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCCardX</string>
+			<key>label</key>
+			<string>卡片左右位置</string>
+			<key>max</key>
+			<integer>120</integer>
+			<key>min</key>
+			<integer>-80</integer>
 			<key>showValue</key>
 			<integer>1</integer>
 		</dict>

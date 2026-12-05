@@ -1659,15 +1659,9 @@ static BOOL wc_setHUDVolume(double v) {
 }
 
 - (void)applyCardScale {
-    NSInteger p = [WCPPrefs integerForKey:kWCScale default:100];
-    if (p < 80) p = 80;
-    if (p > 125) p = 125;
-    CGFloat s = (CGFloat)p / 100.0;
-    if (fabs(s - 1.0) < 0.001) {
-        self.transform = CGAffineTransformIdentity;
-    } else {
-        self.transform = CGAffineTransformMakeScale(s, s);
-    }
+    // 「卡片大小」改为直接缩放卡片布局宽度（见 Tweak.m wc_scaledCardWidth:）：
+    // transform 只是把像素放大，每格可用宽度不变，截断比例照旧，所以这里恒为 identity
+    self.transform = CGAffineTransformIdentity;
 }
 
 #pragma mark - 节气

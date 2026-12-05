@@ -56,6 +56,7 @@ NSString *const kWCZoneH           = @"WCZoneH";
 
 NSString *const kWCThemePreset      = @"WCThemePreset";
 NSString *const kWCScale            = @"WCScale";
+NSString *const kWCCardX            = @"WCCardX";
 NSString *const kWCCompactMode      = @"WCCompactMode";
 NSString *const kWCShowChargeETA    = @"WCShowChargeETA";
 NSString *const kWCShowRainAlert    = @"WCShowRainAlert";
