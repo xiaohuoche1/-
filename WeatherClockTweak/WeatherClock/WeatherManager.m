@@ -13,6 +13,10 @@ static const NSTimeInterval WCCacheTTL = 600;
 @property (nonatomic, assign) NSTimeInterval cachedAt;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *codeNames;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *codeProvinces;
+@property (nonatomic, assign) BOOL nameAmbiguous;      // 同名区县分属不同省份
+@property (nonatomic, assign) BOOL provinceSpecified;  // 用户写了「省+区名」
+- (void)resolveCandidates:(NSArray<NSString *> *)codes province:(NSString *)prov
+                     query:(NSString *)query completion:(void (^)(NSArray<NSString *> *))done;
 @end
 
 @implementation WCDayForecast
@@ -104,6 +108,48 @@ static const NSTimeInterval WCCacheTTL = 600;
     return NO;
 }
 
+/// 纯数字（用于识别用户直接填的 9 位城市码）
+- (BOOL)isAllDigits:(NSString *)s {
+    if (s.length == 0) return NO;
+    for (NSUInteger i = 0; i < s.length; i++) {
+        unichar ch = [s characterAtIndex:i];
+        if (ch < '0' || ch > '9') return NO;
+    }
+    return YES;
+}
+
+/// 从「广东白云区」「贵州省白云」里拆出省份，剩下的作为搜索词；拆不出返回 nil
+- (NSString *)provinceFromInput:(NSString *)input rest:(NSString **)restOut {
+    static NSArray<NSString *> *shortNames;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        shortNames = @[@"内蒙古", @"黑龙江", @"北京", @"天津", @"河北", @"山西", @"辽宁", @"吉林",
+                       @"上海", @"江苏", @"浙江", @"安徽", @"福建", @"江西", @"山东", @"河南",
+                       @"湖北", @"湖南", @"广东", @"广西", @"海南", @"重庆", @"四川", @"贵州",
+                       @"云南", @"西藏", @"陕西", @"甘肃", @"青海", @"宁夏", @"新疆", @"香港",
+                       @"澳门", @"台湾"];
+    });
+    if (input.length < 3) return nil;
+    NSArray<NSString *> *suffixes = @[@"维吾尔自治区", @"壮族自治区", @"回族自治区",
+                                      @"特别行政区", @"自治区", @"省", @"市"];
+    for (NSString *sn in shortNames) {
+        if (![input hasPrefix:sn]) continue;
+        NSString *rest = [input substringFromIndex:sn.length];
+        for (NSString *sf in suffixes) {
+            if ([rest hasPrefix:sf] && rest.length > sf.length) {
+                rest = [rest substringFromIndex:sf.length];
+                break;
+            }
+        }
+        rest = [rest stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+        if (rest.length >= 2) {
+            if (restOut) *restOut = rest;
+            return sn;
+        }
+    }
+    return nil;
+}
+
 /// 把 toy1 候选码展开：街道/区县码长度大于 9 时，额外取前 9 位地级市码
 - (NSArray<NSString *> *)expandCandidates:(NSArray<NSString *> *)codes {
     NSMutableOrderedSet<NSString *> *set = [NSMutableOrderedSet orderedSet];
@@ -116,16 +162,82 @@ static const NSTimeInterval WCCacheTTL = 600;
 }
 
 /// 先按原名搜；为空再按去后缀名搜，返回去重保序的城市码列表
+/// 支持三种写法：① 区县名「白云区」 ② 省份+区名「广东白云区」「贵州省白云」 ③ 9 位城市码「101280110」
 - (void)fetchCityCodes:(NSString *)city completion:(void (^)(NSArray<NSString *> *codes))done {
-    [self queryToy1:city completion:^(NSArray<NSString *> *codes) {
-        if (codes.count) { done(codes); return; }
-        NSString *stripped = [self stripAdminSuffix:city];
-        if (stripped.length && ![stripped isEqualToString:city]) {
-            [self queryToy1:stripped completion:done];
+    self.nameAmbiguous = NO;
+    self.provinceSpecified = NO;
+
+    // ③ 直接填城市码：唯一确定，绕过搜索
+    if ([self isAllDigits:city] && city.length >= 9) {
+        done(@[city]);
+        return;
+    }
+
+    // ② 拆省份前缀（如 广东白云区 → 广东 + 白云区）
+    NSString *prov = nil;
+    NSString *rest = nil;
+    prov = [self provinceFromInput:city rest:&rest];
+    if (prov.length) self.provinceSpecified = YES;
+    NSString *query = rest.length ? rest : city;
+
+    [self queryToy1:query completion:^(NSArray<NSString *> *codes) {
+        if (codes.count) {
+            [self resolveCandidates:codes province:prov query:query completion:done];
+            return;
+        }
+        NSString *stripped = [self stripAdminSuffix:query];
+        if (stripped.length && ![stripped isEqualToString:query]) {
+            [self queryToy1:stripped completion:^(NSArray<NSString *> *c2) {
+                [self resolveCandidates:c2 province:prov query:stripped completion:done];
+            }];
         } else {
             done(@[]);
         }
     }];
+}
+
+/// 候选码收尾：按省份过滤、把「名字完全相同」的候选提前，并判定同名跨省
+- (void)resolveCandidates:(NSArray<NSString *> *)codes province:(NSString *)prov
+                     query:(NSString *)query completion:(void (^)(NSArray<NSString *> *))done {
+    NSString *base = [self stripAdminSuffix:query];
+    if (base.length == 0) base = query;
+
+    // 省份过滤：只在多候选时做，过滤到一个不剩就退回全部，宁可显示也不空白
+    NSArray<NSString *> *result = codes;
+    if (prov.length && codes.count > 1) {
+        NSMutableArray<NSString *> *filtered = [NSMutableArray array];
+        for (NSString *c in codes) {
+            NSString *cp = self.codeProvinces[c] ?: @"";
+            if (cp.length && ([cp containsString:prov] || [prov containsString:cp])) [filtered addObject:c];
+        }
+        if (filtered.count) result = filtered;
+    }
+
+    // 「白云」要排在「白云鄂博」「白云山」前面，否则同名区县会被景点/街道顶掉
+    NSMutableArray<NSString *> *ordered = [NSMutableArray array];
+    NSMutableArray<NSString *> *others = [NSMutableArray array];
+    for (NSString *c in result) {
+        NSString *nm = self.codeNames[c] ?: @"";
+        NSString *nmBase = [self stripAdminSuffix:nm];
+        if (nmBase.length == 0) nmBase = nm;
+        if (nmBase.length && [nmBase isEqualToString:base]) [ordered addObject:c];
+        else [others addObject:c];
+    }
+    [ordered addObjectsFromArray:others];
+    result = ordered;
+
+    // 同名跨省：名字完全相同但省份不止一个 → 卡片上加地级市前缀
+    NSMutableSet<NSString *> *provs = [NSMutableSet set];
+    for (NSString *c in result) {
+        NSString *nm = self.codeNames[c] ?: @"";
+        NSString *nmBase = [self stripAdminSuffix:nm];
+        if (nmBase.length == 0) nmBase = nm;
+        if (base.length && ![nmBase isEqualToString:base]) continue;
+        NSString *cp = self.codeProvinces[c] ?: @"";
+        if (cp.length) [provs addObject:cp];
+    }
+    if (provs.count > 1) self.nameAmbiguous = YES;
+    done(result);
 }
 
 /// 直接请求 toy1 城市搜索，解析 ref 首段城市码
@@ -260,6 +372,19 @@ static const NSTimeInterval WCCacheTTL = 600;
     if ([self isChineseText:typed] && [self isDistrictLevel:typed]
         && ![base containsString:typed]) {
         shown = typed;
+    }
+
+    // 同名区县（广东、贵州各有一个白云区）：地名前加所属地级市，否则两个「白云区」看不出区别
+    if ((self.nameAmbiguous || self.provinceSpecified) && [self isChineseText:shown]) {
+        NSString *parent = [cityInfo isKindOfClass:[NSDictionary class]] ? [cityInfo[@"parent"] description] : nil;
+        parent = [parent stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (parent.length && [self isChineseText:parent] && ![shown containsString:parent]) {
+            NSString *shortParent = parent;
+            if ([shortParent hasSuffix:@"市"] && shortParent.length > 2) {
+                shortParent = [shortParent substringToIndex:shortParent.length - 1];
+            }
+            shown = [NSString stringWithFormat:@"%@·%@", shortParent, shown];
+        }
     }
     WCCurrentCondition *cond = [self placeholderWithCity:shown];
     cond.cityCode = code ?: @"";
