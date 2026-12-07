@@ -351,6 +351,17 @@ static NSString *WCBundleVersion(void) {
     [self refreshStatusChips];
 }
 
+#pragma mark - 行顺序
+
+/// 打开「卡片行顺序」拖动排序页（类在同一个 bundle 里，用字符串取避免编译期耦合）
+- (void)editRowOrder {
+    Class cls = NSClassFromString(@"WCRowOrderController");
+    if (!cls) return;
+    UIViewController *vc = [[cls alloc] init];
+    if (!vc) return;
+    [self.navigationController pushViewController:vc animated:YES];
+}
+
 #pragma mark - 赞助
 
 /// 弹出微信收款码，用户用微信扫一扫付款

@@ -103,6 +103,10 @@ extern NSString *const kWCZoneH;
 
 /// 主题预设：default=跟随系统 / white=白卡 / gray=深灰 / morandi=莫兰迪 / black=纯黑 / beige=米黄
 extern NSString *const kWCThemePreset;
+/// 行顺序：default=默认 / time=时间优先 / info=信息优先 / custom=自定义（拖动排序）
+extern NSString *const kWCRowOrder;
+/// 自定义行顺序：行 key 数组（city/date/lunar/clock/holiday/ch1/ch2/speed/info/cycle/eta/bottom/status/resource/device/weather/music）
+extern NSString *const kWCRowOrderCustom;
 /// 卡片大小（百分比 80-150，默认 100）：缩放卡片真实布局宽度，不是 transform
 extern NSString *const kWCScale;
 /// 时间呼出卡片的左右位置（pt 偏移，-80~120，默认 0）

@@ -166,7 +166,7 @@
 			<key>footerText</key>
 			<string>注意：此为状态栏触摸调整热区，打开后调整到自己喜欢的位置。</string>
 			<key>label</key>
-			<string>👆 触发热区（状态栏时间块）</string>
+			<string>👆 触发热区</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -540,9 +540,45 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>「行顺序」只重排已经显示的行，不会把关掉的行翻出来；「毛玻璃质感」「液态流光」会略微增加渲染开销。</string>
+			<string>「行顺序」可先选三档预设；想让卡片完全按自己的喜好排，点「编辑自定义顺序」进去，按住每行右侧的 ≡ 上下拖动，松手立刻生效，行顺序会自动切到「自定义」。「毛玻璃质感」「液态流光」会略微增加渲染开销。</string>
 			<key>label</key>
 			<string>🎨 外观</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<string>default</string>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>key</key>
+			<string>WCRowOrder</string>
+			<key>label</key>
+			<string>行顺序</string>
+			<key>validTitles</key>
+			<array>
+				<string>默认</string>
+				<string>时间优先</string>
+				<string>信息优先</string>
+				<string>自定义（拖动排序）</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>default</string>
+				<string>time</string>
+				<string>info</string>
+				<string>custom</string>
+			</array>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>editRowOrder</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>编辑自定义顺序</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -1026,9 +1062,9 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>留空则自动读取：机型取硬件型号（如 iPhone14,3），iOS 取系统版本。</string>
+			<string>留空自动读取：机型取硬件型号（如 iPhone14,3），iOS 取系统版本。想显示成「iPhone 14 Pro Max」就手填。</string>
 			<key>label</key>
-			<string>📱 设备信息（卡片最底部一行）</string>
+			<string>📱 设备信息</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -1052,7 +1088,7 @@
 			<key>key</key>
 			<string>WCDeviceModel</string>
 			<key>label</key>
-			<string>机型（可手填，如 iPhone 14 Pro Max）</string>
+			<string>机型</string>
 			<key>placeholder</key>
 			<string>留空自动读取</string>
 		</dict>
@@ -1066,7 +1102,7 @@
 			<key>key</key>
 			<string>WCDeviceiOS</string>
 			<key>label</key>
-			<string>iOS 版本（可手填，如 16.5）</string>
+			<string>iOS 版本</string>
 			<key>placeholder</key>
 			<string>留空自动读取</string>
 		</dict>

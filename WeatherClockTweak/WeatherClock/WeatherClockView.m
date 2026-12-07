@@ -49,6 +49,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 
 @interface WeatherClockView ()
 @property (nonatomic, strong) UIStackView *mainStack;
+@property (nonatomic, strong) NSArray<UIView *> *defaultRowOrder;
 
 @property (nonatomic, strong) UILabel *cityLabel;
 @property (nonatomic, strong) UILabel *dateLabel;
@@ -1889,8 +1890,112 @@ static NSString *wc_currentSolarTerm(NSDate *now) {
     }];
 }
 
+/// 行顺序 key，和设置页里「拖动排序」用的是同一套
+- (NSString *)wc_rowKeyForView:(UIView *)v {
+    if (v == self.cityLabel) return @"city";
+    if (v == self.dateLabel) return @"date";
+    if (v == self.lunarLabel) return @"lunar";
+    if (v == self.clockLabel) return @"clock";
+    if (v == self.holidayLabel) return @"holiday";
+    if (v == self.customHolidayLabel) return @"ch1";
+    if (v == self.customHoliday2Label) return @"ch2";
+    if (v == self.speedLabel) return @"speed";
+    if (v == self.infoRowStack) return @"info";
+    if (v == self.cycleRowStack) return @"cycle";
+    if (v == self.chargeETALabel) return @"eta";
+    if (v == self.bottomStack) return @"bottom";
+    if (v == self.statusLabel) return @"status";
+    if (v == self.resourceLabel) return @"resource";
+    if (v == self.deviceInfoLabel) return @"device";
+    if (v == self.weatherContainer) return @"weather";
+    if (v == self.musicRow) return @"music";
+    return nil;
+}
+
+- (UIView *)wc_rowViewForKey:(NSString *)key {
+    if ([key isEqualToString:@"city"]) return self.cityLabel;
+    if ([key isEqualToString:@"date"]) return self.dateLabel;
+    if ([key isEqualToString:@"lunar"]) return self.lunarLabel;
+    if ([key isEqualToString:@"clock"]) return self.clockLabel;
+    if ([key isEqualToString:@"holiday"]) return self.holidayLabel;
+    if ([key isEqualToString:@"ch1"]) return self.customHolidayLabel;
+    if ([key isEqualToString:@"ch2"]) return self.customHoliday2Label;
+    if ([key isEqualToString:@"speed"]) return self.speedLabel;
+    if ([key isEqualToString:@"info"]) return self.infoRowStack;
+    if ([key isEqualToString:@"cycle"]) return self.cycleRowStack;
+    if ([key isEqualToString:@"eta"]) return self.chargeETALabel;
+    if ([key isEqualToString:@"bottom"]) return self.bottomStack;
+    if ([key isEqualToString:@"status"]) return self.statusLabel;
+    if ([key isEqualToString:@"resource"]) return self.resourceLabel;
+    if ([key isEqualToString:@"device"]) return self.deviceInfoLabel;
+    if ([key isEqualToString:@"weather"]) return self.weatherContainer;
+    if ([key isEqualToString:@"music"]) return self.musicRow;
+    return nil;
+}
+
+/// 行顺序：默认 / 时间优先 / 信息优先 / 自定义（设置页拖动排出来的顺序）
+/// 只重排已经在栈里的行，隐藏状态原样保留，新加的行会自动补在末尾
+- (void)applyRowOrder {
+    NSArray<UIView *> *cur = self.mainStack.arrangedSubviews;
+    if (cur.count == 0) return;
+    if (self.defaultRowOrder.count == 0) self.defaultRowOrder = [cur copy];
+
+    NSString *mode = [WCPPrefs stringForKey:kWCRowOrder default:@"default"];
+    NSMutableArray<UIView *> *want = [NSMutableArray arrayWithArray:self.defaultRowOrder];
+
+    if ([mode isEqualToString:@"time"]) {
+        NSArray<NSString *> *head = @[@"clock", @"date", @"lunar", @"city", @"holiday", @"ch1", @"ch2"];
+        NSMutableArray<UIView *> *tmp = [NSMutableArray array];
+        for (NSString *k in head) {
+            UIView *v = [self wc_rowViewForKey:k];
+            if (v && [want containsObject:v] && ![tmp containsObject:v]) [tmp addObject:v];
+        }
+        for (UIView *v in want) if (![tmp containsObject:v]) [tmp addObject:v];
+        want = tmp;
+    } else if ([mode isEqualToString:@"info"]) {
+        NSArray<NSString *> *head = @[@"weather", @"info", @"cycle", @"speed", @"clock"];
+        NSMutableArray<UIView *> *tmp = [NSMutableArray array];
+        for (NSString *k in head) {
+            UIView *v = [self wc_rowViewForKey:k];
+            if (v && [want containsObject:v] && ![tmp containsObject:v]) [tmp addObject:v];
+        }
+        for (UIView *v in want) if (![tmp containsObject:v]) [tmp addObject:v];
+        want = tmp;
+    } else if ([mode isEqualToString:@"custom"]) {
+        NSArray *saved = [[WCPPrefs defaults] arrayForKey:kWCRowOrderCustom];
+        if ([saved isKindOfClass:[NSArray class]] && saved.count) {
+            NSMutableArray<UIView *> *tmp = [NSMutableArray array];
+            for (id k in saved) {
+                if (![k isKindOfClass:[NSString class]]) continue;
+                UIView *v = [self wc_rowViewForKey:k];
+                if (v && [want containsObject:v] && ![tmp containsObject:v]) [tmp addObject:v];
+            }
+            for (UIView *v in want) if (![tmp containsObject:v]) [tmp addObject:v];
+            want = tmp;
+        }
+    }
+
+    // 顺序没变就不动，避免每次刷新都重排引发布局抖动
+    NSArray<UIView *> *current = self.mainStack.arrangedSubviews;
+    BOOL same = (current.count == want.count);
+    if (same) {
+        for (NSInteger i = 0; i < (NSInteger)want.count; i++) {
+            if (current[(NSUInteger)i] != want[(NSUInteger)i]) { same = NO; break; }
+        }
+    }
+    if (same) return;
+
+    for (UIView *v in [self.mainStack.arrangedSubviews copy]) {
+        [v removeFromSuperview];
+    }
+    for (UIView *v in want) {
+        [self.mainStack addArrangedSubview:v];
+    }
+}
+
 - (void)refreshPreferences {
     [self applyThemeColors];
+    [self applyRowOrder];
     BOOL showSeconds = [WCPPrefs boolForKey:kWCShowSeconds default:YES];
     BOOL showSpeed = [WCPPrefs boolForKey:kWCShowSpeed default:YES];
     BOOL showUptime = [WCPPrefs boolForKey:kWCShowUptime default:YES];
