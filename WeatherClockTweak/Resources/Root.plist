@@ -10,7 +10,7 @@
 			<key>footerText</key>
 			<string>「呼出方式」决定点状态栏时间的动作；「点击卡片自动收起」关掉后卡片会一直停留，适合边看边操作；「卡片自动收起」是无人操作后的自动隐藏。</string>
 			<key>label</key>
-			<string>通用</string>
+			<string>⚙️ 通用</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -122,7 +122,7 @@
 			<key>footerText</key>
 			<string>「卡片大小」调的是卡片真实宽度（80~150%），调大后文字有更多空间；「卡片左右位置」以默认靠左为 0，往右为正、往左为负，单位 pt，卡片不会移出屏幕。调完下次呼出卡片就生效。</string>
 			<key>label</key>
-			<string>卡片位置调整</string>
+			<string>📐 卡片位置调整</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -166,7 +166,7 @@
 			<key>footerText</key>
 			<string>注意：此为状态栏触摸调整热区，打开后调整到自己喜欢的位置。</string>
 			<key>label</key>
-			<string>触发热区（状态栏时间块）</string>
+			<string>👆 触发热区（状态栏时间块）</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -242,7 +242,7 @@
 			<key>footerText</key>
 			<string>「实时秒级时钟」每秒刷新，耗电略高；「行分隔横线」给各行之间加细线，视觉上更整齐。</string>
 			<key>label</key>
-			<string>时钟</string>
+			<string>🕐 时钟</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -312,7 +312,7 @@
 			<key>footerText</key>
 			<string>城市可以填三种写法：① 直接写区县名，如「白云区」；② 同名区县往往有好几个，写「省份+区名」就能锁定，如「广东白云区」「贵州白云」（广东、贵州各有一个白云区）；③ 最稳的是直接填 9 位城市码，如广州白云区 101280110、贵阳白云区 101260102，代码可在 weather.com.cn 的城市页地址里看到。同名区县识别出来时，卡片上的地名会自动带上地级市，如「广州·白云区」。</string>
 			<key>label</key>
-			<string>天气</string>
+			<string>🌤️ 天气</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -408,7 +408,7 @@
 			<key>footerText</key>
 			<string>上下、左右各有一个调节器，中间 0 为默认位置。上下：负值向上、正值向下；左右：负值向左、正值向右。打开开关后卡片从灵动岛弹出，触发也改在灵动岛；关闭则回到状态栏热区。\n上方「热区调整预览（红色显示）」打开后，红区只用来调整触发区长宽；为了不影响灵动岛其它功能正常使用，最好居中一小块，别平铺满整个灵动岛。</string>
 			<key>label</key>
-			<string>灵动岛模式</string>
+			<string>🏝️ 灵动岛模式</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -542,7 +542,7 @@
 			<key>footerText</key>
 			<string>「行顺序」只重排已经显示的行，不会把关掉的行翻出来；「毛玻璃质感」「液态流光」会略微增加渲染开销。</string>
 			<key>label</key>
-			<string>外观</string>
+			<string>🎨 外观</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -618,7 +618,7 @@
 			<key>footerText</key>
 			<string>颜色请填 6 位十六进制，如 #F6F6F7；「背景透明度」0 为全透明、100 为不透明。边框跑马灯按「边框样式」在卡片四周滚动。</string>
 			<key>label</key>
-			<string>配色</string>
+			<string>🌈 配色</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -756,7 +756,7 @@
 			<key>footerText</key>
 			<string>勾选项越多卡片越高，建议只留常用的几项；「充电剩余时间」需插电且系统能算出来时才显示。</string>
 			<key>label</key>
-			<string>系统信息</string>
+			<string>📊 系统信息</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -1028,7 +1028,7 @@
 			<key>footerText</key>
 			<string>留空则自动读取：机型取硬件型号（如 iPhone14,3），iOS 取系统版本。</string>
 			<key>label</key>
-			<string>设备信息（卡片最底部一行）</string>
+			<string>📱 设备信息（卡片最底部一行）</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -1076,7 +1076,7 @@
 			<key>footerText</key>
 			<string>时间卡片 · 适配 iOS 15.0–17.3.1 · 遇到问题欢迎进 QQ 群反馈。</string>
 			<key>label</key>
-			<string>关于</string>
+			<string>❤️ 关于</string>
 		</dict>
 		<dict>
 			<key>cell</key>

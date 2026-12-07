@@ -184,11 +184,11 @@ static NSString *WCBundleVersion(void) {
     if (w <= 0) w = CGRectGetWidth([UIScreen mainScreen].bounds);
     if (w <= 0) return;
 
-    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, 132.0)];
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, 158.0)];
     header.backgroundColor = [UIColor clearColor];
     header.autoresizingMask = UIViewAutoresizingFlexibleWidth;
 
-    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(16.0, 12.0, w - 32.0, 108.0)];
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(16.0, 12.0, w - 32.0, 132.0)];
     card.tag = 7101;
     card.layer.cornerRadius = 18.0;
     card.layer.cornerCurve = kCACornerCurveContinuous;
@@ -234,6 +234,27 @@ static NSString *WCBundleVersion(void) {
     [sub sizeToFit];
     [card addSubview:sub];
 
+    // 状态胶囊：城市 + 开关状态（进页面时刷新一次，改完城市回来也能看到最新值）
+    UILabel *cityChip = [[UILabel alloc] initWithFrame:CGRectMake(CGRectGetMinX(sub.frame), 84.0, 0, 24.0)];
+    cityChip.tag = 7201;
+    cityChip.font = [UIFont systemFontOfSize:12.0];
+    cityChip.textColor = [UIColor whiteColor];
+    cityChip.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.20];
+    cityChip.layer.cornerRadius = 12.0;
+    cityChip.layer.cornerCurve = kCACornerCurveContinuous;
+    cityChip.layer.masksToBounds = YES;
+    [card addSubview:cityChip];
+
+    UILabel *stateChip = [[UILabel alloc] initWithFrame:CGRectMake(0, 84.0, 0, 24.0)];
+    stateChip.tag = 7202;
+    stateChip.font = [UIFont systemFontOfSize:12.0];
+    stateChip.textColor = [UIColor whiteColor];
+    stateChip.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.20];
+    stateChip.layer.cornerRadius = 12.0;
+    stateChip.layer.cornerCurve = kCACornerCurveContinuous;
+    stateChip.layer.masksToBounds = YES;
+    [card addSubview:stateChip];
+
     // 版本角标：右上角小胶囊
     NSString *ver = WCBundleVersion();
     if (ver.length) {
@@ -261,6 +282,42 @@ static NSString *WCBundleVersion(void) {
     }
 
     tv.tableHeaderView = header;
+    [self refreshStatusChips];
+}
+
+/// 刷新横幅上的「城市」「开关状态」两个胶囊
+- (void)refreshStatusChips {
+    UIView *card = [self.table.tableHeaderView viewWithTag:7101];
+    if (!card) return;
+    UILabel *cityChip = (UILabel *)[card viewWithTag:7201];
+    UILabel *stateChip = (UILabel *)[card viewWithTag:7202];
+    if (!cityChip || !stateChip) return;
+
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSString *city = [[d stringForKey:kWCWeatherCityKey] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    cityChip.text = city.length ? [NSString stringWithFormat:@"  📍 %@  ", city] : @"  📍 未设置城市  ";
+    id enabled = [d objectForKey:@"WCEnabled"];
+    BOOL on = enabled ? [d boolForKey:@"WCEnabled"] : YES;
+    stateChip.text = on ? @"  ● 已开启  " : @"  ● 已关闭  ";
+    stateChip.backgroundColor = on ? [UIColor colorWithWhite:1.0 alpha:0.20]
+                                   : [UIColor colorWithRed:1.0 green:0.35 blue:0.35 alpha:0.45];
+
+    [cityChip sizeToFit];
+    CGRect cf = cityChip.frame;
+    cf.size.height = 24.0;
+    cf.size.width += 14.0;
+    cityChip.frame = cf;
+    CGRect cframe = cityChip.frame;
+    cframe.origin.y = 84.0;
+    cityChip.frame = cframe;
+
+    [stateChip sizeToFit];
+    CGRect sf = stateChip.frame;
+    sf.size.height = 24.0;
+    sf.size.width += 14.0;
+    sf.origin.x = CGRectGetMaxX(cityChip.frame) + 8.0;
+    sf.origin.y = 84.0;
+    stateChip.frame = sf;
 }
 
 /// 视口变化（尤其横竖屏/分屏）时重排横幅
@@ -271,8 +328,8 @@ static NSString *WCBundleVersion(void) {
     if (!card) return;
     CGFloat w = CGRectGetWidth(self.table.bounds);
     if (w <= 0) return;
-    header.frame = CGRectMake(0, 0, w, 132.0);
-    card.frame = CGRectMake(16.0, 12.0, w - 32.0, 108.0);
+    header.frame = CGRectMake(0, 0, w, 158.0);
+    card.frame = CGRectMake(16.0, 12.0, w - 32.0, 132.0);
     CALayer *first = card.layer.sublayers.count ? card.layer.sublayers[0] : nil;
     if ([first isKindOfClass:[CAGradientLayer class]]) first.frame = card.bounds;
     [card setNeedsLayout];
@@ -287,6 +344,11 @@ static NSString *WCBundleVersion(void) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     [self installHeaderBanner];
+}
+
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self refreshStatusChips];
 }
 
 #pragma mark - 赞助
