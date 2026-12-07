@@ -7,6 +7,8 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>「呼出方式」决定点状态栏时间的动作；「点击卡片自动收起」关掉后卡片会一直停留，适合边看边操作；「卡片自动收起」是无人操作后的自动隐藏。</string>
 			<key>label</key>
 			<string>通用</string>
 		</dict>
@@ -237,6 +239,8 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>「实时秒级时钟」每秒刷新，耗电略高；「行分隔横线」给各行之间加细线，视觉上更整齐。</string>
 			<key>label</key>
 			<string>时钟</string>
 		</dict>
@@ -305,6 +309,8 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>数据来自国内天气接口，省/市级填「朔州」即可，区县填「怀仁」。卡片上只显示当前与未来三天，开启「多城市轮播」后 20 秒自动切换第二城市。</string>
 			<key>label</key>
 			<string>天气</string>
 		</dict>
@@ -533,6 +539,8 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>「行顺序」只重排已经显示的行，不会把关掉的行翻出来；「毛玻璃质感」「液态流光」会略微增加渲染开销。</string>
 			<key>label</key>
 			<string>外观</string>
 		</dict>
@@ -607,6 +615,8 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>颜色请填 6 位十六进制，如 #F6F6F7；「背景透明度」0 为全透明、100 为不透明。边框跑马灯按「边框样式」在卡片四周滚动。</string>
 			<key>label</key>
 			<string>配色</string>
 		</dict>
@@ -743,6 +753,8 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>勾选项越多卡片越高，建议只留常用的几项；「充电剩余时间」需插电且系统能算出来时才显示。</string>
 			<key>label</key>
 			<string>系统信息</string>
 		</dict>
@@ -1061,6 +1073,8 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>时间卡片 · 适配 iOS 15.0–17.3.1 · 遇到问题欢迎进 QQ 群反馈。</string>
 			<key>label</key>
 			<string>关于</string>
 		</dict>

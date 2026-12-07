@@ -5,5 +5,10 @@
 @interface PSListController : UIViewController {
     NSMutableArray *_specifiers;
 }
+/// 表视图（系统 PSListController 的 table 属性，编译期声明供子类使用）
+@property (nonatomic, readonly) UITableView *table;
 - (NSArray *)loadSpecifiersFromPlistName:(NSString *)name target:(id)target;
+- (id)specifierAtIndexPath:(NSIndexPath *)indexPath;
+- (void)setPreferenceValue:(id)value specifier:(id)specifier;
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath;
 @end

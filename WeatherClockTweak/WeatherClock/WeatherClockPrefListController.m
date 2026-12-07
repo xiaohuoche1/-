@@ -48,7 +48,7 @@ static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
 
 - (id)specifiers {
     if (_specifiers == nil) {
-        _specifiers = [[self loadSpecifiersFromPlistName:@"Root" target:self] retain];
+        _specifiers = (NSMutableArray *)[[self loadSpecifiersFromPlistName:@"Root" target:self] retain];
     }
     return _specifiers;
 }
@@ -168,8 +168,125 @@ static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
     [d setObject:value ?: @"" forKey:@"WCCustomHolidayDate2"];
 }
 
+#pragma mark - 美化：顶部横幅
+
+/// 版本号取自 bundle 的 Info.plist，避免写死后忘记改
+static NSString *WCBundleVersion(void) {
+    NSString *v = [[[NSBundle bundleForClass:NSClassFromString(@"WeatherClockPrefListController")] infoDictionary] objectForKey:@"CFBundleShortVersionString"];
+    return v.length ? [NSString stringWithFormat:@"v%@", v] : @"";
+}
+
+/// 圆角渐变胶囊：白字 + 图标 + 版本角标
+- (void)installHeaderBanner {
+    UITableView *tv = self.table;
+    if (!tv) return;
+    CGFloat w = CGRectGetWidth(tv.bounds);
+    if (w <= 0) w = CGRectGetWidth([UIScreen mainScreen].bounds);
+    if (w <= 0) return;
+
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, 132.0)];
+    header.backgroundColor = [UIColor clearColor];
+    header.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(16.0, 12.0, w - 32.0, 108.0)];
+    card.tag = 7101;
+    card.layer.cornerRadius = 18.0;
+    card.layer.cornerCurve = kCACornerCurveContinuous;
+    card.layer.masksToBounds = YES;
+    card.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [header addSubview:card];
+
+    CAGradientLayer *g = [CAGradientLayer layer];
+    g.frame = card.bounds;
+    g.colors = @[(id)[UIColor colorWithRed:0.18 green:0.45 blue:0.98 alpha:1.0].CGColor,
+                 (id)[UIColor colorWithRed:0.55 green:0.26 blue:0.95 alpha:1.0].CGColor];
+    g.startPoint = CGPointMake(0.0, 0.0);
+    g.endPoint = CGPointMake(1.0, 1.0);
+    [card.layer insertSublayer:g atIndex:0];
+
+    // 左侧图标：白底半透明圆角块 + 「时」字
+    UIView *iconBox = [[UIView alloc] initWithFrame:CGRectMake(18.0, 26.0, 52.0, 52.0)];
+    iconBox.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.20];
+    iconBox.layer.cornerRadius = 14.0;
+    iconBox.layer.cornerCurve = kCACornerCurveContinuous;
+    iconBox.layer.borderWidth = 1.0;
+    iconBox.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.35].CGColor;
+    [card addSubview:iconBox];
+
+    UILabel *glyph = [[UILabel alloc] initWithFrame:iconBox.bounds];
+    glyph.text = @"时";
+    glyph.font = [UIFont boldSystemFontOfSize:26.0];
+    glyph.textColor = [UIColor whiteColor];
+    glyph.textAlignment = NSTextAlignmentCenter;
+    [iconBox addSubview:glyph];
+
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(CGRectGetMaxX(iconBox.frame) + 14.0, 24.0, 0, 0)];
+    title.text = @"时间卡片";
+    title.font = [UIFont boldSystemFontOfSize:20.0];
+    title.textColor = [UIColor whiteColor];
+    [title sizeToFit];
+    [card addSubview:title];
+
+    UILabel *sub = [[UILabel alloc] initWithFrame:CGRectMake(title.frame.origin.x, CGRectGetMaxY(title.frame) + 4.0, 0, 0)];
+    sub.text = @"点状态栏时间呼出 · 作者 季伯腾";
+    sub.font = [UIFont systemFontOfSize:12.0];
+    sub.textColor = [UIColor colorWithWhite:1.0 alpha:0.86];
+    [sub sizeToFit];
+    [card addSubview:sub];
+
+    // 版本角标：右上角小胶囊
+    NSString *ver = WCBundleVersion();
+    if (ver.length) {
+        UILabel *badge = [[UILabel alloc] initWithFrame:CGRectMake(0, 20.0, 0, 22.0)];
+        badge.text = ver;
+        badge.font = [UIFont boldSystemFontOfSize:11.0];
+        badge.textColor = [UIColor whiteColor];
+        badge.textAlignment = NSTextAlignmentCenter;
+        badge.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.22];
+        badge.layer.cornerRadius = 11.0;
+        badge.layer.cornerCurve = kCACornerCurveContinuous;
+        badge.layer.masksToBounds = YES;
+        [badge sizeToFit];
+        CGRect bf = badge.frame;
+        bf.size.width += 18.0;
+        bf.size.height = 22.0;
+        bf.origin.x = CGRectGetWidth(card.bounds) - bf.size.width - 16.0;
+        bf.origin.y = 20.0;
+        badge.frame = bf;
+        badge.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+        [card addSubview:badge];
+        sub.frame = CGRectMake(sub.frame.origin.x, sub.frame.origin.y,
+                               MIN(CGRectGetWidth(card.bounds) - CGRectGetMinX(sub.frame) - 16.0, sub.frame.size.width),
+                               sub.frame.size.height);
+    }
+
+    tv.tableHeaderView = header;
+}
+
+/// 视口变化（尤其横竖屏/分屏）时重排横幅
+- (void)layoutHeaderBanner {
+    UIView *header = self.table.tableHeaderView;
+    if (!header || header.tag == 9999) return;
+    UIView *card = [header viewWithTag:7101];
+    if (!card) return;
+    CGFloat w = CGRectGetWidth(self.table.bounds);
+    if (w <= 0) return;
+    header.frame = CGRectMake(0, 0, w, 132.0);
+    card.frame = CGRectMake(16.0, 12.0, w - 32.0, 108.0);
+    CALayer *first = card.layer.sublayers.count ? card.layer.sublayers[0] : nil;
+    if ([first isKindOfClass:[CAGradientLayer class]]) first.frame = card.bounds;
+    [card setNeedsLayout];
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    if (!self.table.tableHeaderView) [self installHeaderBanner];
+    [self layoutHeaderBanner];
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
+    [self installHeaderBanner];
 }
 
 #pragma mark - 赞助
