@@ -166,6 +166,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 @property (nonatomic, assign) CGFloat shineLastHeight;
 @property (nonatomic, strong) CAShapeLayer *innerRing;
 @property (nonatomic, assign) BOOL shineRaised;
+@property (nonatomic, strong) CAGradientLayer *chargeGlow;
 @end
 
 @implementation WeatherClockView
@@ -288,6 +289,19 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     [host addSublayer:shine];
     self.glassShine = shine;
 
+    // 充电呼吸条：卡片顶部 3pt 渐变，只在充电时呼吸闪烁
+    CAGradientLayer *glow = [CAGradientLayer layer];
+    glow.colors = @[(id)[UIColor systemGreenColor].CGColor,
+                    (id)[UIColor systemTealColor].CGColor,
+                    (id)[UIColor systemGreenColor].CGColor];
+    glow.startPoint = CGPointMake(0.0, 0.5);
+    glow.endPoint = CGPointMake(1.0, 0.5);
+    glow.cornerRadius = 1.5;
+    glow.opacity = 0.0;
+    glow.hidden = YES;
+    [self.layer addSublayer:glow];
+    self.chargeGlow = glow;
+
     // 边框跑马灯层：圆角矩形描边，dash 段沿边框循环转动（开关控制显隐与动画）
     self.borderLayer = [CAShapeLayer layer];
     self.borderLayer.fillColor = [UIColor clearColor].CGColor;
@@ -331,6 +345,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 
     self.glassHighlight.frame = b;
     self.bottomShade.frame = b;
+    self.chargeGlow.frame = CGRectMake(14.0, 1.0, MAX(b.size.width - 28.0, 20.0), 3.0);
 
     // 流光容器与裁切
     self.shineHost.frame = b;
@@ -1822,41 +1837,86 @@ static NSString *wc_currentSolarTerm(NSDate *now) {
     self.resourceLabel.hidden = NO;
 }
 
-/// 轮播城市：index 0 = 主城市，1 = 第二城市
+/// 城市列表：优先读「多城市管理」里的列表，没有就退回旧的「天气城市 / 第二城市」两项
+- (NSArray<NSDictionary *> *)wc_cityEntries {
+    NSMutableArray<NSDictionary *> *out = [NSMutableArray array];
+    NSArray *raw = [[WCPPrefs defaults] arrayForKey:kWCCityList];
+    if ([raw isKindOfClass:[NSArray class]]) {
+        for (id it in raw) {
+            if (![it isKindOfClass:[NSDictionary class]]) continue;
+            id nObj = ((NSDictionary *)it)[@"n"];
+            if (![nObj isKindOfClass:[NSString class]]) continue;
+            NSString *n = [(NSString *)nObj stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            if (n.length == 0) continue;
+            id onObj = ((NSDictionary *)it)[@"on"];
+            BOOL on = onObj ? [onObj boolValue] : YES;
+            [out addObject:@{@"n": n, @"on": @(on)}];
+        }
+    }
+    if (out.count == 0) {
+        NSString *c1 = [[WCPPrefs stringForKey:kWCWeatherCity default:@""]
+                        stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        NSString *c2 = [[WCPPrefs stringForKey:kWCWeatherCity2 default:@""]
+                        stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (c1.length) [out addObject:@{@"n": c1, @"on": @YES}];
+        if (c2.length) [out addObject:@{@"n": c2, @"on": @YES}];
+    }
+    return out;
+}
+
+/// 参与轮播的城市（列表里被关掉的会被跳过）
+- (NSArray<NSString *> *)wc_enabledCities {
+    NSMutableArray<NSString *> *out = [NSMutableArray array];
+    for (NSDictionary *e in [self wc_cityEntries]) {
+        if ([e[@"on"] boolValue]) [out addObject:e[@"n"]];
+    }
+    return out;
+}
+
+/// 轮播城市：按启用顺序取第 idx 个，越界就用第一个
 - (NSString *)wc_cityForIndex:(NSInteger)idx {
-    NSString *c1 = [[WCPPrefs stringForKey:kWCWeatherCity default:@""]
-                    stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    NSString *c2 = [[WCPPrefs stringForKey:kWCWeatherCity2 default:@""]
-                    stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if (idx == 1 && c2.length) return c2;
-    return c1;
+    NSArray<NSString *> *cities = [self wc_enabledCities];
+    if (cities.count == 0) return @"";
+    if (idx < 0) idx = 0;
+    if (idx >= (NSInteger)cities.count) idx = 0;
+    return cities[(NSUInteger)idx];
 }
 
 - (void)wc_startRotationIfNeeded {
     BOOL on = [WCPPrefs boolForKey:kWCWeatherRotate default:NO];
-    NSString *c2 = [[WCPPrefs stringForKey:kWCWeatherCity2 default:@""]
-                    stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    NSString *key = [NSString stringWithFormat:@"%d|%@", on ? 1 : 0, c2];
+    NSInteger sec = [WCPPrefs integerForKey:kWCWeatherRotateSec default:20];
+    if (sec < 5) sec = 5;
+    if (sec > 120) sec = 120;
+    BOOL reverse = [WCPPrefs boolForKey:kWCWeatherRotateReverse default:NO];
+    NSArray<NSString *> *cities = [self wc_enabledCities];
+    NSString *key = [NSString stringWithFormat:@"%d|%ld|%d|%@", on ? 1 : 0, (long)sec, reverse ? 1 : 0,
+                     [cities componentsJoinedByString:@"|"]];
     // 配置没变就别重建定时器，否则每次刷新都会把轮播计时清零
     if (self.rotateTimer && [key isEqualToString:self.rotateConfigKey]) return;
     self.rotateConfigKey = key;
 
     [self wc_stopRotation];
-    if (!on || c2.length == 0) {
+    if (!on || cities.count < 2) {
         self.rotateIndex = 0;
         self.activeWeatherCity = nil;
         return;
     }
-    if (self.rotateIndex > 1) self.rotateIndex = 0;
-    self.activeWeatherCity = [self wc_cityForIndex:self.rotateIndex];
+    if (self.rotateIndex < 0 || self.rotateIndex >= (NSInteger)cities.count) self.rotateIndex = 0;
+    self.activeWeatherCity = cities[(NSUInteger)self.rotateIndex];
 
     __weak typeof(self) weakSelf = self;
-    self.rotateTimer = [NSTimer scheduledTimerWithTimeInterval:20.0 repeats:YES block:^(NSTimer *t) {
+    self.rotateTimer = [NSTimer scheduledTimerWithTimeInterval:(NSTimeInterval)sec repeats:YES block:^(NSTimer *t) {
         __strong typeof(weakSelf) s = weakSelf;
         if (!s) return;
         if (![WCPPrefs boolForKey:kWCWeatherRotate default:NO]) { [s wc_stopRotation]; return; }
-        s.rotateIndex = (s.rotateIndex + 1) % 2;
-        s.activeWeatherCity = [s wc_cityForIndex:s.rotateIndex];
+        NSArray<NSString *> *list = [s wc_enabledCities];
+        if (list.count < 2) return;
+        BOOL rev = [WCPPrefs boolForKey:kWCWeatherRotateReverse default:NO];
+        NSInteger idx = s.rotateIndex;
+        if (idx >= (NSInteger)list.count) idx = 0;
+        idx = rev ? (idx - 1 + (NSInteger)list.count) : ((idx + 1) % (NSInteger)list.count);
+        s.rotateIndex = idx;
+        s.activeWeatherCity = list[(NSUInteger)idx];
         [s fetchWeather];
     }];
 }
@@ -1996,6 +2056,8 @@ static NSString *wc_currentSolarTerm(NSDate *now) {
 - (void)refreshPreferences {
     [self applyThemeColors];
     [self applyRowOrder];
+    self.clockLabel.font = [self wc_clockFont];
+    [self refreshChargeBreath];
     BOOL showSeconds = [WCPPrefs boolForKey:kWCShowSeconds default:YES];
     BOOL showSpeed = [WCPPrefs boolForKey:kWCShowSpeed default:YES];
     BOOL showUptime = [WCPPrefs boolForKey:kWCShowUptime default:YES];
@@ -2102,6 +2164,45 @@ static NSString *wc_currentSolarTerm(NSDate *now) {
 }
 
 #pragma mark - 时钟
+
+/// 时间字体：系统粗体 / SF Rounded 圆体 / 等宽数字
+- (UIFont *)wc_clockFont {
+    NSString *mode = [WCPPrefs stringForKey:kWCTimeFont default:@"bold"];
+    if ([mode isEqualToString:@"rounded"]) {
+        UIFont *base = [UIFont systemFontOfSize:30 weight:UIFontWeightHeavy];
+        UIFontDescriptor *d = [base.fontDescriptor fontDescriptorWithDesign:UIFontDescriptorSystemDesignRounded];
+        UIFont *f = d ? [UIFont fontWithDescriptor:d size:30] : nil;
+        return f ?: base;
+    }
+    if ([mode isEqualToString:@"mono"]) {
+        return [UIFont monospacedSystemFontOfSize:27.0 weight:UIFontWeightHeavy];
+    }
+    return [UIFont monospacedDigitSystemFontOfSize:30 weight:UIFontWeightHeavy];
+}
+
+/// 充电时顶部呼吸渐变条：插电才显示，不插电整条隐藏并停动画
+- (void)refreshChargeBreath {
+    CAGradientLayer *glow = self.chargeGlow;
+    if (!glow) return;
+    BOOL on = [WCPPrefs boolForKey:kWCChargeBreath default:YES];
+    BOOL charging = NO;
+    @try { charging = [[BatteryInfo shared] isCharging]; } @catch (NSException *e) { charging = NO; }
+    if (!on || !charging) {
+        glow.hidden = YES;
+        [glow removeAllAnimations];
+        return;
+    }
+    glow.hidden = NO;
+    if ([glow animationForKey:@"breath"]) return;
+    CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    a.fromValue = @(0.28);
+    a.toValue = @(0.9);
+    a.duration = 1.4;
+    a.autoreverses = YES;
+    a.repeatCount = HUGE_VALF;
+    a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+    [glow addAnimation:a forKey:@"breath"];
+}
 
 - (void)refreshClockWithSeconds:(BOOL)showSeconds {
     // 时钟/更新时间用 en_US_POSIX  locale，强制 24 小时制、阿拉伯数字，不受系统 12/24 小时制与本地化影响

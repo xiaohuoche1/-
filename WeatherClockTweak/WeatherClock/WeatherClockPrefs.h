@@ -107,6 +107,18 @@ extern NSString *const kWCThemePreset;
 extern NSString *const kWCRowOrder;
 /// 自定义行顺序：行 key 数组（city/date/lunar/clock/holiday/ch1/ch2/speed/info/cycle/eta/bottom/status/resource/device/weather/music）
 extern NSString *const kWCRowOrderCustom;
+/// 时间字体：bold=系统粗体 / rounded=SF Rounded / mono=等宽数字
+extern NSString *const kWCTimeFont;
+/// 呼出动画：slide=自上滑下 / fade=淡入 / zoom=放大 / none=无
+extern NSString *const kWCShowAnim;
+/// 开关：充电时卡片顶部呼吸渐变条
+extern NSString *const kWCChargeBreath;
+/// 多城市轮播间隔（秒，5-120）
+extern NSString *const kWCWeatherRotateSec;
+/// 多城市轮播方向：YES 倒序（从列表末尾往前走）
+extern NSString *const kWCWeatherRotateReverse;
+/// 多城市列表：@[@{@"n":城市名, @"on":@(是否参与轮播)}]
+extern NSString *const kWCCityList;
 /// 卡片大小（百分比 80-150，默认 100）：缩放卡片真实布局宽度，不是 transform
 extern NSString *const kWCScale;
 /// 时间呼出卡片的左右位置（pt 偏移，-80~120，默认 0）

@@ -362,6 +362,15 @@ static NSString *WCBundleVersion(void) {
     [self.navigationController pushViewController:vc animated:YES];
 }
 
+/// 打开「城市列表」管理页
+- (void)editCityList {
+    Class cls = NSClassFromString(@"WCCityListController");
+    if (!cls) return;
+    UIViewController *vc = [[cls alloc] init];
+    if (!vc) return;
+    [self.navigationController pushViewController:vc animated:YES];
+}
+
 #pragma mark - 赞助
 
 /// 弹出微信收款码，用户用微信扫一扫付款

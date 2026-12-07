@@ -26,7 +26,7 @@ WeatherClock_CFLAGS = -fobjc-arc -fno-exceptions -fno-rtti -Wno-unused-parameter
 
 # ---- preference bundle 实例：设置面板控制器二进制 ----
 BUNDLE_NAME = WeatherClockPrefs
-WeatherClockPrefs_FILES = WeatherClock/WeatherClockPrefListController.m WeatherClock/WCRowOrderController.m
+WeatherClockPrefs_FILES = WeatherClock/WeatherClockPrefListController.m WeatherClock/WCRowOrderController.m WeatherClock/WCCityListController.m
 WeatherClockPrefs_INSTALL_PATH = /Library/PreferenceBundles
 WeatherClockPrefs_BUNDLE_RESOURCE_FILES = Resources/SponsorQR.png
 WeatherClockPrefs_FRAMEWORKS = UIKit

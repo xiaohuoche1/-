@@ -834,6 +834,7 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
         [_panel refreshPreferences];
         [_panel startTicker];
         if (island) [self wc_animateIslandAppear];
+        else [self wc_animatePlainAppear];
         [self wc_scheduleAutoDismiss];
     } @catch (NSException *e) {
         if (_panel) { [_panel stopTicker]; [_panel removeFromSuperview]; _panel = nil; }
@@ -902,6 +903,57 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
         return ![bid isEqualToString:@"com.apple.springboard"];
     } @catch (NSException *e) { }
     return NO;
+}
+
+/// 普通模式呼出动画：自上滑下 / 淡入 / 放大 / 无
+- (void)wc_animatePlainAppear {
+    if (!_panel) return;
+    NSString *style = [WCPPrefs stringForKey:kWCShowAnim default:@"slide"];
+    [_panel layoutIfNeeded];
+
+    if ([style isEqualToString:@"none"]) {
+        _panel.alpha = 1.0;
+        _panel.transform = CGAffineTransformIdentity;
+        return;
+    }
+
+    __weak typeof(self) weakSelf = self;
+    if ([style isEqualToString:@"fade"]) {
+        _panel.alpha = 0.0;
+        _panel.transform = CGAffineTransformIdentity;
+        [UIView animateWithDuration:0.22 delay:0 options:UIViewAnimationOptionAllowUserInteraction
+                         animations:^{
+            WeatherClockController *strong = weakSelf;
+            if (strong && strong->_panel) strong->_panel.alpha = 1.0;
+        } completion:nil];
+        return;
+    }
+
+    if ([style isEqualToString:@"zoom"]) {
+        // 从时间块方向放大：起点缩到 0.68 并略微上移，像从状态栏位置展开
+        _panel.alpha = 0.0;
+        _panel.transform = CGAffineTransformConcat(CGAffineTransformMakeScale(0.68, 0.68),
+                                                   CGAffineTransformMakeTranslation(0, -10));
+        [UIView animateWithDuration:0.38 delay:0 usingSpringWithDamping:0.74 initialSpringVelocity:0.5
+                              options:UIViewAnimationOptionAllowUserInteraction animations:^{
+            WeatherClockController *strong = weakSelf;
+            if (!strong || !strong->_panel) return;
+            strong->_panel.transform = CGAffineTransformIdentity;
+            strong->_panel.alpha = 1.0;
+        } completion:nil];
+        return;
+    }
+
+    // 默认：自上滑下
+    _panel.alpha = 0.0;
+    _panel.transform = CGAffineTransformMakeTranslation(0, -16);
+    [UIView animateWithDuration:0.33 delay:0 usingSpringWithDamping:0.82 initialSpringVelocity:0.4
+                          options:UIViewAnimationOptionAllowUserInteraction animations:^{
+        WeatherClockController *strong = weakSelf;
+        if (!strong || !strong->_panel) return;
+        strong->_panel.transform = CGAffineTransformIdentity;
+        strong->_panel.alpha = 1.0;
+    } completion:nil];
 }
 
 /// 灵动岛弹出特效：从岛体位置弹簧展开，同时阴影向外散开一次

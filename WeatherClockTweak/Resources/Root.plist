@@ -310,7 +310,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>城市可以填三种写法：① 直接写区县名，如「白云区」；② 同名区县往往有好几个，写「省份+区名」就能锁定，如「广东白云区」「贵州白云」（广东、贵州各有一个白云区）；③ 最稳的是直接填 9 位城市码，如广州白云区 101280110、贵阳白云区 101260102，代码可在 weather.com.cn 的城市页地址里看到。同名区县识别出来时，卡片上的地名会自动带上地级市，如「广州·白云区」。</string>
+			<string>城市建议在「管理城市列表」里维护：增删、拖动排序、每个城市单独开关，轮播就按这个顺序走。只填一个城市时可以直接写在下面「天气城市」里。同名区县写「广东白云区」或 9 位城市码（广州白云区 101280110、贵阳白云区 101260102）。同名区县识别出来时卡片会显示「广州·白云区」。</string>
 			<key>label</key>
 			<string>🌤️ 天气</string>
 		</dict>
@@ -391,6 +391,14 @@
 			<string>如 怀仁</string>
 		</dict>
 		<dict>
+			<key>action</key>
+			<string>editCityList</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>管理城市列表（增删 / 排序 / 单独开关）</string>
+		</dict>
+		<dict>
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>default</key>
@@ -400,7 +408,49 @@
 			<key>key</key>
 			<string>WCWeatherRotate</string>
 			<key>label</key>
-			<string>多城市轮播（20 秒切换）</string>
+			<string>多城市轮播</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<integer>20</integer>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCWeatherRotateSec</string>
+			<key>label</key>
+			<string>轮播间隔（秒）</string>
+			<key>max</key>
+			<integer>120</integer>
+			<key>min</key>
+			<integer>5</integer>
+			<key>showValue</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<string>0</string>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>key</key>
+			<string>WCWeatherRotateReverse</string>
+			<key>label</key>
+			<string>轮播方向</string>
+			<key>validTitles</key>
+			<array>
+				<string>顺列表（主→次）</string>
+				<string>倒序（末尾→开头）</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>0</string>
+				<string>1</string>
+			</array>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -603,6 +653,72 @@
 			<string>WCGlassShine</string>
 			<key>label</key>
 			<string>液态流光</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<string>bold</string>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>key</key>
+			<string>WCTimeFont</string>
+			<key>label</key>
+			<string>时间字体</string>
+			<key>validTitles</key>
+			<array>
+				<string>系统粗体</string>
+				<string>SF Rounded 圆体</string>
+				<string>等宽数字</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>bold</string>
+				<string>rounded</string>
+				<string>mono</string>
+			</array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<string>slide</string>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>key</key>
+			<string>WCShowAnim</string>
+			<key>label</key>
+			<string>呼出动画</string>
+			<key>validTitles</key>
+			<array>
+				<string>自上滑下</string>
+				<string>淡入</string>
+				<string>放大（像从时间块展开）</string>
+				<string>无动画</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>slide</string>
+				<string>fade</string>
+				<string>zoom</string>
+				<string>none</string>
+			</array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCChargeBreath</string>
+			<key>label</key>
+			<string>充电时顶部呼吸渐变条</string>
 		</dict>
 		<dict>
 			<key>cell</key>
