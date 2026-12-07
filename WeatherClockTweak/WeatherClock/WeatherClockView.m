@@ -162,6 +162,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 @property (nonatomic, strong) CAShapeLayer *shineMask;
 @property (nonatomic, strong) CAGradientLayer *glassShine;
 @property (nonatomic, assign) CGFloat shineLastWidth;
+@property (nonatomic, assign) CGFloat shineLastHeight;
 @property (nonatomic, strong) CAShapeLayer *innerRing;
 @property (nonatomic, assign) BOOL shineRaised;
 @end
@@ -281,8 +282,8 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
                      (id)[UIColor colorWithWhite:1.0 alpha:0.22].CGColor,
                      (id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor];
     shine.locations = @[@0.0, @0.5, @1.0];
-    shine.startPoint = CGPointMake(0.0, 0.15);
-    shine.endPoint = CGPointMake(1.0, 0.85);
+    shine.startPoint = CGPointMake(0.0, 0.0);
+    shine.endPoint = CGPointMake(1.0, 1.0);
     [host addSublayer:shine];
     self.glassShine = shine;
 
@@ -343,34 +344,42 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     [self wc_layoutShine];
 }
 
-/// 流光带尺寸与动画：只在宽度变化或动画缺失时重建，避免每次布局都跳一下
+/// 流光带尺寸与动画：带宽斜向铺满整张卡片，宽度或高度变化时重建，避免只盖住上半截
 - (void)wc_layoutShine {
     CGRect b = self.bounds;
     BOOL on = [WCPPrefs boolForKey:kWCGlassEffect default:YES]
               && [WCPPrefs boolForKey:kWCGlassShine default:YES];
-    if (!on || b.size.width < 40.0) {
+    if (!on || b.size.width < 40.0 || b.size.height < 24.0) {
         self.shineHost.hidden = YES;
         [self.glassShine removeAllAnimations];
         self.shineLastWidth = 0;
+        self.shineLastHeight = 0;
         return;
     }
     self.shineHost.hidden = NO;
 
-    CGFloat sw = b.size.width * 0.52;
-    CGFloat sh = b.size.height * 1.3;
-    if (fabs(self.shineLastWidth - b.size.width) < 0.5
-        && [self.glassShine animationForKey:@"shine"]) {
+    CGFloat w = b.size.width;
+    CGFloat h = b.size.height;
+    // 带宽 52% 屏宽；高度取卡片高度的 1.2 倍并居中，斜向渐变才能从顶到底扫满
+    CGFloat sw = w * 0.52;
+    CGFloat sh = h * 1.2;
+
+    BOOL widthChanged = fabs(self.shineLastWidth - w) >= 1.0;
+    BOOL heightChanged = fabs(self.shineLastHeight - h) >= 1.0;
+    self.shineLastWidth = w;
+    self.shineLastHeight = h;
+
+    if (!widthChanged && !heightChanged && [self.glassShine animationForKey:@"shine"]) {
         return;
     }
-    self.shineLastWidth = b.size.width;
 
     self.glassShine.bounds = CGRectMake(0, 0, sw, sh);
-    self.glassShine.position = CGPointMake(-sw, b.size.height / 2.0);
+    self.glassShine.position = CGPointMake(-sw, h / 2.0);
     [self.glassShine removeAllAnimations];
 
     CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"position.x"];
     a.fromValue = @(-sw);
-    a.toValue = @(b.size.width + sw);
+    a.toValue = @(w + sw);
     a.duration = 3.0;
     a.repeatCount = HUGE_VALF;
     a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
