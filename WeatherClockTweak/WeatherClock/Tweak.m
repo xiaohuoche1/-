@@ -762,9 +762,34 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
     return x;
 }
 
+/// "HH:mm" → 当天第几分钟；格式不对返回 -1
+static NSInteger wc_minutesFromClockString(NSString *s) {
+    if (s.length < 4) return -1;
+    NSArray *parts = [s componentsSeparatedByString:@":"];
+    if (parts.count < 2) return -1;
+    NSInteger h = [parts[0] integerValue];
+    NSInteger m = [parts[1] integerValue];
+    if (h < 0 || h > 24 || m < 0 || m > 59) return -1;
+    return h * 60 + m;
+}
+
+/// 定时显示：关着就永远允许；开着就只在设定时段内允许（支持跨夜，如 22:00–06:00）
+- (BOOL)wc_scheduleAllowsNow {
+    if (![WCPPrefs boolForKey:kWCScheduleEnable default:NO]) return YES;
+    NSInteger sm = wc_minutesFromClockString([WCPPrefs stringForKey:kWCScheduleStart default:@"07:00"]);
+    NSInteger em = wc_minutesFromClockString([WCPPrefs stringForKey:kWCScheduleEnd default:@"23:00"]);
+    if (sm < 0 || em < 0 || sm == em) return YES;
+    NSDateComponents *c = [[NSCalendar currentCalendar] components:(NSCalendarUnitHour | NSCalendarUnitMinute)
+                                                         fromDate:[NSDate date]];
+    NSInteger now = c.hour * 60 + c.minute;
+    if (sm < em) return (now >= sm && now < em);
+    return (now >= sm || now < em);
+}
+
 - (void)showPanel {
     @try {
         if ([self wc_isLandscape]) return;  // 横屏不弹出卡片
+        if (![self wc_scheduleAllowsNow]) return;  // 不在「定时显示」时段内就不弹
         UIView *root = _win;
         if (!root) return;
 

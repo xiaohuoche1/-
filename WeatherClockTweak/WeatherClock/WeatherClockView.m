@@ -7,9 +7,19 @@
 #import "DeviceStatus.h"
 #import <sys/sysctl.h>
 #import <math.h>
+#import <objc/runtime.h>
 
 /// 液态玻璃卡片的统一圆角
 static const CGFloat kWCCardRadius = 30.0;
+
+/// AQI 数值 → 颜色（优绿、良黄、轻度橙、中度红、重度及以下紫）
+static UIColor *wc_aqiColor(NSInteger aqi) {
+    if (aqi <= 50)  return [UIColor systemGreenColor];
+    if (aqi <= 100) return [UIColor systemYellowColor];
+    if (aqi <= 150) return [UIColor systemOrangeColor];
+    if (aqi <= 200) return [UIColor systemRedColor];
+    return [UIColor systemPurpleColor];
+}
 
 /// 天气文字 → SF Symbol 名
 static NSString *wc_weatherSymbol(NSString *cond) {
@@ -66,6 +76,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 @property (nonatomic, strong) NSMutableArray<UILabel *> *forecastCondLabels;
 @property (nonatomic, strong) NSMutableArray<UILabel *> *forecastTempLabels;
 @property (nonatomic, strong) UILabel *dressLabel;
+@property (nonatomic, strong) UILabel *aqiLabel;
 @property (nonatomic, strong) UILabel *holidayLabel;
 @property (nonatomic, strong) UILabel *customHolidayLabel;
 @property (nonatomic, strong) UILabel *customHoliday2Label;
@@ -720,6 +731,13 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     self.weatherNowLabel.textAlignment = NSTextAlignmentCenter;
     [self.weatherContainer addArrangedSubview:self.weatherNowLabel];
 
+    self.aqiLabel = [self makeLabel];
+    self.aqiLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.aqiLabel.textColor = [UIColor colorWithWhite:0.35 alpha:1];
+    self.aqiLabel.textAlignment = NSTextAlignmentCenter;
+    self.aqiLabel.hidden = YES;
+    [self.weatherContainer addArrangedSubview:self.aqiLabel];
+
     self.forecastStack = [[UIStackView alloc] init];
     self.forecastStack.axis = UILayoutConstraintAxisHorizontal;
     self.forecastStack.distribution = UIStackViewDistributionFillEqually;
@@ -1062,6 +1080,18 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
         self.weatherSymbolName = nil;
         self.weatherNowLabel.attributedText = nil;
         self.weatherNowLabel.text = @"天气暂不可用";
+    }
+
+    // 空气质量行：只在开关打开且拿到数值时显示
+    BOOL showAQI = [WCPPrefs boolForKey:kWCShowAQI default:NO];
+    if (showAQI && valid && c.aqi > 0) {
+        NSString *level = c.aqiLevel.length && ![c.aqiLevel isEqualToString:@"--"] ? c.aqiLevel : @"";
+        self.aqiLabel.text = level.length ? [NSString stringWithFormat:@"空气质量 %ld  %@", (long)c.aqi, level]
+                                         : [NSString stringWithFormat:@"空气质量 %ld", (long)c.aqi];
+        self.aqiLabel.textColor = wc_aqiColor(c.aqi);
+        self.aqiLabel.hidden = NO;
+    } else {
+        self.aqiLabel.hidden = YES;
     }
 
     NSArray<WCDayForecast *> *days = c.forecasts;
@@ -2056,6 +2086,8 @@ static NSString *wc_currentSolarTerm(NSDate *now) {
 - (void)refreshPreferences {
     [self applyThemeColors];
     [self applyRowOrder];
+    [self applyContentAlign];
+    [self applyTextScale];
     self.clockLabel.font = [self wc_clockFont];
     [self refreshChargeBreath];
     BOOL showSeconds = [WCPPrefs boolForKey:kWCShowSeconds default:YES];
@@ -2168,16 +2200,61 @@ static NSString *wc_currentSolarTerm(NSDate *now) {
 /// 时间字体：系统粗体 / SF Rounded 圆体 / 等宽数字
 - (UIFont *)wc_clockFont {
     NSString *mode = [WCPPrefs stringForKey:kWCTimeFont default:@"bold"];
+    // 全局文字大小：80~130%，默认 100%
+    CGFloat pct = [WCPPrefs doubleForKey:kWCTextScale default:100.0];
+    if (pct < 60) pct = 100;
+    CGFloat k = pct / 100.0;
+    CGFloat big = 30.0 * k;
     if ([mode isEqualToString:@"rounded"]) {
-        UIFont *base = [UIFont systemFontOfSize:30 weight:UIFontWeightHeavy];
+        UIFont *base = [UIFont systemFontOfSize:big weight:UIFontWeightHeavy];
         UIFontDescriptor *d = [base.fontDescriptor fontDescriptorWithDesign:UIFontDescriptorSystemDesignRounded];
-        UIFont *f = d ? [UIFont fontWithDescriptor:d size:30] : nil;
+        UIFont *f = d ? [UIFont fontWithDescriptor:d size:big] : nil;
         return f ?: base;
     }
     if ([mode isEqualToString:@"mono"]) {
-        return [UIFont monospacedSystemFontOfSize:27.0 weight:UIFontWeightHeavy];
+        return [UIFont monospacedSystemFontOfSize:27.0 * k weight:UIFontWeightHeavy];
     }
-    return [UIFont monospacedDigitSystemFontOfSize:30 weight:UIFontWeightHeavy];
+    return [UIFont monospacedDigitSystemFontOfSize:big weight:UIFontWeightHeavy];
+}
+
+/// 除时钟外所有文字按「文字大小」缩放（基准字号首次调用时记录，避免反复相乘）
+- (void)wc_scaleFontsInView:(UIView *)v factor:(CGFloat)f {
+    static char kWCBaseFontKey;
+    if ([v isKindOfClass:[UILabel class]]) {
+        UILabel *l = (UILabel *)v;
+        if (l != self.clockLabel) {
+            NSNumber *base = objc_getAssociatedObject(l, &kWCBaseFontKey);
+            if (!base) {
+                base = @((double)l.font.pointSize);
+                objc_setAssociatedObject(l, &kWCBaseFontKey, base, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+            CGFloat size = base.doubleValue * f;
+            if (size < 8.0) size = 8.0;
+            if (size > 120.0) size = 120.0;
+            if (fabs(l.font.pointSize - size) > 0.05) l.font = [l.font fontWithSize:size];
+        }
+    }
+    for (UIView *sub in v.subviews) [self wc_scaleFontsInView:sub factor:f];
+}
+
+/// 内容对齐：左 / 居中 / 右，作用于主栈里的每一行文字
+- (void)applyContentAlign {
+    NSString *a = [WCPPrefs stringForKey:kWCContentAlign default:@"center"];
+    NSTextAlignment align = NSTextAlignmentCenter;
+    if ([a isEqualToString:@"left"]) align = NSTextAlignmentLeft;
+    else if ([a isEqualToString:@"right"]) align = NSTextAlignmentRight;
+    for (UIView *row in self.mainStack.arrangedSubviews) {
+        if ([row isKindOfClass:[UILabel class]]) {
+            ((UILabel *)row).textAlignment = align;
+        }
+    }
+}
+
+/// 应用文字大小
+- (void)applyTextScale {
+    CGFloat pct = [WCPPrefs doubleForKey:kWCTextScale default:100.0];
+    if (pct < 60) pct = 100;
+    [self wc_scaleFontsInView:self.mainStack factor:pct / 100.0];
 }
 
 /// 充电时顶部呼吸渐变条：插电才显示，不插电整条隐藏并停动画
@@ -2208,9 +2285,16 @@ static NSString *wc_currentSolarTerm(NSDate *now) {
     // 时钟/更新时间用 en_US_POSIX  locale，强制 24 小时制、阿拉伯数字，不受系统 12/24 小时制与本地化影响
     NSLocale *posix = [[NSLocale alloc] initWithLocaleIdentifier:@"en_US_POSIX"];
 
+    // 12 小时制：显示成「下午 3:04:56」；关掉则固定 24 小时，不受系统设置影响
+    BOOL use12 = [WCPPrefs boolForKey:kWCUse12Hour default:NO];
     NSDateFormatter *f = [[NSDateFormatter alloc] init];
-    f.locale = posix;
-    f.dateFormat = showSeconds ? @"HH:mm:ss" : @"HH:mm";
+    if (use12) {
+        f.locale = [[NSLocale alloc] initWithLocaleIdentifier:@"zh_CN"];
+        f.dateFormat = showSeconds ? @"a h:mm:ss" : @"a h:mm";
+    } else {
+        f.locale = posix;
+        f.dateFormat = showSeconds ? @"HH:mm:ss" : @"HH:mm";
+    }
     self.clockLabel.text = [f stringFromDate:[NSDate date]];
 
     NSDateFormatter *df = [[NSDateFormatter alloc] init];

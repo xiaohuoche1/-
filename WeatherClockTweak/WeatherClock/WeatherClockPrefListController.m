@@ -12,6 +12,9 @@ static void WCPostReloadNotify(void) {
 
 /// 与主 dylib 同一套偏好 suite（不引用主 dylib 里的 WCPPrefs 类，避免 bundle 载入时符号缺失）
 static NSString *const kWCSuiteName = @"com.jiboteng.weatherclock";
+
+/// 本次进程内是否已经检查过「热区说明」，避免每次回到页面都弹
+static BOOL sZoneTipCheckedThisRun = NO;
 static NSString *const kWCCityKey   = @"WCCityName";
 static NSString *const kWCWeatherCityKey = @"WCWeatherCity";
 static NSString *const kWCCardBgKey = @"WCCardBgColor";
@@ -372,6 +375,52 @@ static NSString *WCBundleVersion(void) {
     [self refreshStatusChips];
 }
 
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    // 热区说明：没点过「明白」就进页面弹一次，点过之后不再打扰
+    if (sZoneTipCheckedThisRun) return;
+    sZoneTipCheckedThisRun = YES;
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    if ([d boolForKey:@"WCZoneTipShown"]) return;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        if (self.view.window) [self showZoneHelp];
+    });
+}
+
+#pragma mark - 热区说明
+
+/// 热区调试说明弹窗：点「明白」后写 WCZoneTipShown，以后不再自动弹；组内按钮可随时再看
+- (void)showZoneHelp {
+    if ([self presentedViewController]) return;
+    NSString *msg =
+        @"① 先打开「显示热区范围（红色框）」，屏幕上会出现一个红框。红框就是「点状态栏时间」能弹出卡片的范围。\n\n"
+        @"② 用下面 4 个滑块把红框挪到状态栏时间那儿：左边界往右加大、上边界往下加大，宽度和高度决定能点的面积。\n\n"
+        @"③ 调完关掉预览，点红框里任意位置试一下，能弹出卡片就成了。\n\n"
+        @"④ 调乱了别慌，点「恢复默认热区」，回到 左 40 / 上 18 / 宽 70 / 高 25。";
+    UIAlertController *al = [UIAlertController alertControllerWithTitle:@"热区调试怎么用"
+                                                              message:msg
+                                                       preferredStyle:UIAlertControllerStyleAlert];
+    [al addAction:[UIAlertAction actionWithTitle:@"明白，不再提示"
+                                           style:UIAlertActionStyleDefault
+                                         handler:^(UIAlertAction *a) {
+        [self markZoneTipShown];
+    }]];
+    [al addAction:[UIAlertAction actionWithTitle:@"恢复默认热区"
+                                           style:UIAlertActionStyleDefault
+                                         handler:^(UIAlertAction *a) {
+        [self markZoneTipShown];
+        [self resetZoneDefaults];
+    }]];
+    [self presentViewController:al animated:YES completion:nil];
+}
+
+- (void)markZoneTipShown {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setBool:YES forKey:@"WCZoneTipShown"];
+    [d synchronize];
+}
+
 #pragma mark - 行顺序
 
 /// 打开「卡片行顺序」拖动排序页（类在同一个 bundle 里，用字符串取避免编译期耦合）
@@ -417,6 +466,173 @@ static NSString *WCBundleVersion(void) {
     [d synchronize];
     [self reloadSpecifiers];
     WCPostReloadNotify();
+}
+
+#pragma mark - 方案 / 备份 / 配色速选
+
+- (void)wc_alert:(NSString *)title msg:(NSString *)msg {
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:title
+                                                               message:msg
+                                                        preferredStyle:UIAlertControllerStyleAlert];
+    [ac addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:ac animated:YES completion:nil];
+}
+
+/// 当前所有设置项的 key（从 specifiers 里取，避免手写清单漏项）
+- (NSArray *)wc_allPreferenceKeys {
+    NSMutableArray *keys = [NSMutableArray array];
+    for (id spec in self.specifiers) {
+        @try {
+            NSString *k = [spec propertyForKey:@"key"];
+            if ([k isKindOfClass:[NSString class]] && k.length && ![keys containsObject:k]) [keys addObject:k];
+        } @catch (NSException *e) { }
+    }
+    return keys;
+}
+
+/// 把当前所有设置导出成字典
+- (NSDictionary *)wc_snapshotPreferences {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSMutableDictionary *m = [NSMutableDictionary dictionary];
+    for (NSString *k in [self wc_allPreferenceKeys]) {
+        id v = [d objectForKey:k];
+        if (v) m[k] = v;
+    }
+    return m;
+}
+
+/// 把一份字典写回设置，写完刷新界面并通知 SpringBoard
+- (void)wc_applySnapshot:(NSDictionary *)snap {
+    if (![snap isKindOfClass:[NSDictionary class]] || snap.count == 0) return;
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSInteger n = 0;
+    for (NSString *k in snap) {
+        id v = snap[k];
+        if (![k isKindOfClass:[NSString class]]) continue;
+        if ([v isKindOfClass:[NSNull class]]) continue;
+        if ([v isKindOfClass:[NSNumber class]] || [v isKindOfClass:[NSString class]]
+            || [v isKindOfClass:[NSArray class]] || [v isKindOfClass:[NSDictionary class]]) {
+            [d setObject:v forKey:k];
+            n++;
+        }
+    }
+    [d synchronize];
+    [self reloadSpecifiers];
+    WCPostReloadNotify();
+    NSLog(@"[WeatherClock] 恢复设置 %ld 项", (long)n);
+}
+
+- (void)wc_savePresetSlot:(NSString *)slot {
+    NSDictionary *snap = [self wc_snapshotPreferences];
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setObject:snap forKey:[@"WCPreset" stringByAppendingString:slot]];
+    [d synchronize];
+    [self wc_alert:[NSString stringWithFormat:@"已存到方案 %@", slot]
+               msg:[NSString stringWithFormat:@"记下了 %lu 项设置。以后点「应用方案 %@」一键切回来。", (unsigned long)snap.count, slot]];
+}
+
+- (void)wc_applyPresetSlot:(NSString *)slot {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSDictionary *snap = [d objectForKey:[@"WCPreset" stringByAppendingString:slot]];
+    if (![snap isKindOfClass:[NSDictionary class]] || snap.count == 0) {
+        [self wc_alert:@"这个方案还是空的" msg:@"先在下面「保存当前设置到方案…」存一次。"];
+        return;
+    }
+    [self wc_applySnapshot:snap];
+    [self wc_alert:[NSString stringWithFormat:@"已切换到方案 %@", slot]
+               msg:[NSString stringWithFormat:@"恢复了 %lu 项设置，退回桌面点一下状态栏时间看看效果。", (unsigned long)snap.count]];
+}
+
+- (void)savePresetA { [self wc_savePresetSlot:@"A"]; }
+- (void)savePresetB { [self wc_savePresetSlot:@"B"]; }
+- (void)savePresetC { [self wc_savePresetSlot:@"C"]; }
+- (void)applyPresetA { [self wc_applyPresetSlot:@"A"]; }
+- (void)applyPresetB { [self wc_applyPresetSlot:@"B"]; }
+- (void)applyPresetC { [self wc_applyPresetSlot:@"C"]; }
+
+/// 导出：整份设置转成 JSON 文本复制到剪贴板
+- (void)exportBackup {
+    NSDictionary *snap = [self wc_snapshotPreferences];
+    NSError *err = nil;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:snap options:0 error:&err];
+    if (!data) {
+        [self wc_alert:@"导出失败" msg:(err.localizedDescription ?: @"未知错误")];
+        return;
+    }
+    NSString *json = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    [UIPasteboard generalPasteboard].string = json;
+    [self wc_alert:@"已复制到剪贴板"
+               msg:[NSString stringWithFormat:@"共 %lu 项设置。粘到备忘录或发给自己存着；重装插件后复制这段文字，点「导入备份」粘回来就能恢复。", (unsigned long)snap.count]];
+}
+
+/// 导入：粘贴 JSON 文本，解析后写回
+- (void)importBackup {
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"导入备份"
+                                                                message:@"把之前导出的那段文字整段粘进来"
+                                                         preferredStyle:UIAlertControllerStyleAlert];
+    [ac addTextFieldWithConfigurationHandler:^(UITextField *tf) {
+        tf.placeholder = @"{\"WCEnabled\":true,...}";
+        tf.font = [UIFont systemFontOfSize:13];
+    }];
+    [ac addAction:[UIAlertAction actionWithTitle:@"恢复" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        NSString *text = ac.textFields.firstObject.text;
+        NSData *data = [text dataUsingEncoding:NSUTF8StringEncoding];
+        NSError *err = nil;
+        id obj = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:&err] : nil;
+        if (![obj isKindOfClass:[NSDictionary class]]) {
+            [self wc_alert:@"这段内容不对" msg:@"要粘贴「导出备份」复制出来的那整段文字，中间不要删改。"];
+            return;
+        }
+        [self wc_applySnapshot:(NSDictionary *)obj];
+        [self wc_alert:@"恢复完成" msg:[NSString stringWithFormat:@"写回了 %lu 项设置。", (unsigned long)[(NSDictionary *)obj count]]];
+    }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:ac animated:YES completion:nil];
+}
+
+/// 常用颜色（名字好认，不用记十六进制）
+- (NSArray *)wc_palette {
+    return @[
+        @[@"纯白", @"FFFFFF"], @[@"浅灰", @"F2F2F7"], @[@"深灰", @"1C1C1E"],
+        @[@"纯黑", @"000000"], @[@"米黄", @"FBF3E4"], @[@"雾蓝", @"E8F0FB"],
+        @[@"淡绿", @"E9F7EF"], @[@"淡粉", @"FDECEF"], @[@"莫兰迪灰", @"D8D3CD"],
+        @[@"暖棕", @"6D4C41"], @[@"墨绿", @"1B4332"], @[@"藏蓝", @"1D3557"],
+    ];
+}
+
+- (void)wc_showPaletteForKey:(NSString *)key title:(NSString *)title {
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:title
+                                                               message:@"点一个颜色直接用，不用自己填色号"
+                                                        preferredStyle:UIAlertControllerStyleActionSheet];
+    for (NSArray *p in [self wc_palette]) {
+        NSString *name = p[0], *hex = p[1];
+        [ac addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"%@   #%@", name, hex]
+                                               style:UIAlertActionStyleDefault
+                                             handler:^(UIAlertAction *a) {
+            NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+            [d setObject:hex forKey:key];
+            [d synchronize];
+            [self reloadSpecifiers];
+            WCPostReloadNotify();
+        }]];
+    }
+    [ac addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+    ac.popoverPresentationController.sourceView = self.view;
+    ac.popoverPresentationController.sourceRect = CGRectMake(self.view.bounds.size.width / 2,
+                                                            self.view.bounds.size.height / 2, 1, 1);
+    [self presentViewController:ac animated:YES completion:nil];
+}
+
+- (void)pickBgColor { [self wc_showPaletteForKey:kWCCardBgKey title:@"挑一个背景色"]; }
+- (void)pickTextColor { [self wc_showPaletteForKey:kWCCardTextKey title:@"挑一个文字色"]; }
+
+/// 打开「拖动调整位置」页
+- (void)editCardPosition {
+    Class cls = NSClassFromString(@"WCCardDragController");
+    if (!cls) return;
+    UIViewController *vc = [[cls alloc] init];
+    if (!vc) return;
+    [self.navigationController pushViewController:vc animated:YES];
 }
 
 #pragma mark - 赞助

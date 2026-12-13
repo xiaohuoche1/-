@@ -59,6 +59,13 @@ NSString *const kWCScale            = @"WCScale";
 NSString *const kWCRowOrder         = @"WCRowOrder";
 NSString *const kWCRowOrderCustom   = @"WCRowOrderCustom";
 NSString *const kWCTimeFont          = @"WCTimeFont";
+NSString *const kWCUse12Hour         = @"WCUse12Hour";
+NSString *const kWCShowAQI           = @"WCShowAQI";
+NSString *const kWCContentAlign      = @"WCContentAlign";
+NSString *const kWCTextScale         = @"WCTextScale";
+NSString *const kWCScheduleEnable    = @"WCScheduleEnable";
+NSString *const kWCScheduleStart     = @"WCScheduleStart";
+NSString *const kWCScheduleEnd       = @"WCScheduleEnd";
 NSString *const kWCShowAnim          = @"WCShowAnim";
 NSString *const kWCChargeBreath      = @"WCChargeBreath";
 NSString *const kWCWeatherRotateSec  = @"WCWeatherRotateSec";
@@ -117,6 +124,14 @@ NSString *const kWCDeviceiOS       = @"WCDeviceiOS";
 
 + (void)setString:(NSString *)value forKey:(NSString *)key {
     [[self defaults] setObject:value ?: @"" forKey:key];
+}
+
++ (CGFloat)doubleForKey:(NSString *)key default:(CGFloat)def {
+    NSNumber *n = [[self defaults] objectForKey:key];
+    if (!n) return def;
+    if ([n isKindOfClass:[NSNumber class]]) return n.doubleValue;
+    if ([n isKindOfClass:[NSString class]]) return [(NSString *)n doubleValue];
+    return def;
 }
 
 @end

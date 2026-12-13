@@ -109,6 +109,13 @@ extern NSString *const kWCRowOrder;
 extern NSString *const kWCRowOrderCustom;
 /// 时间字体：bold=系统粗体 / rounded=SF Rounded / mono=等宽数字
 extern NSString *const kWCTimeFont;
+extern NSString *const kWCUse12Hour;
+extern NSString *const kWCShowAQI;
+extern NSString *const kWCContentAlign;
+extern NSString *const kWCTextScale;
+extern NSString *const kWCScheduleEnable;
+extern NSString *const kWCScheduleStart;
+extern NSString *const kWCScheduleEnd;
 /// 呼出动画：slide=自上滑下 / fade=淡入 / zoom=放大 / none=无
 extern NSString *const kWCShowAnim;
 /// 开关：充电时卡片顶部呼吸渐变条
@@ -168,6 +175,7 @@ extern NSString *const kWCDeviceiOS;
 + (void)setBool:(BOOL)value forKey:(NSString *)key;
 + (void)setInteger:(NSInteger)value forKey:(NSString *)key;
 + (void)setString:(NSString *)value forKey:(NSString *)key;
++ (CGFloat)doubleForKey:(NSString *)key default:(CGFloat)def;
 
 @end
 

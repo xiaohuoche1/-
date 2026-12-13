@@ -156,9 +156,65 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
+			<string>打开后只在设定时段内点状态栏时间才会弹卡片，其它时间点了没反应，适合上班、通勤时看。时间写 07:00 这种格式。开始比结束晚表示跨夜，例如 22:30 到 06:30。</string>
+			<key>label</key>
+			<string>⏰ 定时显示</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCScheduleEnable</string>
+			<key>label</key>
+			<string>只在这个时段显示卡片</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string>07:00</string>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCScheduleStart</string>
+			<key>label</key>
+			<string>开始时间（07:00）</string>
+			<key>placeholder</key>
+			<string>07:00</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string>23:00</string>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCScheduleEnd</string>
+			<key>label</key>
+			<string>结束时间（23:00）</string>
+			<key>placeholder</key>
+			<string>23:00</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
 			<string>坐标以屏幕左上角为原点，单位 pt（1pt≈2 个物理像素）。打开「显示热区范围」后屏幕上会画出红框，红框就是真正能点的位置，边调边看，调好记得关掉预览。</string>
 			<key>label</key>
 			<string>👆 时间呼出（点状态栏时间）</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>showZoneHelp</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>热区怎么调（看说明）</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -491,10 +547,18 @@
 			<integer>1</integer>
 		</dict>
 		<dict>
+			<key>action</key>
+			<string>editCardPosition</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>拖动调整位置（手指拖卡片）</string>
+		</dict>
+		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>「实时秒级时钟」每秒刷新，耗电略高。「时间字体」三种观感差别很大，可以逐个试。「个性名称」就是时间下面那行小字：写城市名、写自己的名字、写一句话都行，留空则不显示。</string>
+			<string>「实时秒级时钟」每秒刷新，耗电略高。「时间字体」三种观感差别很大，可以逐个试。打开「12 小时制」后时间会写成「下午 3:04」，关掉就是 24 小时的「15:04」。「个性名称」就是时间下面那行小字：写城市名、写自己的名字、写一句话都行，留空则不显示。</string>
 			<key>label</key>
 			<string>🕐 时钟</string>
 		</dict>
@@ -509,6 +573,18 @@
 			<string>WCShowSeconds</string>
 			<key>label</key>
 			<string>实时秒级时钟</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCUse12Hour</string>
+			<key>label</key>
+			<string>12 小时制（下午 3:04）</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -728,6 +804,18 @@
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCShowAQI</string>
+			<key>label</key>
+			<string>空气质量行（AQI）</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
 			<true/>
 			<key>defaults</key>
 			<string>com.jiboteng.weatherclock</string>
@@ -826,6 +914,54 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<string>center</string>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>key</key>
+			<string>WCContentAlign</string>
+			<key>label</key>
+			<string>内容对齐</string>
+			<key>validTitles</key>
+			<array>
+				<string>居中</string>
+				<string>靠左</string>
+				<string>靠右</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>center</string>
+				<string>left</string>
+				<string>right</string>
+			</array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>100.0</real>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCTextScale</string>
+			<key>label</key>
+			<string>文字大小（%）</string>
+			<key>max</key>
+			<integer>130</integer>
+			<key>maxLabel</key>
+			<string>大</string>
+			<key>min</key>
+			<integer>80</integer>
+			<key>minLabel</key>
+			<string>小</string>
+			<key>showValue</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>default</key>
 			<true/>
@@ -895,6 +1031,14 @@
 			<string>#F6F6F7</string>
 		</dict>
 		<dict>
+			<key>action</key>
+			<string>pickBgColor</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>常用背景色（点一下就用）</string>
+		</dict>
+		<dict>
 			<key>cell</key>
 			<string>PSEditTextCell</string>
 			<key>default</key>
@@ -907,6 +1051,14 @@
 			<string>文字颜色（#RRGGBB）</string>
 			<key>placeholder</key>
 			<string>#1A1A1A</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>pickTextColor</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>常用文字色（点一下就用）</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -1339,6 +1491,78 @@
 			<string>iOS 版本</string>
 			<key>placeholder</key>
 			<string>留空自动读取</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>三套方案可以分别存「夏天白卡」「夜里深色」这类搭配，一键切换整套设置，不用每次重调。「导出备份」会把全部设置复制成一段文字，重装插件或换机时「导入备份」粘回来就恢复。</string>
+			<key>label</key>
+			<string>🧩 方案与备份</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>savePresetA</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>保存当前设置到方案 A</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>savePresetB</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>保存当前设置到方案 B</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>savePresetC</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>保存当前设置到方案 C</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>applyPresetA</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>应用方案 A</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>applyPresetB</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>应用方案 B</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>applyPresetC</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>应用方案 C</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>exportBackup</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>导出备份（复制到剪贴板）</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>importBackup</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>导入备份（粘贴恢复）</string>
 		</dict>
 		<dict>
 			<key>cell</key>
