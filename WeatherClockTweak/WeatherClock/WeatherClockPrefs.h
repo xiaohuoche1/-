@@ -117,6 +117,8 @@ extern NSString *const kWCScheduleEnable;
 extern NSString *const kWCScheduleStart;
 extern NSString *const kWCScheduleEnd;
 extern NSString *const kWCLockScreen;
+extern NSString *const kWCLockCard;
+extern NSString *const kWCLockCardY;
 /// 呼出动画：slide=自上滑下 / fade=淡入 / zoom=放大 / none=无
 extern NSString *const kWCShowAnim;
 /// 开关：充电时卡片顶部呼吸渐变条

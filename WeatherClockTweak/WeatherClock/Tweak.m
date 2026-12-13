@@ -175,6 +175,10 @@ static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
     NSLayoutConstraint *_plainWCon;
     NSLayoutConstraint *_plainLeadCon;
     NSTimer *_autoDismissTimer;
+    WeatherClockView *_lockCard;
+    NSLayoutConstraint *_lockCardWCon;
+    NSLayoutConstraint *_lockCardTopCon;
+    NSTimer *_lockWatchTimer;
 }
 
 + (instancetype)shared {
@@ -242,6 +246,14 @@ static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
 - (void)teardown {
     @try {
         if (_reprobeTimer) { dispatch_source_cancel(_reprobeTimer); _reprobeTimer = nil; }
+        if (_lockWatchTimer) { [_lockWatchTimer invalidate]; _lockWatchTimer = nil; }
+        if (_lockCard) {
+            [_lockCard stopTicker];
+            [_lockCard removeFromSuperview];
+            _lockCard = nil;
+            _lockCardWCon = nil;
+            _lockCardTopCon = nil;
+        }
         [self wc_detachTimeGestures];
         if (_panel) {
             [_panel stopTicker];
@@ -318,6 +330,7 @@ static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
         [self wc_attachTimeView];
         [self wc_refreshCatchable];
         _win.hidden = NO;
+        [self wc_startLockWatch];
     } @catch (NSException *e) {
         _win = nil;
         _catcher = nil;
@@ -878,6 +891,7 @@ static NSInteger wc_minutesFromClockString(NSString *s) {
             [root layoutIfNeeded];
         }
         _panel.hidden = NO;
+        if (_lockCard) { _lockCard.hidden = YES; [_lockCard stopTicker]; }
         _panelBornAt = CACurrentMediaTime();
         // 主屏上卡片外的触摸由本窗口吞下，抬手即收起卡片；在 App 内不吞，让触摸照常传下去
         _win.captureOutside = [self wc_isHomeScreen];
@@ -1056,8 +1070,85 @@ static NSInteger wc_minutesFromClockString(NSString *s) {
     }];
 }
 
+#pragma mark - 锁屏常驻卡片
+
+/// 每秒看一眼是不是在锁屏：锁屏就挂一张常驻卡片，解锁就撤掉
+- (void)wc_startLockWatch {
+    if (_lockWatchTimer) return;
+    _lockWatchTimer = [NSTimer scheduledTimerWithTimeInterval:1.0
+                                                      target:self
+                                                    selector:@selector(wc_lockTick)
+                                                    userInfo:nil
+                                                     repeats:YES];
+}
+
+- (void)wc_lockTick {
+    @try {
+        BOOL on = [WCPPrefs boolForKey:kWCLockCard default:NO];
+        BOOL locked = [self wc_isLocked];
+        if (on && locked) [self wc_showLockCard];
+        else [self wc_hideLockCard];
+    } @catch (NSException *e) { }
+}
+
+/// 卡片上边距：默认 70pt，加用户偏移并夹在 20~420
+- (CGFloat)wc_lockCardTop {
+    CGFloat y = 70.0 + [WCPPrefs doubleForKey:kWCLockCardY default:0];
+    if (y < 20) y = 20;
+    if (y > 420) y = 420;
+    return y;
+}
+
+- (void)wc_showLockCard {
+    if (!_win) [self ensureOverlay];
+    if (!_win) return;
+    if (_win.hidden) _win.hidden = NO;
+
+    if (!_lockCard) {
+        _lockCard = [[WeatherClockView alloc] initWithFrame:CGRectZero];
+        _lockCard.translatesAutoresizingMaskIntoConstraints = NO;
+        // 只做展示，不接触摸，锁屏手势照常可用
+        _lockCard.userInteractionEnabled = NO;
+        [_win addSubview:_lockCard];
+        [_win sendSubviewToBack:_lockCard];
+        CGFloat w = [self wc_scaledCardWidth:190.0];
+        _lockCardWCon = [_lockCard.widthAnchor constraintEqualToConstant:w];
+        _lockCardTopCon = [_lockCard.topAnchor constraintEqualToAnchor:_win.topAnchor
+                                                              constant:[self wc_lockCardTop]];
+        [NSLayoutConstraint activateConstraints:@[
+            [_lockCard.centerXAnchor constraintEqualToAnchor:_win.centerXAnchor],
+            _lockCardTopCon,
+            _lockCardWCon,
+        ]];
+        [_lockCard startTicker];
+    }
+    CGFloat w = [self wc_scaledCardWidth:190.0];
+    if (_lockCardWCon) _lockCardWCon.constant = w;
+    if (_lockCardTopCon) _lockCardTopCon.constant = [self wc_lockCardTop];
+    if (_lockCard.hidden) [_lockCard startTicker];
+    _lockCard.hidden = NO;
+    _win.windowLevel = UIWindowLevelAlert + 100;
+}
+
+- (void)wc_hideLockCard {
+    if (!_lockCard) {
+        // 没有常驻卡时也要保证层级不被抬着
+        if (_win && (!_panel || _panel.hidden)) _win.windowLevel = UIWindowLevelStatusBar + 2;
+        return;
+    }
+    if (!_lockCard.hidden) {
+        _lockCard.hidden = YES;
+        [_lockCard stopTicker];
+    }
+    if (_win && (!_panel || _panel.hidden)) _win.windowLevel = UIWindowLevelStatusBar + 2;
+}
+
 - (void)hidePanel {
     if (!_panel) return;
+    if (_lockCard && [self wc_isLocked]) {
+        _lockCard.hidden = NO;
+        [_lockCard startTicker];
+    }
     [_autoDismissTimer invalidate];
     _autoDismissTimer = nil;
     _win.captureOutside = NO;

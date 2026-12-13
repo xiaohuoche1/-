@@ -510,6 +510,48 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
+			<string>打开后锁屏界面会一直挂着这张卡片，不用点时间。卡片只做展示、不接收触摸，锁屏上滑解锁、点通知都不受影响。觉得挡住锁屏时间或通知，就把它往下挪，或者直接关掉。</string>
+			<key>label</key>
+			<string>🔒 锁屏常驻</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCLockCard</string>
+			<key>label</key>
+			<string>锁屏上常驻显示卡片</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>0.0</real>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCLockCardY</string>
+			<key>label</key>
+			<string>往下挪（pt）</string>
+			<key>max</key>
+			<integer>300</integer>
+			<key>maxLabel</key>
+			<string>靠下</string>
+			<key>min</key>
+			<integer>0</integer>
+			<key>minLabel</key>
+			<string>靠上</string>
+			<key>showValue</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
 			<string>「卡片宽度」是相对默认宽度的百分比，调大后长文字不容易被截；「左右位置」0 是靠左的默认位置，往右为正、往左为负，卡片不会跑出屏幕。改完下次呼出卡片就是新位置。</string>
 			<key>label</key>
 			<string>📐 卡片位置</string>
