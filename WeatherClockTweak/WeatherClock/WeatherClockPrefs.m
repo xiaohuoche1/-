@@ -66,6 +66,7 @@ NSString *const kWCTextScale         = @"WCTextScale";
 NSString *const kWCScheduleEnable    = @"WCScheduleEnable";
 NSString *const kWCScheduleStart     = @"WCScheduleStart";
 NSString *const kWCScheduleEnd       = @"WCScheduleEnd";
+NSString *const kWCLockScreen        = @"WCLockScreen";
 NSString *const kWCShowAnim          = @"WCShowAnim";
 NSString *const kWCChargeBreath      = @"WCChargeBreath";
 NSString *const kWCWeatherRotateSec  = @"WCWeatherRotateSec";

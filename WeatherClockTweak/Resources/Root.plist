@@ -28,7 +28,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>卡片只有两个入口：状态栏时间块（下一组「时间呼出」）和灵动岛（「灵动岛呼出」）。这一组管按一下的动作形式，以及卡片弹出后怎么收起来。</string>
+			<string>卡片只有两个入口：状态栏时间块（下一组「时间呼出」）和灵动岛（「灵动岛呼出」）。这一组管按一下的动作形式，以及卡片弹出后怎么收起来。「锁屏时也能呼出卡片」打开后，锁屏界面点时间同样能弹卡片（卡片会浮在锁屏之上），关掉则只在解锁后响应。</string>
 			<key>label</key>
 			<string>🖐️ 呼出方式</string>
 		</dict>
@@ -151,6 +151,18 @@
 			<string>WCLongPressSettings</string>
 			<key>label</key>
 			<string>长按卡片进入设置</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCLockScreen</string>
+			<key>label</key>
+			<string>锁屏时也能呼出卡片</string>
 		</dict>
 		<dict>
 			<key>cell</key>

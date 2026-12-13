@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 #import <CoreFoundation/CoreFoundation.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #import "WeatherClockView.h"
 #import "WeatherClockPrefs.h"
 #import <signal.h>
@@ -762,6 +763,27 @@ static void _wc_sendEvent(id self, SEL _cmd, UIEvent *event) {
     return x;
 }
 
+/// 是否处于锁屏（SBLockScreenManager 存在才判断，取不到就当作未锁屏）
+- (BOOL)wc_isLocked {
+    @try {
+        Class cls = objc_getClass("SBLockScreenManager");
+        if (!cls) return NO;
+        SEL sharedSel = sel_registerName("sharedInstance");
+        if (![cls respondsToSelector:sharedSel]) return NO;
+        id mgr = ((id (*)(id, SEL))objc_msgSend)(cls, sharedSel);
+        if (!mgr) return NO;
+        SEL visSel = sel_registerName("isLockScreenVisible");
+        if ([mgr respondsToSelector:visSel]) {
+            return ((BOOL (*)(id, SEL))objc_msgSend)(mgr, visSel);
+        }
+        SEL dSel = sel_registerName("isLockScreenShowing");
+        if ([mgr respondsToSelector:dSel]) {
+            return ((BOOL (*)(id, SEL))objc_msgSend)(mgr, dSel);
+        }
+    } @catch (NSException *e) { }
+    return NO;
+}
+
 /// "HH:mm" → 当天第几分钟；格式不对返回 -1
 static NSInteger wc_minutesFromClockString(NSString *s) {
     if (s.length < 4) return -1;
@@ -790,6 +812,9 @@ static NSInteger wc_minutesFromClockString(NSString *s) {
     @try {
         if ([self wc_isLandscape]) return;  // 横屏不弹出卡片
         if (![self wc_scheduleAllowsNow]) return;  // 不在「定时显示」时段内就不弹
+        BOOL locked = [self wc_isLocked];
+        if (locked && ![WCPPrefs boolForKey:kWCLockScreen default:NO]) return;  // 锁屏未开启就忽略
+        if (locked && _win) _win.windowLevel = UIWindowLevelAlert + 100;        // 抬到锁屏之上
         UIView *root = _win;
         if (!root) return;
 
@@ -1036,6 +1061,7 @@ static NSInteger wc_minutesFromClockString(NSString *s) {
     [_autoDismissTimer invalidate];
     _autoDismissTimer = nil;
     _win.captureOutside = NO;
+    if (!_win.hidden) _win.windowLevel = UIWindowLevelStatusBar + 2;
     @try {
         _panel.hidden = YES;
         [_panel stopTicker];
