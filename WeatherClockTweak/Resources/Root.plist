@@ -28,7 +28,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>卡片只有两个入口：状态栏时间块（下一组「时间呼出」）和灵动岛（「灵动岛呼出」）。这一组管按一下的动作形式，以及卡片弹出后怎么收起来。「锁屏时也能呼出卡片」打开后，锁屏界面点时间同样能弹卡片（卡片会浮在锁屏之上），关掉则只在解锁后响应。</string>
+			<string>锁屏上不响应点击呼出，只由「🔒 锁屏常驻卡片」那组负责锁屏上的显示。卡片只有两个入口：状态栏时间块（「时间呼出」组）和灵动岛（「灵动岛呼出」组）。这一组管按一下的动作形式，以及卡片弹出后怎么收起来。</string>
 			<key>label</key>
 			<string>🖐️ 呼出方式</string>
 		</dict>
@@ -151,18 +151,6 @@
 			<string>WCLongPressSettings</string>
 			<key>label</key>
 			<string>长按卡片进入设置</string>
-		</dict>
-		<dict>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<false/>
-			<key>defaults</key>
-			<string>com.jiboteng.weatherclock</string>
-			<key>key</key>
-			<string>WCLockScreen</string>
-			<key>label</key>
-			<string>锁屏时也能呼出卡片</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -510,9 +498,10 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>打开后锁屏界面会一直挂着这张卡片，不用点时间。卡片只做展示、不接收触摸，锁屏上滑解锁、点通知都不受影响。觉得挡住锁屏时间或通知，就把它往下挪，或者直接关掉。</string>
+			<string>打开后锁屏上会一直挂着这张卡片，不用点时间。卡片只做展示、不接收触摸，上滑解锁和点通知都照常。
+「卡片宽度」默认屏宽的 70%，窄一点更不挡锁屏时间；「高度比例」0 是按内容自动高，想做成方一点的卡片就调大，1.0 表示高和宽一样。</string>
 			<key>label</key>
-			<string>🔒 锁屏常驻</string>
+			<string>🔒 锁屏常驻卡片</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -530,13 +519,57 @@
 			<key>cell</key>
 			<string>PSSliderCell</string>
 			<key>default</key>
+			<real>70.0</real>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCLockCardW</string>
+			<key>label</key>
+			<string>卡片宽度（屏宽 %）</string>
+			<key>max</key>
+			<integer>100</integer>
+			<key>maxLabel</key>
+			<string>宽</string>
+			<key>min</key>
+			<integer>40</integer>
+			<key>minLabel</key>
+			<string>窄</string>
+			<key>showValue</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>0.0</real>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCLockCardAspect</string>
+			<key>label</key>
+			<string>高度比例（0 = 跟内容走）</string>
+			<key>max</key>
+			<real>2.0</real>
+			<key>maxLabel</key>
+			<string>更长</string>
+			<key>min</key>
+			<integer>0</integer>
+			<key>minLabel</key>
+			<string>自动</string>
+			<key>showValue</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
 			<real>0.0</real>
 			<key>defaults</key>
 			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
 			<string>WCLockCardY</string>
 			<key>label</key>
-			<string>往下挪（pt）</string>
+			<string>上下位置（往下挪 pt）</string>
 			<key>max</key>
 			<integer>300</integer>
 			<key>maxLabel</key>

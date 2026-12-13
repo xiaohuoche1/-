@@ -178,6 +178,7 @@ static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
     WeatherClockView *_lockCard;
     NSLayoutConstraint *_lockCardWCon;
     NSLayoutConstraint *_lockCardTopCon;
+    NSLayoutConstraint *_lockCardHCon;
     NSTimer *_lockWatchTimer;
 }
 
@@ -253,6 +254,7 @@ static void wc_prefs_darwin_cb(CFNotificationCenterRef center, void *observer,
             _lockCard = nil;
             _lockCardWCon = nil;
             _lockCardTopCon = nil;
+            _lockCardHCon = nil;
         }
         [self wc_detachTimeGestures];
         if (_panel) {
@@ -825,9 +827,7 @@ static NSInteger wc_minutesFromClockString(NSString *s) {
     @try {
         if ([self wc_isLandscape]) return;  // 横屏不弹出卡片
         if (![self wc_scheduleAllowsNow]) return;  // 不在「定时显示」时段内就不弹
-        BOOL locked = [self wc_isLocked];
-        if (locked && ![WCPPrefs boolForKey:kWCLockScreen default:NO]) return;  // 锁屏未开启就忽略
-        if (locked && _win) _win.windowLevel = UIWindowLevelAlert + 100;        // 抬到锁屏之上
+        // 锁屏时不再响应点击呼出（锁屏只由「锁屏常驻」那张卡负责展示）
         UIView *root = _win;
         if (!root) return;
 
@@ -1091,6 +1091,30 @@ static NSInteger wc_minutesFromClockString(NSString *s) {
     } @catch (NSException *e) { }
 }
 
+/// 锁屏卡片宽度：按屏幕宽度百分比（默认 70%），夹在 150~380
+- (CGFloat)wc_lockCardWidth {
+    CGFloat pct = [WCPPrefs doubleForKey:kWCLockCardW default:70.0];
+    if (pct < 30) pct = 70.0;
+    CGFloat w = _win.bounds.size.width * pct / 100.0;
+    if (w < 150) w = 150;
+    if (w > 380) w = 380;
+    return w;
+}
+
+/// 长宽比例：0 表示高度跟着内容走；否则高度 = 宽度 × 比例
+- (void)wc_applyLockCardAspect {
+    if (!_lockCard) return;
+    CGFloat ratio = [WCPPrefs doubleForKey:kWCLockCardAspect default:0];
+    if (ratio < 0) ratio = 0;
+    if (ratio > 2.0) ratio = 2.0;
+    if (_lockCardHCon) { _lockCardHCon.active = NO; _lockCardHCon = nil; }
+    if (ratio > 0.01) {
+        _lockCardHCon = [_lockCard.heightAnchor constraintEqualToAnchor:_lockCard.widthAnchor
+                                                             multiplier:ratio];
+        _lockCardHCon.active = YES;
+    }
+}
+
 /// 卡片上边距：默认 70pt，加用户偏移并夹在 20~420
 - (CGFloat)wc_lockCardTop {
     CGFloat y = 70.0 + [WCPPrefs doubleForKey:kWCLockCardY default:0];
@@ -1111,7 +1135,7 @@ static NSInteger wc_minutesFromClockString(NSString *s) {
         _lockCard.userInteractionEnabled = NO;
         [_win addSubview:_lockCard];
         [_win sendSubviewToBack:_lockCard];
-        CGFloat w = [self wc_scaledCardWidth:190.0];
+        CGFloat w = [self wc_lockCardWidth];
         _lockCardWCon = [_lockCard.widthAnchor constraintEqualToConstant:w];
         _lockCardTopCon = [_lockCard.topAnchor constraintEqualToAnchor:_win.topAnchor
                                                               constant:[self wc_lockCardTop]];
@@ -1122,10 +1146,22 @@ static NSInteger wc_minutesFromClockString(NSString *s) {
         ]];
         [_lockCard startTicker];
     }
-    CGFloat w = [self wc_scaledCardWidth:190.0];
-    if (_lockCardWCon) _lockCardWCon.constant = w;
+    if (_lockCardWCon) _lockCardWCon.constant = [self wc_lockCardWidth];
     if (_lockCardTopCon) _lockCardTopCon.constant = [self wc_lockCardTop];
-    if (_lockCard.hidden) [_lockCard startTicker];
+    [self wc_applyLockCardAspect];
+
+    if (_lockCard.hidden) {
+        [_lockCard startTicker];
+        // 淡入，别硬跳出来
+        _lockCard.alpha = 0.0;
+        _lockCard.hidden = NO;
+        [UIView beginAnimations:nil context:NULL];
+        [UIView setAnimationDuration:0.28];
+        [UIView setAnimationCurve:UIViewAnimationCurveEaseOut];
+        _lockCard.alpha = 1.0;
+        [UIView commitAnimations];
+        return;
+    }
     _lockCard.hidden = NO;
     _win.windowLevel = UIWindowLevelAlert + 100;
 }
