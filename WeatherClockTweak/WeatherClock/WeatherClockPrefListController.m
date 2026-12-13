@@ -343,7 +343,28 @@ static NSString *WCBundleVersion(void) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    [self wc_migrateNumericPrefs];
     [self installHeaderBanner];
+}
+
+/// 旧版把触发区、灵动岛位置值存成字符串（文本输入框），改成滑块后统一转成数字。
+/// 不转的话滑块读不到数字会停在最左端，看着像 0。
+- (void)wc_migrateNumericPrefs {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    NSArray *keys = @[@"WCZoneX", @"WCZoneY", @"WCZoneW", @"WCZoneH",
+                      @"WCIslandZoneW", @"WCIslandZoneH", @"WCIslandX",
+                      @"WCIslandY", @"WCIslandCardW", @"WCScale", @"WCCardX",
+                      @"WCCardBgAlpha", @"WCWeatherRotateSec"];
+    BOOL changed = NO;
+    for (NSString *k in keys) {
+        id v = [d objectForKey:k];
+        if ([v isKindOfClass:[NSString class]]) {
+            NSString *s = [(NSString *)v stringByTrimmingCharactersInSet:
+                           [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            if (s.length) { [d setDouble:s.doubleValue forKey:k]; changed = YES; }
+        }
+    }
+    if (changed) [d synchronize];
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -369,6 +390,33 @@ static NSString *WCBundleVersion(void) {
     UIViewController *vc = [[cls alloc] init];
     if (!vc) return;
     [self.navigationController pushViewController:vc animated:YES];
+}
+
+#pragma mark - 恢复默认
+
+/// 状态栏时间块热区恢复默认（左 40 / 上 18 / 宽 70 / 高 25）
+- (void)resetZoneDefaults {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setDouble:40.0 forKey:@"WCZoneX"];
+    [d setDouble:18.0 forKey:@"WCZoneY"];
+    [d setDouble:70.0 forKey:@"WCZoneW"];
+    [d setDouble:25.0 forKey:@"WCZoneH"];
+    [d synchronize];
+    [self reloadSpecifiers];
+    WCPostReloadNotify();
+}
+
+/// 灵动岛可点区与卡片位置恢复默认
+- (void)resetIslandDefaults {
+    NSUserDefaults *d = [[NSUserDefaults alloc] initWithSuiteName:kWCSuiteName];
+    [d setDouble:88.0 forKey:@"WCIslandZoneW"];
+    [d setDouble:32.0 forKey:@"WCIslandZoneH"];
+    [d setDouble:0.0 forKey:@"WCIslandX"];
+    [d setDouble:0.0 forKey:@"WCIslandY"];
+    [d setDouble:230.0 forKey:@"WCIslandCardW"];
+    [d synchronize];
+    [self reloadSpecifiers];
+    WCPostReloadNotify();
 }
 
 #pragma mark - 赞助

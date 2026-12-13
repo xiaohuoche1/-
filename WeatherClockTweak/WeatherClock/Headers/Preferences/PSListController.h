@@ -11,4 +11,6 @@
 - (id)specifierAtIndexPath:(NSIndexPath *)indexPath;
 - (void)setPreferenceValue:(id)value specifier:(id)specifier;
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath;
+/// 重新加载整个设置列表（恢复默认后刷新滑块显示）
+- (void)reloadSpecifiers;
 @end
