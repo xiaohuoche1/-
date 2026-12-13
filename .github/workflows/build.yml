@@ -19,7 +19,7 @@ jobs:
 
     env:
       SCHEME: ${{ matrix.scheme }}
-      PKGVER: 2.3.9
+      PKGVER: 2.3.10
 
     steps:
       - name: Checkout 源码

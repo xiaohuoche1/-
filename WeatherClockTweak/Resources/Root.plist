@@ -494,7 +494,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>「实时秒级时钟」每秒刷新，耗电略高。「时间字体」三种观感差别很大，可以逐个试。</string>
+			<string>「实时秒级时钟」每秒刷新，耗电略高。「时间字体」三种观感差别很大，可以逐个试。「个性名称」就是时间下面那行小字：写城市名、写自己的名字、写一句话都行，留空则不显示。</string>
 			<key>label</key>
 			<string>🕐 时钟</string>
 		</dict>
@@ -582,7 +582,7 @@
 			<key>key</key>
 			<string>WCCityName</string>
 			<key>label</key>
-			<string>城市名称自定义</string>
+			<string>个性名称（时间下方那行字）</string>
 			<key>placeholder</key>
 			<string></string>
 		</dict>
