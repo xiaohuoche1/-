@@ -5,6 +5,7 @@
 #import "NowPlaying.h"
 #import "RainAlert.h"
 #import "DeviceStatus.h"
+#import "WCWeatherFXView.h"
 #import <sys/sysctl.h>
 #import <math.h>
 #import <objc/runtime.h>
@@ -19,6 +20,35 @@ static UIColor *wc_aqiColor(NSInteger aqi) {
     if (aqi <= 150) return [UIColor systemOrangeColor];
     if (aqi <= 200) return [UIColor systemRedColor];
     return [UIColor systemPurpleColor];
+}
+
+/// 按时段给背景色叠一层色调：清晨暖橙 / 白天透蓝 / 黄昏紫粉 / 夜间深蓝
+static UIColor *wc_timeTintedColor(UIColor *base, NSInteger hour, CGFloat strength) {
+    if (!base) return base;
+    UIColor *tint = nil;
+    CGFloat k = 0.0;
+    if (hour >= 5 && hour < 8) {            // 清晨
+        tint = [UIColor colorWithRed:1.00 green:0.76 blue:0.52 alpha:1];
+        k = 0.26;
+    } else if (hour >= 8 && hour < 17) {    // 白天
+        tint = [UIColor colorWithRed:0.74 green:0.89 blue:1.00 alpha:1];
+        k = 0.10;
+    } else if (hour >= 17 && hour < 20) {   // 黄昏
+        tint = [UIColor colorWithRed:0.88 green:0.62 blue:0.94 alpha:1];
+        k = 0.26;
+    } else {                                 // 夜间
+        tint = [UIColor colorWithRed:0.14 green:0.22 blue:0.45 alpha:1];
+        k = 0.22;
+    }
+    CGFloat f = MAX(0.0, MIN(1.0, strength)) * k;
+    if (f <= 0.001) return base;
+    CGFloat br = 0, bg = 0, bb = 0, ba = 1, tr = 0, tg = 0, tb = 0, ta = 1;
+    if (![base getRed:&br green:&bg blue:&bb alpha:&ba]) return base;
+    if (![tint getRed:&tr green:&tg blue:&tb alpha:&ta]) return base;
+    return [UIColor colorWithRed:br + (tr - br) * f
+                           green:bg + (tg - bg) * f
+                            blue:bb + (tb - bb) * f
+                           alpha:ba];
 }
 
 /// 天气文字 → SF Symbol 名
@@ -178,6 +208,13 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 @property (nonatomic, strong) CAShapeLayer *innerRing;
 @property (nonatomic, assign) BOOL shineRaised;
 @property (nonatomic, strong) CAGradientLayer *chargeGlow;
+@property (nonatomic, strong) WCWeatherFXView *fxView;
+@property (nonatomic, strong) UIView *chartBox;
+@property (nonatomic, strong) CAShapeLayer *chartLine;
+@property (nonatomic, strong) CAShapeLayer *chartFill;
+@property (nonatomic, strong) UILabel *chartPeak;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *powerSamples;
+@property (nonatomic, assign) NSInteger noChargeTicks;
 @end
 
 @implementation WeatherClockView
@@ -187,6 +224,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     if (self) {
         [self setupCard];
         [self setupSubviews];
+        [self wc_setupFXAndChart];
     }
     return self;
 }
@@ -327,6 +365,8 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     [self layoutArrow];
     [self layoutBorder];
     [self layoutCardStroke];
+    // 内容布局完成后重算充电曲线（尺寸变了要重画）
+    [self wc_redrawChargeChart];
 }
 
 - (void)layoutCardStroke {
@@ -717,6 +757,148 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     [self applyConstraints];
 }
 
+/// 卡片内的天气氛围动效层 + 底部充电曲线小图
+- (void)wc_setupFXAndChart {
+    self.powerSamples = [NSMutableArray array];
+    self.noChargeTicks = 0;
+
+    self.fxView = [[WCWeatherFXView alloc] initWithFrame:CGRectZero];
+    self.fxView.translatesAutoresizingMaskIntoConstraints = NO;
+    self.fxView.hidden = NO;
+    [self insertSubview:self.fxView belowSubview:self.mainStack];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.fxView.topAnchor constraintEqualToAnchor:self.topAnchor],
+        [self.fxView.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
+        [self.fxView.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
+        [self.fxView.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+    ]];
+
+    UIView *box = [[UIView alloc] initWithFrame:CGRectZero];
+    box.translatesAutoresizingMaskIntoConstraints = NO;
+    box.userInteractionEnabled = NO;
+    box.hidden = YES;
+    self.chartBox = box;
+
+    CAShapeLayer *fill = [CAShapeLayer layer];
+    fill.fillColor = [[UIColor systemGreenColor] colorWithAlphaComponent:0.16].CGColor;
+    fill.strokeColor = [UIColor clearColor].CGColor;
+    [box.layer addSublayer:fill];
+    self.chartFill = fill;
+
+    CAShapeLayer *line = [CAShapeLayer layer];
+    line.fillColor = [UIColor clearColor].CGColor;
+    line.strokeColor = [[UIColor systemGreenColor] colorWithAlphaComponent:0.92].CGColor;
+    line.lineWidth = 1.7;
+    line.lineJoin = kCALineJoinRound;
+    line.lineCap = kCALineCapRound;
+    [box.layer addSublayer:line];
+    self.chartLine = line;
+
+    UILabel *peak = [[UILabel alloc] initWithFrame:CGRectZero];
+    peak.font = [UIFont monospacedDigitSystemFontOfSize:9 weight:UIFontWeightMedium];
+    peak.textAlignment = NSTextAlignmentRight;
+    peak.textColor = [[UIColor systemGreenColor] colorWithAlphaComponent:0.85];
+    peak.userInteractionEnabled = NO;
+    peak.translatesAutoresizingMaskIntoConstraints = NO;
+    [box addSubview:peak];
+    self.chartPeak = peak;
+    [NSLayoutConstraint activateConstraints:@[
+        [peak.topAnchor constraintEqualToAnchor:box.topAnchor],
+        [peak.leadingAnchor constraintEqualToAnchor:box.leadingAnchor],
+        [peak.trailingAnchor constraintEqualToAnchor:box.trailingAnchor],
+        [peak.heightAnchor constraintEqualToConstant:12.0],
+    ]];
+
+    [self.mainStack addArrangedSubview:box];
+    [NSLayoutConstraint activateConstraints:@[
+        [box.widthAnchor constraintEqualToAnchor:self.mainStack.widthAnchor],
+        [box.heightAnchor constraintEqualToConstant:36.0],
+    ]];
+}
+
+/// 每秒采样充电功率，滚存最近 90 个点
+- (void)wc_sampleChargeChart {
+    if (!self.chartBox) return;
+    BOOL on = [WCPPrefs boolForKey:kWCChargeChart default:YES];
+    if (!on) {
+        self.chartBox.hidden = YES;
+        [self.powerSamples removeAllObjects];
+        return;
+    }
+    BOOL charging = NO;
+    double w = NAN;
+    @try {
+        BatteryInfo *bi = [BatteryInfo shared];
+        charging = [bi isCharging];
+        if (charging) w = [bi chargingPowerW];
+    } @catch (NSException *e) {
+        charging = NO;
+    }
+    BOOL usable = charging && (w == w) && w >= 0.2;
+    if (!usable) {
+        if (!charging) {
+            self.noChargeTicks += 1;
+            // 拔电 4 分钟后清空，下次插电重新积累
+            if (self.noChargeTicks > 240) [self.powerSamples removeAllObjects];
+        }
+        self.chartBox.hidden = self.powerSamples.count < 3;
+        return;
+    }
+    self.noChargeTicks = 0;
+    [self.powerSamples addObject:@(w)];
+    while (self.powerSamples.count > 90) [self.powerSamples removeObjectAtIndex:0];
+    BOOL show = (self.powerSamples.count >= 3);
+    self.chartBox.hidden = !show;
+    if (show) [self wc_redrawChargeChart];
+}
+
+- (void)wc_redrawChargeChart {
+    CGRect b = self.chartBox.bounds;
+    if (b.size.width < 24 || b.size.height < 12 || self.powerSamples.count < 2) return;
+
+    NSInteger n = (NSInteger)self.powerSamples.count;
+    double maxV = 0, minV = 1e9, lastV = 0;
+    for (NSNumber *num in self.powerSamples) {
+        double v = num.doubleValue;
+        if (v > maxV) maxV = v;
+        if (v < minV) minV = v;
+        lastV = v;
+    }
+    if (maxV < 1.0) maxV = 1.0;
+    if (minV > maxV) minV = maxV;
+    double span = MAX(1.0, maxV - minV);
+
+    CGFloat top = 12.0, bottom = b.size.height - 3.0;
+    CGFloat usable = MAX(6.0, bottom - top);
+    CGFloat step = b.size.width / (CGFloat)MAX(1, n - 1);
+
+    UIBezierPath *line = [UIBezierPath bezierPath];
+    for (NSInteger i = 0; i < n; i++) {
+        double v = [self.powerSamples[(NSUInteger)i] doubleValue];
+        CGFloat norm = (CGFloat)((v - minV) / span);
+        norm = 0.10 + norm * 0.82;
+        CGPoint p = CGPointMake(step * (CGFloat)i, bottom - norm * usable);
+        if (i == 0) [line moveToPoint:p];
+        else [line addLineToPoint:p];
+    }
+
+    UIBezierPath *area = [line copy];
+    [area addLineToPoint:CGPointMake(b.size.width, bottom)];
+    [area addLineToPoint:CGPointMake(0.0, bottom)];
+    [area closePath];
+
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    self.chartLine.frame = b;
+    self.chartFill.frame = b;
+    self.chartLine.path = line.CGPath;
+    self.chartFill.path = area.CGPath;
+    [CATransaction commit];
+
+    self.chartPeak.text = [NSString stringWithFormat:@"近 %ld 秒 · 峰值 %.1fW · 当前 %.1fW",
+                           (long)n, maxV, lastV];
+}
+
 - (void)setupWeatherBlock {
     self.forecastWeekLabels = [NSMutableArray array];
     self.forecastCondLabels = [NSMutableArray array];
@@ -863,6 +1045,14 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
             txt = [self wc_colorFromHex:pt default:defaultTxt];
         }
     }
+    // 时段自动换肤：在最终底色上再叠一层时段色调（只动背景，文字色不变，保证对比度）
+    if ([WCPPrefs boolForKey:kWCTimeTheme default:YES]) {
+        NSInteger hour = [[NSCalendar currentCalendar] components:NSCalendarUnitHour
+                                                          fromDate:[NSDate date]].hour;
+        CGFloat strength = [WCPPrefs doubleForKey:kWCTimeThemeStrength default:60.0] / 100.0;
+        bg = wc_timeTintedColor(bg, hour, strength);
+    }
+
     CGFloat alpha = [self bgAlpha];
     BOOL glassOn = [WCPPrefs boolForKey:kWCGlassEffect default:YES];
     self.backgroundColor = [UIColor clearColor];
@@ -880,6 +1070,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 
     // 镜面描边：浅色下白得亮、深色下压低，避免发灰
     BOOL darkMode = (self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
+    [self.fxView setDarkMode:darkMode];
     if (darkMode) {
         self.strokeGradient.colors = @[(id)[UIColor colorWithWhite:1.0 alpha:0.58].CGColor,
                                        (id)[UIColor colorWithWhite:1.0 alpha:0.10].CGColor,
@@ -1059,6 +1250,7 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 - (void)refreshWeather {
     WCCurrentCondition *c = self.condition;
     if (!c) {
+        [self.fxView setConditionText:nil];
         self.weatherNowLabel.text = @"天气获取中…";
         self.forecastStack.hidden = YES;
         self.dressLabel.hidden = YES;
@@ -1083,6 +1275,8 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     }
 
     // 空气质量行：只在开关打开且拿到数值时显示
+    [self.fxView setConditionText:(valid ? c.conditionText : nil)];
+
     BOOL showAQI = [WCPPrefs boolForKey:kWCShowAQI default:NO];
     if (showAQI && valid && c.aqi > 0) {
         NSString *level = c.aqiLevel.length && ![c.aqiLevel isEqualToString:@"--"] ? c.aqiLevel : @"";
@@ -2112,6 +2306,11 @@ static NSString *wc_currentSolarTerm(NSDate *now) {
     self.weatherContainer.hidden = !weatherOn;
     if (weatherOn) [self refreshWeather];
 
+    // 天气氛围动效：只有天气区块显示时才跑，省电
+    BOOL fxOn = [WCPPrefs boolForKey:kWCWeatherFX default:YES];
+    [self.fxView setActive:(fxOn && weatherOn)];
+    [self wc_sampleChargeChart];
+
     BOOL showCycle = [WCPPrefs boolForKey:kWCShowCycle default:NO];
     BOOL showCurrent = [WCPPrefs boolForKey:kWCShowCurrent default:NO];
     self.speedLabel.hidden = !showSpeed;
@@ -2428,6 +2627,7 @@ static NSString *wc_cnNum(NSInteger n) {
         if (!s.currentCell.hidden) s.currentValue.text = [s currentValueText];
         if (!s.cycleCell.hidden) s.cycleValue.text = [s cycleValueText];
         [s refreshHUD];
+        [s wc_sampleChargeChart];
     }];
     [self refreshClockWithSeconds:[WCPPrefs boolForKey:kWCShowSeconds default:YES]];
     self.npTimer = [NSTimer scheduledTimerWithTimeInterval:2.0 repeats:YES block:^(NSTimer * _Nonnull t) {

@@ -915,7 +915,8 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>「行顺序」先挑一个预设；想完全按自己的习惯排，点「拖动排序卡片行」，按住每行右边的 ≡ 上下拖，松手立刻生效，行顺序会自动切到「自定义」。「毛玻璃」「液态流光」好看，但会多吃一点性能。</string>
+			<string>「行顺序」先挑一个预设；想完全按自己的习惯排，点「拖动排序卡片行」，按住每行右边的 ≡ 上下拖，松手立刻生效，行顺序会自动切到「自定义」。「毛玻璃」「液态流光」好看，但会多吃一点性能。
+时段自动换肤只改卡片底色、不动文字色，清晨偏橙、白天偏清透、黄昏偏紫粉、夜间偏深蓝，强度调到 0 等于关闭。天气氛围动效跟着天气走：雨天下雨丝、下雪飘雪点、晴天右上角有暖光扫过、阴天云影横移、雷雨偶发闪白，卡片收起时自动停掉。</string>
 			<key>label</key>
 			<string>🎨 外观</string>
 		</dict>
@@ -1070,6 +1071,52 @@
 			<string>WCGlassShine</string>
 			<key>label</key>
 			<string>液态流光</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCTimeTheme</string>
+			<key>label</key>
+			<string>时段自动换肤（清晨/白天/黄昏/夜间）</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>60.0</real>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCTimeThemeStrength</string>
+			<key>label</key>
+			<string>换肤强度（%）</string>
+			<key>max</key>
+			<integer>100</integer>
+			<key>maxLabel</key>
+			<string>浓</string>
+			<key>min</key>
+			<integer>0</integer>
+			<key>minLabel</key>
+			<string>关闭</string>
+			<key>showValue</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCWeatherFX</string>
+			<key>label</key>
+			<string>天气氛围动效（雨丝/飘雪/阳光）</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -1286,6 +1333,18 @@
 			<string>WCShowChargeETA</string>
 			<key>label</key>
 			<string>充电剩余时间</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.jiboteng.weatherclock</string>
+			<key>key</key>
+			<string>WCChargeChart</string>
+			<key>label</key>
+			<string>充电曲线小图（近 90 秒功率）</string>
 		</dict>
 		<dict>
 			<key>cell</key>

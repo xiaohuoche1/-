@@ -120,6 +120,10 @@ extern NSString *const kWCLockCard;
 extern NSString *const kWCLockCardY;
 extern NSString *const kWCLockCardW;
 extern NSString *const kWCLockCardAspect;
+extern NSString *const kWCWeatherFX;
+extern NSString *const kWCTimeTheme;
+extern NSString *const kWCTimeThemeStrength;
+extern NSString *const kWCChargeChart;
 /// 呼出动画：slide=自上滑下 / fade=淡入 / zoom=放大 / none=无
 extern NSString *const kWCShowAnim;
 /// 开关：充电时卡片顶部呼吸渐变条

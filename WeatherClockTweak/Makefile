@@ -12,6 +12,7 @@ TWEAK_NAME = WeatherClock
 WeatherClock_FILES = \
 	WeatherClock/Tweak.m \
 	WeatherClock/WeatherClockView.m \
+	WeatherClock/WCWeatherFXView.m \
 	WeatherClock/WeatherManager.m \
 	WeatherClock/WeatherClockPrefs.m \
 	WeatherClock/SpeedMonitor.m \
