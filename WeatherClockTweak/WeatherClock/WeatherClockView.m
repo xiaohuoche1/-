@@ -215,6 +215,10 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 @property (nonatomic, strong) UILabel *chartPeak;
 @property (nonatomic, strong) NSMutableArray<NSNumber *> *powerSamples;
 @property (nonatomic, assign) NSInteger noChargeTicks;
+@property (nonatomic, strong) CAGradientLayer *liquidBase;
+@property (nonatomic, strong) CAGradientLayer *liquidEdge;
+@property (nonatomic, strong) CAGradientLayer *liquidRefract;
+@property (nonatomic, strong) CAGradientLayer *liquidSpecular;
 @end
 
 @implementation WeatherClockView
@@ -351,6 +355,45 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     [self.layer addSublayer:glow];
     self.chargeGlow = glow;
 
+    // 液态玻璃（iOS 26 风格）四层：底色不均 + 左上强折光 + 底部聚光 + 斜向流动高光
+    // 系统材质在独立窗口里采不到背后内容，这里用自绘高光模拟玻璃的折射与厚度
+    UIView *glassHost = self.glassView;
+    if (glassHost) {
+        CAGradientLayer *base = [CAGradientLayer layer];
+        base.startPoint = CGPointMake(0.0, 0.0);
+        base.endPoint = CGPointMake(1.0, 1.0);
+        base.locations = @[@0.0, @0.46, @1.0];
+        base.hidden = YES;
+        [glassHost.layer insertSublayer:base below:self.glassTint.layer];
+        self.liquidBase = base;
+
+        CAGradientLayer *edge = [CAGradientLayer layer];
+        edge.type = kCAGradientLayerRadial;
+        edge.startPoint = CGPointMake(0.18, 0.02);
+        edge.endPoint = CGPointMake(1.0, 0.92);
+        edge.locations = @[@0.0, @0.42, @1.0];
+        edge.hidden = YES;
+        [glassHost.layer insertSublayer:edge below:self.glassTint.layer];
+        self.liquidEdge = edge;
+
+        CAGradientLayer *refract = [CAGradientLayer layer];
+        refract.startPoint = CGPointMake(0.5, 0.0);
+        refract.endPoint = CGPointMake(0.5, 1.0);
+        refract.locations = @[@0.0, @1.0];
+        refract.hidden = YES;
+        [glassHost.layer insertSublayer:refract below:self.glassTint.layer];
+        self.liquidRefract = refract;
+
+        CAGradientLayer *spec = [CAGradientLayer layer];
+        spec.startPoint = CGPointMake(0.0, 0.0);
+        spec.endPoint = CGPointMake(1.0, 1.0);
+        spec.locations = @[@0.0, @0.40, @0.55, @0.70, @1.0];
+        spec.transform = CATransform3DMakeRotation(-0.30, 0.0, 0.0, 1.0);
+        spec.hidden = YES;
+        [glassHost.layer insertSublayer:spec below:self.glassTint.layer];
+        self.liquidSpecular = spec;
+    }
+
     // 边框跑马灯层：圆角矩形描边，dash 段沿边框循环转动（开关控制显隐与动画）
     self.borderLayer = [CAShapeLayer layer];
     self.borderLayer.fillColor = [UIColor clearColor].CGColor;
@@ -396,6 +439,15 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 
     self.glassHighlight.frame = b;
     self.bottomShade.frame = b;
+
+    // 液态玻璃四层跟随卡片尺寸
+    CGFloat lw = b.size.width, lh = b.size.height;
+    if (lw > 2 && lh > 2) {
+        self.liquidBase.frame = b;
+        self.liquidEdge.frame = b;
+        self.liquidRefract.frame = CGRectMake(0.0, lh * 0.70, lw, lh * 0.30);
+        self.liquidSpecular.frame = CGRectMake(0.0, 0.0, MAX(48.0, lw * 0.42), lh * 1.7);
+    }
     self.chargeGlow.frame = CGRectMake(14.0, 1.0, MAX(b.size.width - 28.0, 20.0), 3.0);
 
     // 流光容器与裁切
@@ -411,11 +463,30 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
     [self wc_layoutShine];
 }
 
+/// 液态高光的横向漂移，做出「液体在玻璃里走」的感觉
+- (void)wc_startLiquidDrift {
+    CAGradientLayer *spec = self.liquidSpecular;
+    if (!spec || [spec animationForKey:@"liquidDrift"]) return;
+    CGFloat w = MAX(60.0, self.bounds.size.width);
+    CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"position.x"];
+    a.fromValue = @(-w * 0.35);
+    a.toValue = @(w * 1.35);
+    a.duration = 9.5;
+    a.autoreverses = YES;
+    a.repeatCount = HUGE_VALF;
+    a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+    [spec addAnimation:a forKey:@"liquidDrift"];
+}
+
 /// 流光带尺寸与动画：带宽斜向铺满整张卡片，宽度或高度变化时重建，避免只盖住上半截
 - (void)wc_layoutShine {
     CGRect b = self.bounds;
+    // 液态玻璃自带折光与流动高光，这里不再叠一条扫光，避免两条白条打架
+    NSString *preset = [WCPPrefs stringForKey:kWCThemePreset default:@"default"];
+    BOOL liquidPreset = ([preset isEqualToString:@"liquid"] || [preset isEqualToString:@"liquidDark"]);
     BOOL on = [WCPPrefs boolForKey:kWCGlassEffect default:YES]
-              && [WCPPrefs boolForKey:kWCGlassShine default:YES];
+              && [WCPPrefs boolForKey:kWCGlassShine default:YES]
+              && !liquidPreset;
     if (!on || b.size.width < 40.0 || b.size.height < 24.0) {
         self.shineHost.hidden = YES;
         [self.glassShine removeAllAnimations];
@@ -1039,6 +1110,10 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
             pb = @"#000000"; pt = @"#FFFFFF";
         } else if ([preset isEqualToString:@"beige"]) {
             pb = @"#F7F1E3"; pt = @"#3E3A33";
+        } else if ([preset isEqualToString:@"liquid"]) {
+            pb = @"#F3F7FC"; pt = @"#12151A";
+        } else if ([preset isEqualToString:@"liquidDark"]) {
+            pb = @"#0B0D11"; pt = @"#F5F8FC";
         }
         if (pb && pt) {
             bg = [self wc_colorFromHex:pb default:defaultBg];
@@ -1055,8 +1130,16 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
 
     CGFloat alpha = [self bgAlpha];
     BOOL glassOn = [WCPPrefs boolForKey:kWCGlassEffect default:YES];
+    BOOL liquid = ([preset isEqualToString:@"liquid"] || [preset isEqualToString:@"liquidDark"]);
+    if (liquid) glassOn = YES;   // 液态玻璃本身就是玻璃，不等同于普通毛玻璃开关
     self.backgroundColor = [UIColor clearColor];
-    if (glassOn) {
+    if (liquid) {
+        // 液态玻璃：底色压得很淡，让「折光 + 聚光 + 流动高光」说话
+        BOOL dk = (self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
+        CGFloat tintA = dk ? 0.34 : 0.40;
+        self.glassTint.backgroundColor = [bg colorWithAlphaComponent:tintA];
+        self.arrowLayer.fillColor = [bg colorWithAlphaComponent:MAX(0.78, tintA)].CGColor;
+    } else if (glassOn) {
         // 雾面玻璃：半透明主题色，后面的壁纸/App 直接透过来（可见但不刺眼）
         CGFloat tintA = MAX(0.55, MIN(0.92, 0.40 + alpha * 0.42));
         self.glassTint.backgroundColor = [bg colorWithAlphaComponent:tintA];
@@ -1067,6 +1150,36 @@ static NSAttributedString *wc_textWithIcon(NSString *symbol, UIColor *color,
         self.arrowLayer.fillColor = bg.CGColor;
     }
     self.glassHighlight.hidden = NO;
+
+    // 液态玻璃四层：浅色玻璃用白系折光，深色玻璃用低强度白边
+    BOOL dkLiquid = (self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
+    self.liquidBase.hidden = !liquid;
+    self.liquidEdge.hidden = !liquid;
+    self.liquidRefract.hidden = !liquid;
+    self.liquidSpecular.hidden = !liquid;
+    if (liquid) {
+        CGFloat hi = dkLiquid ? 0.5 : 1.0;
+        self.liquidBase.colors = @[(id)[UIColor colorWithWhite:1.0 alpha:0.30 * hi].CGColor,
+                                   (id)[UIColor colorWithWhite:1.0 alpha:0.12 * hi].CGColor,
+                                   (id)[UIColor colorWithWhite:1.0 alpha:0.24 * hi].CGColor];
+        self.liquidEdge.colors = @[(id)[UIColor colorWithWhite:1.0 alpha:0.58 * hi].CGColor,
+                                   (id)[UIColor colorWithWhite:1.0 alpha:0.12 * hi].CGColor,
+                                   (id)[UIColor clearColor].CGColor];
+        self.liquidRefract.colors = @[(id)[UIColor clearColor].CGColor,
+                                      (id)[UIColor colorWithWhite:1.0 alpha:0.22 * hi].CGColor];
+        self.liquidSpecular.colors = @[(id)[UIColor clearColor].CGColor,
+                                       (id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor,
+                                       (id)[UIColor colorWithWhite:1.0 alpha:0.20 * hi].CGColor,
+                                       (id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor,
+                                       (id)[UIColor clearColor].CGColor];
+        // 液态的基础色块上再压一层深色，避免纯白底在暗色壁纸上「发光」
+        if (dkLiquid) {
+            self.liquidBase.colors = @[(id)[UIColor colorWithWhite:1.0 alpha:0.10].CGColor,
+                                       (id)[UIColor colorWithWhite:1.0 alpha:0.04].CGColor,
+                                       (id)[UIColor colorWithWhite:1.0 alpha:0.09].CGColor];
+        }
+        [self wc_startLiquidDrift];
+    }
 
     // 镜面描边：浅色下白得亮、深色下压低，避免发灰
     BOOL darkMode = (self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);

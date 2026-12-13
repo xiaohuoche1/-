@@ -916,7 +916,8 @@
 			<string>PSGroupCell</string>
 			<key>footerText</key>
 			<string>「行顺序」先挑一个预设；想完全按自己的习惯排，点「拖动排序卡片行」，按住每行右边的 ≡ 上下拖，松手立刻生效，行顺序会自动切到「自定义」。「毛玻璃」「液态流光」好看，但会多吃一点性能。
-时段自动换肤只改卡片底色、不动文字色，清晨偏橙、白天偏清透、黄昏偏紫粉、夜间偏深蓝，强度调到 0 等于关闭。天气氛围动效跟着天气走：雨天下雨丝、下雪飘雪点、晴天右上角有暖光扫过、阴天云影横移、雷雨偶发闪白，卡片收起时自动停掉。</string>
+时段自动换肤只改卡片底色、不动文字色，清晨偏橙、白天偏清透、黄昏偏紫粉、夜间偏深蓝，强度调到 0 等于关闭。天气氛围动效跟着天气走：雨天下雨丝、下雪飘雪点、晴天右上角有暖光扫过、阴天云影横移、雷雨偶发闪白，卡片收起时自动停掉。
+「液态玻璃（浅/深）」是 iOS 26 那种玻璃质感：底色压淡，靠左上折光、底部聚光和一束缓慢流动的高光撑起质感；这一档会强制走玻璃，不受「毛玻璃质感」开关影响。</string>
 			<key>label</key>
 			<string>🎨 外观</string>
 		</dict>
@@ -941,6 +942,8 @@
 				<string>莫兰迪</string>
 				<string>纯黑 OLED</string>
 				<string>米黄护眼</string>
+				<string>液态玻璃（浅）</string>
+				<string>液态玻璃（深）</string>
 			</array>
 			<key>validValues</key>
 			<array>
@@ -950,6 +953,8 @@
 				<string>morandi</string>
 				<string>black</string>
 				<string>beige</string>
+				<string>liquid</string>
+				<string>liquidDark</string>
 			</array>
 		</dict>
 		<dict>
