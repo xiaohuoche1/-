@@ -174,9 +174,9 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSEditTextCell</string>
+			<string>PSSliderCell</string>
 			<key>default</key>
-			<string>40</string>
+			<real>40.0</real>
 			<key>defaults</key>
 			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
@@ -198,9 +198,9 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSEditTextCell</string>
+			<string>PSSliderCell</string>
 			<key>default</key>
-			<string>18</string>
+			<real>18.0</real>
 			<key>defaults</key>
 			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
@@ -222,9 +222,9 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSEditTextCell</string>
+			<string>PSSliderCell</string>
 			<key>default</key>
-			<string>70</string>
+			<real>70.0</real>
 			<key>defaults</key>
 			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
@@ -246,9 +246,9 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSEditTextCell</string>
+			<string>PSSliderCell</string>
 			<key>default</key>
-			<string>25</string>
+			<real>25.0</real>
 			<key>defaults</key>
 			<string>com.jiboteng.weatherclock</string>
 			<key>key</key>
