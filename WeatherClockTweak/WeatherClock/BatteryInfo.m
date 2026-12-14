@@ -7,9 +7,34 @@
 
 @interface BatteryInfo ()
 @property (nonatomic, copy) NSDictionary *lastSource;
+/// 上一次读到的温度，用来消歧「0.1°C 还是 0.01°C」这类二义单位
+@property (nonatomic, assign) double lastTemp;
 @end
 
+/// 把一个原始值按所有可能的单位换算成摄氏度，只保留物理上说得通的
+static NSArray<NSNumber *> *wc_tempCandidates(NSNumber *raw) {
+    if (![raw isKindOfClass:[NSNumber class]]) return @[];
+    double r = raw.doubleValue;
+    NSMutableArray<NSNumber *> *out = [NSMutableArray array];
+    NSArray<NSNumber *> *vals = @[@(r / 10.0),          // 0.1°C
+                                  @(r / 100.0),         // 0.01°C
+                                  @(r / 10.0 - 273.15), // 0.1K
+                                  @(r)];                // 已经是 °C
+    for (NSNumber *n in vals) {
+        double c = n.doubleValue;
+        if (isnan(c)) continue;
+        if (c > -35.0 && c < 65.0) [out addObject:n];
+    }
+    return out;
+}
+
 @implementation BatteryInfo
+
+- (instancetype)init {
+    self = [super init];
+    if (self) _lastTemp = NAN;
+    return self;
+}
 
 + (instancetype)shared {
     static BatteryInfo *inst;
@@ -164,37 +189,51 @@
 - (double)temperatureCelsius {
     @try {
         NSDictionary *src = [self currentBatterySource];
+        // 同一个原始值可能是 0.1°C、0.01°C 或 0.1K，直接按区间猜会出错
+        // （如 raw=879：0.1°C 得 87.9 明显不合理，0.01°C 得 8.8 才对）
+        NSArray<NSNumber *> *tc = wc_tempCandidates(src[@"Temperature"]);
+        NSArray<NSNumber *> *vc = wc_tempCandidates(src[@"VirtualTemperature"]);
 
-        // 优先 VirtualTemperature：这台机型上它才是电池温度，单位 0.1K；
-        // 「Temperature」在部分机型给的是充电芯片/热点附近的值，冷天会明显偏高
-        NSNumber *vt = src[@"VirtualTemperature"];
-        if (vt) {
-            double rv = vt.doubleValue;
-            double c = rv / 10.0 - 273.15;          // 0.1K -> °C
-            if (c > -30.0 && c < 60.0) return c;
-            double c2 = rv / 10.0;                   // 少数机型直接 0.1°C
-            if (c2 > -30.0 && c2 < 60.0) return c2;
-            double c3 = rv / 100.0;
-            if (c3 > -30.0 && c3 < 60.0) return c3;
+        // 两键同源，取「差值最小」的那组解释；差值大说明至少一边单位猜错了
+        if (tc.count && vc.count) {
+            double bestDiff = 1e9, bestV = NAN;
+            for (NSNumber *a in tc) {
+                for (NSNumber *b in vc) {
+                    double d = fabs(a.doubleValue - b.doubleValue);
+                    if (d < bestDiff) { bestDiff = d; bestV = b.doubleValue; }
+                }
+            }
+            if (!isnan(bestV) && bestDiff < 4.0) {
+                self.lastTemp = bestV;
+                return bestV;
+            }
         }
 
-        NSNumber *temp = src[@"Temperature"] ?: src[@"TemperatureInCelsius"];
-        if (!temp) return NAN;
-        double raw = temp.doubleValue;
-        // 单位可能是 0.1°C、0.01°C，或已经是摄氏度；在合理区间 [-30, 60] 内取第一个成立的换算
-        double t1 = raw / 10.0;
-        double t2 = raw / 100.0;
-        double t = isnan(t1) ? NAN : t1;
-        if (t1 >= -30.0 && t1 <= 60.0) t = t1;
-        else if (t2 >= -30.0 && t2 <= 60.0) t = t2;
-        else if (raw >= -30.0 && raw <= 60.0) t = raw;
-        if (t > 60.0 || t < -30.0) return NAN;
-        return t;
+        NSArray<NSNumber *> *pick = vc.count ? vc : tc;
+        if (pick.count == 0) return NAN;
+        if (pick.count == 1) {
+            self.lastTemp = pick.firstObject.doubleValue;
+            return pick.firstObject.doubleValue;
+        }
+        // 单键多候选：温度一秒内不会跳 15 度，挑跟上次连续的
+        if (self.lastTemp > -34.0 && self.lastTemp < 64.0) {
+            double best = pick.firstObject.doubleValue, bestD = 1e9;
+            for (NSNumber *n in pick) {
+                double d = fabs(n.doubleValue - self.lastTemp);
+                if (d < bestD) { bestD = d; best = n.doubleValue; }
+            }
+            if (bestD < 15.0) {
+                self.lastTemp = best;
+                return best;
+            }
+        }
+        double v = pick.firstObject.doubleValue;
+        self.lastTemp = v;
+        return v;
     } @catch (NSException *e) { }
     return NAN;
 }
 
-/// 温度诊断：把各来源的原始键值全列出来，方便对照哪个才是电池温度
 - (NSString *)temperatureDiagnostics {
     NSMutableString *out = [NSMutableString string];
     double shown = [self temperatureCelsius];

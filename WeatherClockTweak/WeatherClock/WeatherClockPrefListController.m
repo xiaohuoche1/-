@@ -71,6 +71,8 @@ static NSString *WCTemperatureDiagnoseText(void) {
         [out appendString:@"  取不到\n"];
     }
 
+    [out appendString:@"\n说明：raw>600 按 0.01℃ 解释；两个键同时存在时取交叉最接近的一组，卡片显示的是 VirtualTemperature。\n"];
+
     io_iterator_t iter = 0;
     CFMutableDictionaryRef match = IOServiceMatching("IOPMPowerSource");
     if (match && IOServiceGetMatchingServices(0, match, &iter) == KERN_SUCCESS) {
