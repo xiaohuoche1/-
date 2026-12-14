@@ -1,5 +1,8 @@
 #import "WeatherClockPrefListController.h"
 #import <CoreFoundation/CoreFoundation.h>
+#import <IOKit/ps/IOPowerSources.h>
+#import <IOKit/ps/IOPSKeys.h>
+#import <IOKit/IOKitLib.h>
 
 /// SpringBoard 那边的 dylib 监听这个名字，收到就重新读偏好并重绘卡片
 static NSString *const kWCReloadNotify = @"com.jiboteng.weatherclock.reload";
@@ -22,6 +25,80 @@ static NSString *const kWCCardTextKey = @"WCCardTextColor";
 static NSString *const kWCBorderColorKey = @"WCBorderColor";
 static NSString *const kWCCustomHolidayNameKey = @"WCCustomHolidayName";
 static NSString *const kWCCustomHolidayDateKey = @"WCCustomHolidayDate";
+
+/// 电池温度诊断文本：设置面板里独立读一遍 IOKit，不依赖主 dylib 的类
+static NSString *WCTemperatureDiagnoseText(void) {
+    NSMutableString *out = [NSMutableString string];
+
+    CFTypeRef blob = IOPSCopyPowerSourcesInfo();
+    NSDictionary *iops = nil;
+    if (blob) {
+        CFArrayRef list = IOPSCopyPowerSourcesList(blob);
+        if (list && CFArrayGetCount(list) > 0) {
+            for (CFIndex i = 0; i < CFArrayGetCount(list); i++) {
+                CFDictionaryRef info = IOPSGetPowerSourceDescription(blob, CFArrayGetValueAtIndex(list, i));
+                if (!info) continue;
+                NSString *type = (__bridge NSString *)CFDictionaryGetValue(info, CFSTR("Type"));
+                if (type == nil || [type isEqualToString:@"Internal Battery"]) {
+                    iops = (__bridge NSDictionary *)info;
+                    break;
+                }
+            }
+        }
+        if (list) CFRelease(list);
+        CFRelease(blob);
+    }
+
+    [out appendString:@"【IOPS 内部电池】\n"];
+    if (iops) {
+        NSArray *keys = @[@"Temperature", @"VirtualTemperature", @"Voltage", @"Amperage",
+                          @"Current Capacity", @"IsCharging", @"ExternalConnected"];
+        for (NSString *k in keys) {
+            id v = [iops objectForKey:k];
+            [out appendFormat:@"  %@ = %@\n", k, v ? v : @"—"];
+        }
+        NSNumber *t = [iops objectForKey:@"Temperature"];
+        if ([t isKindOfClass:[NSNumber class]]) {
+            [out appendFormat:@"  Temperature 换算：/10 = %.1f℃  /100 = %.1f℃\n",
+                              t.doubleValue / 10.0, t.doubleValue / 100.0];
+        }
+        NSNumber *v = [iops objectForKey:@"VirtualTemperature"];
+        if ([v isKindOfClass:[NSNumber class]]) {
+            [out appendFormat:@"  VirtualTemperature 换算：/10-273.15 = %.1f℃  /10 = %.1f℃\n",
+                              v.doubleValue / 10.0 - 273.15, v.doubleValue / 10.0];
+        }
+    } else {
+        [out appendString:@"  取不到\n"];
+    }
+
+    io_iterator_t iter = 0;
+    CFMutableDictionaryRef match = IOServiceMatching("IOPMPowerSource");
+    if (match && IOServiceGetMatchingServices(0, match, &iter) == KERN_SUCCESS) {
+        io_service_t svc;
+        NSInteger idx = 0;
+        while ((svc = IOIteratorNext(iter)) != 0) {
+            CFMutableDictionaryRef props = NULL;
+            if (IORegistryEntryCreateCFProperties(svc, &props, kCFAllocatorDefault, 0) == KERN_SUCCESS && props) {
+                NSDictionary *d = (__bridge NSDictionary *)props;
+                [out appendFormat:@"\n【IORegistry 实例 %ld】\n", (long)idx++];
+                NSArray *keys = @[@"Temperature", @"VirtualTemperature", @"Voltage", @"Amperage"];
+                for (NSString *k in keys) {
+                    id v = [d objectForKey:k];
+                    [out appendFormat:@"  %@ = %@\n", k, v ? v : @"—"];
+                }
+                NSNumber *t = [d objectForKey:@"Temperature"];
+                if ([t isKindOfClass:[NSNumber class]]) {
+                    [out appendFormat:@"  Temperature 换算：/10 = %.1f℃  /100 = %.1f℃\n",
+                                      t.doubleValue / 10.0, t.doubleValue / 100.0];
+                }
+                CFRelease(props);
+            }
+            IOObjectRelease(svc);
+        }
+        IOObjectRelease(iter);
+    }
+    return out;
+}
 
 @implementation WeatherClockPrefListController
 
@@ -386,6 +463,26 @@ static NSString *WCBundleVersion(void) {
                    dispatch_get_main_queue(), ^{
         if (self.view.window) [self showZoneHelp];
     });
+}
+
+#pragma mark - 电池温度诊断
+
+- (void)showTempDiagnostics {
+    if ([self presentedViewController]) return;
+    NSString *msg = WCTemperatureDiagnoseText();
+    UIAlertController *al = [UIAlertController alertControllerWithTitle:@"电池温度诊断"
+                                                              message:msg
+                                                       preferredStyle:UIAlertControllerStyleAlert];
+    [al addAction:[UIAlertAction actionWithTitle:@"复制全部"
+                                           style:UIAlertActionStyleDefault
+                                         handler:^(UIAlertAction *a) {
+        UIPasteboard *pb = [UIPasteboard generalPasteboard];
+        pb.string = msg;
+    }]];
+    [al addAction:[UIAlertAction actionWithTitle:@"关闭"
+                                           style:UIAlertActionStyleCancel
+                                         handler:nil]];
+    [self presentViewController:al animated:YES completion:nil];
 }
 
 #pragma mark - 热区说明

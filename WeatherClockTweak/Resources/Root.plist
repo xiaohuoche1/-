@@ -1412,6 +1412,14 @@
 			<string>存储 / 内存剩余</string>
 		</dict>
 		<dict>
+			<key>action</key>
+			<string>showTempDiagnostics</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>电池温度诊断（看原始值）</string>
+		</dict>
+		<dict>
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>default</key>
