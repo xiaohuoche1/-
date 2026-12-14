@@ -234,58 +234,6 @@ static NSArray<NSNumber *> *wc_tempCandidates(NSNumber *raw) {
     return NAN;
 }
 
-- (NSString *)temperatureDiagnostics {
-    NSMutableString *out = [NSMutableString string];
-    double shown = [self temperatureCelsius];
-    [out appendFormat:@"卡片当前显示：%@\n", isnan(shown) ? @"读不到" : [NSString stringWithFormat:@"%.1f°C", shown]];
-
-    NSDictionary *iops = [self iopsBattery];
-    [out appendString:@"\n[IOPS 内部电池字典]\n"];
-    if (iops) {
-        NSArray *keys = @[@"Temperature", @"VirtualTemperature", @"Voltage", @"Amperage",
-                          @"Current Capacity", @"IsCharging", @"ExternalConnected"];
-        for (NSString *k in keys) {
-            id v = iops[k];
-            [out appendFormat:@"  %@ = %@\n", k, v ?: @"—"];
-        }
-        NSNumber *t = iops[@"Temperature"];
-        if (t) {
-            [out appendFormat:@"  换算: /10 = %.1f  /100 = %.1f\n",
-                              t.doubleValue / 10.0, t.doubleValue / 100.0];
-        }
-        NSNumber *v = iops[@"VirtualTemperature"];
-        if (v) {
-            [out appendFormat:@"  换算: /10-273.15 = %.1f  /10 = %.1f\n",
-                              v.doubleValue / 10.0 - 273.15, v.doubleValue / 10.0];
-        }
-    } else {
-        [out appendString:@"  取不到\n"];
-    }
-
-    io_iterator_t iter = 0;
-    CFMutableDictionaryRef match = IOServiceMatching("IOPMPowerSource");
-    if (match && IOServiceGetMatchingServices(0, match, &iter) == KERN_SUCCESS) {
-        io_service_t svc;
-        NSInteger idx = 0;
-        while ((svc = IOIteratorNext(iter)) != 0) {
-            CFMutableDictionaryRef props = NULL;
-            if (IORegistryEntryCreateCFProperties(svc, &props, kCFAllocatorDefault, 0) == KERN_SUCCESS && props) {
-                NSDictionary *d = (__bridge NSDictionary *)props;
-                [out appendFormat:@"\n[IORegistry 实例 %ld]\n", (long)idx++];
-                NSArray *keys = @[@"Temperature", @"VirtualTemperature", @"Voltage", @"Amperage"];
-                for (NSString *k in keys) {
-                    id v = d[k];
-                    [out appendFormat:@"  %@ = %@\n", k, v ?: @"—"];
-                }
-                CFRelease(props);
-            }
-            IOObjectRelease(svc);
-        }
-        IOObjectRelease(iter);
-    }
-    return out;
-}
-
 /// 当前是否处于充电状态
 - (BOOL)isCharging {
     @try {

@@ -26,7 +26,4 @@
 /// 是否正在充电
 - (BOOL)isCharging;
 
-/// 温度诊断文本：各来源原始键值与换算结果
-- (NSString *)temperatureDiagnostics;
-
 @end
